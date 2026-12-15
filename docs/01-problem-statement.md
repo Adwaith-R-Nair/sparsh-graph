@@ -8,7 +8,7 @@ Graphs are central to secondary maths and science: linear and quadratic function
 
 A blind or low-vision student in that classroom has three options today:
 
-1. **Tactile (embossed) graphics.** Accurate, but they need an embosser or swell paper, a trained person to prepare them, and lead time measured in days. They cannot exist for a graph the teacher has just drawn.
+1. **Tactile (embossed) graphics.** Accurate, but they need an embosser or swell paper with a heater, someone trained to prepare them, and preparation ahead of the lesson. Where that equipment is not on hand, the wait can be days. Either way, they rarely exist for a graph the teacher has just drawn.
 2. **A verbal description** from the teacher, a classmate or an AI assistant. Immediate, but it replaces the graph with someone else's reading of it. The student hears "it rises to a peak and then falls" without locating the peak themselves.
 3. **Skipping the graph.** In practice this is the common outcome for anything drawn live.
 
@@ -35,7 +35,7 @@ Sparsh Graph does not replace description. It puts touch first and keeps spoken 
 
 - Phones already combine a camera, a touch surface, a controllable vibration motor and stereo audio. Together these can do the job of an embosser for simple graphs.
 - On-device vision-language and speech models now run on mid-range and flagship phones, so axis reading and spoken questions work without a network. Many classrooms have weak or no connectivity, and images of school work should not need to leave the device.
-- Touch-and-sound graph exploration has been studied in accessibility research. What has been missing is a path from a live, hand-drawn graph to that experience quickly enough to use during a lesson.
+- Touch-and-sound graph exploration has been studied in accessibility research, and some tools let a teacher photograph the board and author a touch layer by hand. What we did not find is an automatic path from a live, hand-drawn graph to that experience, with no sighted authoring step, offline. See [prior art and positioning](14-prior-art-and-positioning.md).
 
 ## What success looks like
 

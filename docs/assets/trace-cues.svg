@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">What the student feels and hears while tracing</title>
+  <desc id="d">A phone screen shows a curve. Vibration is strongest when the finger is on the line and fades with distance. Pitch rises with the height of the curve. Stereo sound moves from the left ear to the right ear as the finger moves left to right. Peaks and axis crossings have their own distinct cues.</desc>
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3b3fa8"/></marker>
+    <marker id="b" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c77a0a"/></marker>
+  </defs>
+  <rect width="960" height="440" rx="18" fill="#f4faf9"/>
+
+  <!-- phone, landscape -->
+  <rect x="250" y="60" width="460" height="270" rx="22" fill="#12313a"/>
+  <rect x="266" y="76" width="428" height="238" rx="8" fill="#0e2229"/>
+  <!-- axes -->
+  <path d="M296,292 L296,96 M296,200 L676,200" stroke="#4d6b73" stroke-width="2" fill="none"/>
+  <!-- vibration zone and curve -->
+  <path d="M300,250 C360,250 380,110 450,116 S560,290 670,170" stroke="#5fd3c8" stroke-width="44" fill="none" stroke-linecap="round" opacity="0.12"/>
+  <path d="M300,250 C360,250 380,110 450,116 S560,290 670,170" stroke="#5fd3c8" stroke-width="22" fill="none" stroke-linecap="round" opacity="0.2"/>
+  <path d="M300,250 C360,250 380,110 450,116 S560,290 670,170" stroke="#5fd3c8" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- peak marker -->
+  <circle cx="447" cy="116" r="6" fill="#ff8fa3"/>
+  <!-- finger -->
+  <circle cx="376" cy="172" r="26" fill="none" stroke="#ffd166" stroke-width="1.5" opacity="0.45"/>
+  <circle cx="376" cy="172" r="17" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.8"/>
+  <circle cx="376" cy="172" r="9" fill="#ffd166"/>
+  <!-- axis crossing marker -->
+  <circle cx="558" cy="200" r="6" fill="#c9b6ff"/>
+
+  <!-- pitch arrow (left) -->
+  <path d="M214,300 L214,92" stroke="#3b3fa8" stroke-width="3" marker-end="url(#a)"/>
+  <text x="200" y="88" text-anchor="end" font-size="13" fill="#3b3fa8" font-weight="700">high pitch</text>
+  <text x="200" y="306" text-anchor="end" font-size="13" fill="#3b3fa8" font-weight="700">low pitch</text>
+  <text x="34" y="176" font-size="15" font-weight="700" fill="#12313a">Pitch = height</text>
+  <text x="34" y="196" font-size="12.5" fill="#3d4a5c">The tone rises and falls</text>
+  <text x="34" y="213" font-size="12.5" fill="#3d4a5c">with the curve at the</text>
+  <text x="34" y="230" font-size="12.5" fill="#3d4a5c">finger's position</text>
+
+  <!-- pan arrow (bottom) -->
+  <path d="M290,362 L672,362" stroke="#c77a0a" stroke-width="3" marker-end="url(#b)"/>
+  <text x="290" y="386" font-size="13" fill="#c77a0a" font-weight="700">left ear</text>
+  <text x="672" y="386" text-anchor="end" font-size="13" fill="#c77a0a" font-weight="700">right ear</text>
+  <text x="481" y="386" text-anchor="middle" font-size="15" font-weight="700" fill="#12313a">Stereo = left to right</text>
+  <text x="481" y="408" text-anchor="middle" font-size="12.5" fill="#3d4a5c">The sound moves across as the finger moves across</text>
+
+  <!-- right callouts -->
+  <circle cx="752" cy="96" r="8" fill="#ffd166"/>
+  <text x="770" y="101" font-size="15" font-weight="700" fill="#12313a">Vibration = on the line</text>
+  <text x="770" y="120" font-size="12.5" fill="#3d4a5c">Strongest on the curve,</text>
+  <text x="770" y="137" font-size="12.5" fill="#3d4a5c">fading as the finger drifts</text>
+
+  <circle cx="752" cy="182" r="8" fill="#ff8fa3"/>
+  <text x="770" y="187" font-size="15" font-weight="700" fill="#12313a">Peak or trough</text>
+  <text x="770" y="206" font-size="12.5" fill="#3d4a5c">A distinct short pattern</text>
+
+  <circle cx="752" cy="250" r="8" fill="#c9b6ff"/>
+  <text x="770" y="255" font-size="15" font-weight="700" fill="#12313a">Axis crossing</text>
+  <text x="770" y="274" font-size="12.5" fill="#3d4a5c">A soft click</text>
+
+  <text x="480" y="38" text-anchor="middle" font-size="18" font-weight="700" fill="#12313a">What the student feels and hears while tracing</text>
+</svg>

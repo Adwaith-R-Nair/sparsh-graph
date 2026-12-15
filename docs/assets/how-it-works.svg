@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">How Sparsh Graph works in three steps</title>
+  <desc id="d">Step 1: the teacher photographs a graph drawn on the board. Step 2: the phone extracts the curve and reads the axes, offline. Step 3: a blind student traces the curve on the phone screen and feels vibration and hears pitch and stereo sound.</desc>
+  <defs>
+    <marker id="arr" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b6e6e"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="360" rx="18" fill="#f4faf9"/>
+
+  <!-- Step 1 -->
+  <rect x="28" y="28" width="272" height="304" rx="14" fill="#ffffff" stroke="#cfe3e1"/>
+  <circle cx="58" cy="58" r="16" fill="#0b6e6e"/><text x="58" y="64" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">1</text>
+  <text x="84" y="64" font-size="18" font-weight="700" fill="#12313a">Photograph</text>
+  <rect x="52" y="92" width="224" height="140" rx="6" fill="#fdfdfb" stroke="#8aa3a6" stroke-width="3"/>
+  <path d="M76,210 L76,108 M76,210 L256,210" stroke="#2b3a42" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M80,196 C110,194 122,118 156,122 S206,196 250,150" stroke="#c0392b" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <rect x="196" y="196" width="46" height="82" rx="8" fill="#12313a"/><rect x="201" y="204" width="36" height="62" rx="3" fill="#dff1ef"/><circle cx="219" cy="272" r="2.5" fill="#dff1ef"/>
+  <text x="164" y="298" text-anchor="middle" font-size="13.5" fill="#3d4a5c">The teacher snaps the graph</text>
+  <text x="164" y="316" text-anchor="middle" font-size="13.5" fill="#3d4a5c">drawn on the board</text>
+
+  <path d="M306,180 L336,180" stroke="#0b6e6e" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- Step 2 -->
+  <rect x="344" y="28" width="272" height="304" rx="14" fill="#ffffff" stroke="#cfe3e1"/>
+  <circle cx="374" cy="58" r="16" fill="#0b6e6e"/><text x="374" y="64" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">2</text>
+  <text x="400" y="64" font-size="18" font-weight="700" fill="#12313a">Convert on the phone</text>
+  <path d="M392,210 L392,108 M392,210 L572,210" stroke="#8aa3a6" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+  <path d="M396,196 C426,194 438,118 472,122 S522,196 566,150" stroke="#0b6e6e" stroke-width="2" fill="none" stroke-dasharray="2 7" stroke-linecap="round"/>
+  <g fill="#0b6e6e">
+    <circle cx="396" cy="196" r="4"/><circle cx="414" cy="188" r="4"/><circle cx="430" cy="160" r="4"/><circle cx="446" cy="134" r="4"/><circle cx="466" cy="122" r="4"/><circle cx="488" cy="132" r="4"/><circle cx="508" cy="160" r="4"/><circle cx="526" cy="178" r="4"/><circle cx="546" cy="170" r="4"/><circle cx="566" cy="150" r="4"/>
+  </g>
+  <rect x="358" y="236" width="118" height="26" rx="13" fill="#e6f3f2"/><text x="417" y="254" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0b6e6e">Curve: classical CV</text>
+  <rect x="484" y="236" width="118" height="26" rx="13" fill="#e6f3f2"/><text x="543" y="254" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0b6e6e">Axes: on-device AI</text>
+  <text x="480" y="298" text-anchor="middle" font-size="13.5" fill="#3d4a5c">Shape extracted, axes read,</text>
+  <text x="480" y="316" text-anchor="middle" font-size="13.5" fill="#3d4a5c">fully offline</text>
+
+  <path d="M622,180 L652,180" stroke="#0b6e6e" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- Step 3 -->
+  <rect x="660" y="28" width="272" height="304" rx="14" fill="#ffffff" stroke="#cfe3e1"/>
+  <circle cx="690" cy="58" r="16" fill="#0b6e6e"/><text x="690" y="64" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">3</text>
+  <text x="716" y="64" font-size="18" font-weight="700" fill="#12313a">Trace by touch</text>
+  <rect x="694" y="90" width="204" height="150" rx="14" fill="#12313a"/>
+  <rect x="704" y="100" width="184" height="130" rx="6" fill="#0e2229"/>
+  <path d="M712,214 C740,212 752,138 786,142 S836,214 880,170" stroke="#5fd3c8" stroke-width="12" fill="none" stroke-linecap="round" opacity="0.22"/>
+  <path d="M712,214 C740,212 752,138 786,142 S836,214 880,170" stroke="#5fd3c8" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="786" cy="142" r="22" fill="none" stroke="#ffd166" stroke-width="1.5" opacity="0.5"/>
+  <circle cx="786" cy="142" r="14" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.8"/>
+  <circle cx="786" cy="142" r="7" fill="#ffd166"/>
+  <text x="796" y="262" text-anchor="middle" font-size="12" font-weight="600" fill="#0b6e6e">vibration + pitch + stereo sound</text>
+  <text x="796" y="298" text-anchor="middle" font-size="13.5" fill="#3d4a5c">The student finds the peak</text>
+  <text x="796" y="316" text-anchor="middle" font-size="13.5" fill="#3d4a5c">with their own finger</text>
+</svg>

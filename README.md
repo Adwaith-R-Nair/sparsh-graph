@@ -2,27 +2,39 @@
 
 **From the teacher's marker drawing to a blind student's fingertip in 20 seconds.**
 
+![Status: idea stage](https://img.shields.io/badge/status-idea%20stage-0b6e6e)
+![Platform: Android](https://img.shields.io/badge/platform-Android-3b3fa8)
+![Runs offline](https://img.shields.io/badge/AI-on%20device%2C%20offline-0b6e6e)
+![Track: Smart Education](https://img.shields.io/badge/iQOO%20Builders%20Cup-Smart%20Education-c77a0a)
+
 The teacher photographs a hand-drawn graph. Seconds later, a blind student traces its shape on the phone screen with one finger: vibration marks the line, pitch gives height, stereo sound gives position. Fully offline, on one phone.
 
-> **Status:** idea stage. This repository holds our Round 1 idea for the iQOO Builders Cup, India Edition (track: Smart Education). There is no code yet; the build starts in the prototype round.
+![How Sparsh Graph works: photograph, convert on the phone, trace by touch](docs/assets/how-it-works.svg)
 
-## Documents
+> **Status:** idea stage. This repository holds our Round 1 idea and design documents for the iQOO Builders Cup, India Edition (track: Smart Education). There is no application code yet; the build starts in the prototype round. Timings such as "20 seconds" are design targets, not measurements.
 
-| Document | What it covers |
-|---|---|
-| [Problem statement](docs/01-problem-statement.md) | The situation, who has the problem, why a description is not enough, scope and open questions |
-| [Product requirements (PRD)](docs/02-prd.md) | Goals, users, scenarios, functional and non-functional requirements, metrics, release plan, risks |
-| [High-level design (HLD)](docs/03-high-level-design.md) | Design principles, components, data flow, key decisions, performance budget, privacy |
-| [Low-level design (LLD)](docs/04-low-level-design.md) | Module layout, data model, the vision pipeline step by step, trace engine formulas, Q&A, states, tests |
-| [Idea deck (PDF)](docs/Sparsh-Graph-Idea-Deck.pdf) | Three-page summary |
+## Contents
 
-These are living documents and will be updated during the build.
+- [The problem](#the-problem)
+- [What the app does](#what-the-app-does)
+- [What the student feels and hears](#what-the-student-feels-and-hears)
+- [What the phone does](#what-the-phone-does)
+- [Architecture](#architecture)
+- [What is new](#what-is-new)
+- [Build plan](#build-plan)
+- [The live demo](#the-live-demo)
+- [Impact and sustainability](#impact-and-sustainability)
+- [Known limits](#known-limits)
+- [Documentation](#documentation)
+- [Repository layout](#repository-layout)
 
 ## The problem
 
-Graphs are how maths and science are taught, and they are drawn live on the board. For a blind student that moment is lost. Embossed tactile graphics are scarce and take days to produce, so the graph the class is discussing right now is usually skipped for the one student who cannot see it.
+Graphs are how maths and science are taught, and they are drawn live on the board. For a blind student that moment is lost. Tactile graphics need special equipment and preparation in advance, so the graph the class is discussing right now is usually skipped for the one student who cannot see it.
 
 **Who has it:** blind and low-vision students in secondary maths and science classes, and the teachers who have no quick way to include them.
+
+Read more in the [problem statement](docs/01-problem-statement.md).
 
 ## What the app does
 
@@ -31,9 +43,38 @@ Graphs are how maths and science are taught, and they are drawn live on the boar
 3. **Trace.** The student moves one finger over the screen. Vibration grows stronger near the line, pitch rises with height, and stereo sound shifts left to right. Guide pulses lead the finger to a peak or a crossing.
 4. **Ask.** The student asks aloud, for example "where is the peak?", and hears the answer in Hindi.
 
+```mermaid
+journey
+    title A graph lesson for a blind student
+    section Today
+      Teacher draws a graph on the board: 3: Teacher
+      Class discusses the shape: 1: Student
+      Student waits for a description or is skipped: 1: Student
+    section With Sparsh Graph
+      Teacher photographs the board: 4: Teacher
+      Phone converts the graph offline: 4: Phone
+      Student traces and finds the peak: 5: Student
+      Student asks a question aloud: 5: Student
+```
+
 ### Why tracing, and not just a spoken description
 
 An AI description tells the student what the graph says. Tracing lets the student find the peak, feel the slope and locate the crossing with their own finger, which is the skill the lesson is teaching. Sparsh Graph offers both: touch first, questions when needed.
+
+## What the student feels and hears
+
+![Tracing cues: vibration on the line, pitch for height, stereo for left to right, distinct cues for peaks and axis crossings](docs/assets/trace-cues.svg)
+
+| Cue | Meaning |
+|---|---|
+| Vibration, stronger or weaker | How close the finger is to the line |
+| Pitch of a continuous tone | Height of the curve at the finger's horizontal position |
+| Stereo position of the tone | Where the finger is from left to right |
+| A distinct short pattern | The finger has reached a peak or a trough |
+| A soft click | The finger has crossed an axis |
+| Quickening pulses ("guide me") | The finger is getting closer to the feature it asked for |
+
+The full cue vocabulary, gestures and spoken phrases are in the [interaction design](docs/10-interaction-design.md).
 
 ## What the phone does
 
@@ -48,30 +89,93 @@ An AI description tells the student what the graph says. Tracing lets the studen
 
 Camera, touch surface and actuator in one device do the job of an embossing machine, in the classroom, during the lesson.
 
-## On-device AI
+### On-device AI
 
 | Job | How |
 |---|---|
 | Curve extraction | Classical computer vision (OpenCV). Deterministic: no generative model touches the shape, so it cannot be invented. |
 | Axis and tick reading | On-device vision-language model (Gemma on LiteRT), cross-checked by a second text reader (ML Kit). Numbers are spoken only when both agree or the teacher confirms; otherwise the trace runs on a relative scale. |
-| Spoken questions and answers | Offline Indic speech recognition (sherpa-onnx with AI4Bharat models); answers grounded in the extracted curve; system text-to-speech. |
+| Spoken questions and answers | Offline Indic speech recognition (sherpa-onnx with AI4Bharat models); answers computed from the extracted curve; system text-to-speech. |
 
 No network is needed and no image leaves the phone.
 
+## Architecture
+
 ```mermaid
-flowchart LR
-    PH[Photo] --> CV[Curve extraction: OpenCV, deterministic]
-    PH --> AX[Axis reading: on-device VLM + OCR must agree]
-    CV --> GM[(Graph model)]
-    AX --> GM
-    GM --> TR[Trace engine]
-    TR --> OUT[Vibration + pitch + stereo pan]
-    GM --> QA[Spoken Q&A: offline speech in, speech out]
+flowchart TD
+    subgraph CAP["Capture"]
+        CAM["Camera capture and framing guidance"]
+    end
+    subgraph CONV["Conversion pipeline, runs once per photo"]
+        PRE["Preprocessor"]
+        AXD["Axis detector"]
+        CUR["Curve extractor: OpenCV, deterministic"]
+        SCL["Scale readers: VLM and OCR must agree"]
+        FEA["Feature finder: peaks, troughs, crossings"]
+    end
+    GM[("Graph model")]
+    subgraph EXP["Exploration, real time"]
+        TRE["Trace engine"]
+        HAP["Haptic renderer"]
+        TON["Tone renderer: pitch and stereo pan"]
+    end
+    subgraph ASK["Ask"]
+        ASR["Offline speech recognition"]
+        RES["Deterministic resolvers"]
+        TTS["Text to speech"]
+    end
+
+    CAM --> PRE --> AXD --> CUR --> FEA --> GM
+    AXD --> SCL --> GM
+    GM --> TRE
+    TRE --> HAP
+    TRE --> TON
+    ASR --> RES --> TTS
+    GM --> RES
 ```
+
+From photo to first touch, the curve and the axis numbers are worked out in parallel, so the student can start tracing the shape before the numbers are verified:
+
+```mermaid
+sequenceDiagram
+    actor Teacher
+    actor Student
+    participant UI as App UI
+    participant CV as Vision pipeline
+    participant SC as Scale readers
+    participant TR as Trace engine
+
+    Teacher->>UI: Take photo
+    UI->>CV: Extract curve
+    UI->>SC: Read axes and ticks
+    Note over CV,SC: Both run in parallel
+    CV-->>UI: Ordered points
+    UI->>Student: "Graph ready"
+    Student->>TR: Finger moves on screen
+    TR-->>Student: Vibration, pitch, stereo pan
+    SC-->>UI: Scale verified, or relative only
+```
+
+Four design rules shape everything else:
+
+1. **The shape is never generated.** A generative model never draws or alters the curve.
+2. **Numbers are verified or not spoken.** Two independent readers must agree, or a sighted person confirms.
+3. **Offline by construction.** Every component runs on the phone.
+4. **Heavy work is brief.** Models run once per capture and are released; tracing itself is a light workload.
+
+More diagrams (conversion pipeline with failure branches, scale verification, trace loop, question answering, app states, data model, threads) are in the [diagram gallery](docs/diagrams.md). The reasoning behind each rule is recorded in the [architecture decision records](docs/adr/README.md).
 
 ## What is new
 
-Exploring graphs by touch and sound has been studied in accessibility research, and we build on that work. Our contribution is the step that makes it usable in a real lesson: instant capture of a live, hand-drawn classroom graph on an ordinary phone, fully offline, with spoken questions in an Indian language.
+Exploring graphs by touch and sound is established accessibility research, and tools exist in which a teacher photographs the board and then authors the touch and sound layer by hand. We build on that work. What we did not find is the combination below:
+
+- **Automatic conversion.** A photo of a hand-drawn curve becomes a touch and sound trace with no manual tracing or sighted authoring step.
+- **Fully offline** on an ordinary phone.
+- **Spoken questions in an Indian language**, answered from the extracted curve.
+
+Whether tracing helps more than a spoken description is something we will measure, not something we claim.
+
+A survey of related work, with sources, is in [prior art and positioning](docs/14-prior-art-and-positioning.md).
 
 ## Build plan
 
@@ -81,7 +185,7 @@ Exploring graphs by touch and sound has been studied in accessibility research, 
 | Prototype days 3 to 5 | Axis reading with two-reader agreement. Guide pulses and spoken questions. Testing on many messy hand-drawn graphs, and sessions with blind users through an NGO. |
 | Finale, 30 hours on the iQOO 16 | Tune haptics for its dual-axis motor, run the models on its NPU with a fallback path, harden capture under hall lighting, and rehearse the live demo. |
 
-Scope is deliberately narrow: single-curve graphs. Every component is an existing, open tool that runs on Android today.
+Scope is deliberately narrow: single-curve graphs. Every component is an existing, open tool that runs on Android today. The day-by-day plan is in the [roadmap](docs/09-roadmap.md).
 
 ## The live demo
 
@@ -90,28 +194,75 @@ Scope is deliberately narrow: single-curve graphs. Every component is an existin
 3. A blindfolded judge finds the peak by touch, while the big screen shows the finger, the vibration strength and the pitch.
 4. Another judge asks "where does it cross zero?" and the phone answers.
 
-## Real-world impact
+The full script, fallbacks and likely questions are in the [demo and pitch script](docs/11-demo-and-pitch-script.md).
+
+## Impact and sustainability
 
 - A blind student takes part in the same lesson, at the same moment, as the rest of the class.
 - It needs nothing beyond a phone the school or family may already have: no embosser, no special paper, no internet.
 - It works on any textbook or exam-practice graph as well as live drawings.
 
-## Sustainability
-
 The student app stays free. Textbook publishers and ed-tech companies that need accessible graphs are the paying customers, with a per-title conversion service. Blind schools can be reached through CSR and inclusive-education programmes.
 
-## What we will measure
+### What we will measure
 
 - Photo-to-touch time.
 - How often the curve is extracted correctly from messy drawings.
 - Whether blind users can find peaks and crossings faster and more accurately by tracing than from a spoken description alone.
 
+The study design is in the [user research and validation plan](docs/05-user-research-and-validation-plan.md).
+
 ## Known limits
 
 - Single-curve graphs only. One vibration motor cannot separate two overlapping lines.
 - The 20 second figure is a design target, not yet a measurement.
-- Nothing here has been tested with blind users yet. That testing is part of the prototype plan above.
+- Nothing here has been tested with blind users yet. That testing is part of the prototype plan.
+- The business model is a hypothesis; no publisher has been approached.
+
+## Documentation
+
+| # | Document | What it covers |
+|---|---|---|
+| 01 | [Problem statement](docs/01-problem-statement.md) | The situation, who has the problem, why a description is not enough, scope |
+| 02 | [Product requirements (PRD)](docs/02-prd.md) | Goals, users, scenarios, functional and non-functional requirements, metrics |
+| 03 | [High-level design (HLD)](docs/03-high-level-design.md) | Principles, components, data flow, key decisions, performance budget |
+| 04 | [Low-level design (LLD)](docs/04-low-level-design.md) | Modules, data model, vision pipeline steps, trace formulas, Q&A, states |
+| 05 | [User research and validation plan](docs/05-user-research-and-validation-plan.md) | Sessions with blind users, the tracing versus description study, ethics |
+| 06 | [Test plan](docs/06-test-plan.md) | Unit, golden-image, latency, device and accessibility testing |
+| 07 | [Accessibility design guidelines](docs/07-accessibility-design-guidelines.md) | Rules for an app that is usable without sight |
+| 08 | [Risk register](docs/08-risk-register.md) | Risks, mitigations, early warning signs, go or no-go |
+| 09 | [Roadmap](docs/09-roadmap.md) | Prototype round day by day, finale hour blocks, after the Cup |
+| 10 | [Interaction design](docs/10-interaction-design.md) | Cue vocabulary, gestures, modes, spoken phrases in English and Hindi |
+| 11 | [Demo and pitch script](docs/11-demo-and-pitch-script.md) | Live demo, fallbacks, judge questions |
+| 12 | [FAQ](docs/12-faq.md) | Questions from evaluators, teachers, students and developers |
+| 13 | [Glossary](docs/13-glossary.md) | Technical and accessibility terms |
+| 14 | [Prior art and positioning](docs/14-prior-art-and-positioning.md) | Related work with sources, what is and is not new |
+| | [Diagram gallery](docs/diagrams.md) | All architecture and flow diagrams in one place |
+| | [Architecture decision records](docs/adr/README.md) | Why each key design choice was made |
+| | [Idea deck (PDF)](docs/Sparsh-Graph-Idea-Deck.pdf) | Three-page summary |
+
+These are living documents and will be updated during the build.
+
+## Repository layout
+
+```
+.
+├── README.md
+├── CONTRIBUTING.md
+└── docs/
+    ├── 01-problem-statement.md ... 14-prior-art-and-positioning.md
+    ├── diagrams.md
+    ├── adr/                  architecture decision records
+    ├── assets/               illustrations (SVG)
+    └── Sparsh-Graph-Idea-Deck.pdf
+```
+
+The Android app will live in `app/` once the prototype round begins.
 
 ## Planned stack
 
-Android (Kotlin), OpenCV, LiteRT with a Gemma vision-language model, ML Kit text recognition, sherpa-onnx with AI4Bharat IndicConformer, Android haptics and audio APIs.
+Android (Kotlin), CameraX, OpenCV, LiteRT with a Gemma vision-language model, ML Kit text recognition, sherpa-onnx with AI4Bharat IndicConformer, Android haptics and low-latency audio APIs.
+
+## Licence
+
+No licence has been chosen yet. Until one is added, all rights are reserved by the team.
