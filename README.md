@@ -6,7 +6,17 @@ The teacher photographs a hand-drawn graph. Seconds later, a blind student trace
 
 > **Status:** idea stage. This repository holds our Round 1 idea for the iQOO Builders Cup, India Edition (track: Smart Education). There is no code yet; the build starts in the prototype round.
 
-The full idea deck is in [`docs/Sparsh-Graph-Idea-Deck.pdf`](docs/Sparsh-Graph-Idea-Deck.pdf).
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [Problem statement](docs/01-problem-statement.md) | The situation, who has the problem, why a description is not enough, scope and open questions |
+| [Product requirements (PRD)](docs/02-prd.md) | Goals, users, scenarios, functional and non-functional requirements, metrics, release plan, risks |
+| [High-level design (HLD)](docs/03-high-level-design.md) | Design principles, components, data flow, key decisions, performance budget, privacy |
+| [Low-level design (LLD)](docs/04-low-level-design.md) | Module layout, data model, the vision pipeline step by step, trace engine formulas, Q&A, states, tests |
+| [Idea deck (PDF)](docs/Sparsh-Graph-Idea-Deck.pdf) | Three-page summary |
+
+These are living documents and will be updated during the build.
 
 ## The problem
 
@@ -48,10 +58,15 @@ Camera, touch surface and actuator in one device do the job of an embossing mach
 
 No network is needed and no image leaves the phone.
 
-```
-photo ──> curve extraction (OpenCV) ──> curve as points ──> trace engine ──> vibration + pitch + stereo pan
-   │                                         │
-   └──> axis reading (VLM + OCR agree) ──────┴──> spoken Q&A (offline speech in, speech out)
+```mermaid
+flowchart LR
+    PH[Photo] --> CV[Curve extraction: OpenCV, deterministic]
+    PH --> AX[Axis reading: on-device VLM + OCR must agree]
+    CV --> GM[(Graph model)]
+    AX --> GM
+    GM --> TR[Trace engine]
+    TR --> OUT[Vibration + pitch + stereo pan]
+    GM --> QA[Spoken Q&A: offline speech in, speech out]
 ```
 
 ## What is new
