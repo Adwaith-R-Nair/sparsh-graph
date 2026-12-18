@@ -15,6 +15,8 @@ import sparsh.curve.Pt
  */
 object Resolvers {
     private const val NEAR = 0.04f
+    /** A landmark this close in height to the true highest or lowest point is named in its place. */
+    private const val EXTREME_SNAP = 0.02f
 
     fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null): Answer {
         val fx = fingerXN?.takeIf { !it.isNaN() }
@@ -40,12 +42,19 @@ object Resolvers {
         scene.state == SceneState.VERIFIED &&
             scene.frame.xAxis?.confirmedBy == Source.TEACHER && scene.frame.yAxis?.confirmedBy == Source.TEACHER
 
-    /** The highest peak (or lowest trough); falls back to the highest or lowest curve point. */
+    /**
+     * The highest (or lowest) point of the whole line, ends included. A peak or trough landmark is never an
+     * end of the line, so the landmarks alone cannot answer this. When the highest peak (or lowest trough)
+     * landmark is as high (or low) as that point, within [EXTREME_SNAP], the landmark is returned instead,
+     * so the spoken place is the spot where the landmark cue is felt.
+     */
     fun extremePoint(scene: Scene, highest: Boolean): Pt? {
+        val pts = scene.curvePoints
+        val best = (if (highest) pts.maxByOrNull { it.y } else pts.minByOrNull { it.y }) ?: return null
         val role = if (highest) PointRole.PEAK else PointRole.TROUGH
         val marks = scene.landmarks.filter { it.role == role }.map { it.at }
-        val pool = marks.ifEmpty { scene.curvePoints }
-        return if (highest) pool.maxByOrNull { it.y } else pool.minByOrNull { it.y }
+        val mark = if (highest) marks.maxByOrNull { it.y } else marks.minByOrNull { it.y }
+        return if (mark != null && abs(mark.y - best.y) <= EXTREME_SNAP) mark else best
     }
 
     private fun Said.toAnswer(target: Pt? = null) = Answer(hi, en, target)
