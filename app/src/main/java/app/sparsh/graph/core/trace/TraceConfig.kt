@@ -16,6 +16,11 @@ class TraceConfig(
      * louder one, so one earbud or a weak second speaker never makes half the graph silent. 0 is mono.
      */
     val panLimit: Float = 0.6f,
+    /**
+     * Level of the second harmonic added to low notes (the third is half of it); 0 gives the pure sine.
+     * A pure 220 Hz sine is close to silent on a phone speaker. Must be checked by ear on a phone.
+     */
+    val lowNoteHarmonics: Float = 0.3f,
 
     // The answer position: where "Where am I" and "Value at finger" answer for. See TraceEngine.answerXN.
     /** The finger counts as resting when it stays within this distance for answerDwellMs. */

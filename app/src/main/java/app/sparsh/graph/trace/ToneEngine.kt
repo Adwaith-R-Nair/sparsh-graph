@@ -6,6 +6,8 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
+import app.sparsh.graph.core.trace.ToneShape
+import app.sparsh.graph.core.trace.TraceConfig
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.math.PI
@@ -15,10 +17,14 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * One continuous sine on a low-latency float AudioTrack. The track keeps running between touches
- * with gain 0. freq, gain, pan, duck and muted are plain volatile fields read once per burst.
+ * One continuous tone on a low-latency float AudioTrack: a sine, with quiet harmonics added to low
+ * notes so a phone speaker can play them (see ToneShape; that part is not verified by ear yet).
+ * The track keeps running between touches with gain 0. freq, gain, pan, duck and muted are plain
+ * volatile fields read once per burst.
+ *
+ * Pass the app's one TraceConfig (AppGraph.cfg).
  */
-class ToneEngine(context: Context) : ToneOut {
+class ToneEngine(context: Context, cfg: TraceConfig = TraceConfig()) : ToneOut {
 
     @Volatile override var freq: Float = 440f
     @Volatile override var gain: Float = 0f
@@ -33,6 +39,7 @@ class ToneEngine(context: Context) : ToneOut {
     private val gen = AtomicInteger(0)
     private var worker: Thread? = null
     private val blipRequest = AtomicInteger(0)   // 0 none, 1 low, 2 high
+    private val harmonics = cfg.lowNoteHarmonics.coerceIn(0f, ToneShape.MAX_LEVEL)
 
     init {
         val am = context.applicationContext.getSystemService(AudioManager::class.java)
@@ -158,7 +165,7 @@ class ToneEngine(context: Context) : ToneOut {
                 gr += (tr - gr) * aGain
                 phase += twoPi * f / sr
                 if (phase >= twoPi) phase -= twoPi
-                var s = sin(phase).toFloat() * g * dk * 0.6f
+                var s = ToneShape.sample(phase, harmonics * ToneShape.harmonicWeight(f)) * g * dk * 0.6f
                 if (blipLeft > 0) {
                     val e = sin(PI * (blipLen - blipLeft) / blipLen).toFloat()
                     s += sin(blipPhase).toFloat() * e * e * 0.4f * dk
