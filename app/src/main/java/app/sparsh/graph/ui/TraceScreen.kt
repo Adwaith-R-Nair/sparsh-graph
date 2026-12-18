@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -349,28 +350,28 @@ fun TraceScreen(vm: SessionViewModel) {
                 val chip = when {
                     drawMode -> "Drawing: one stroke, left to right"
                     s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
-                    else -> "Shape only. Numbers not spoken: ${reason.en}"
+                    else -> "Shape only, no numbers: ${reason.en}"
                 }
                 Text(
                     chip, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (drawMode) Warn else if (s.state == SceneState.VERIFIED) Sky else Sun,
-                    modifier = Modifier.weight(1f, fill = false).testTag("chip_state"))
+                    modifier = Modifier.weight(1f).testTag("chip_state"))
                 speechProblem?.let {
                     Text(it, fontSize = 12.sp, color = Warn, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Assertive })
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
                 }
                 result?.takeIf { it.complete && !drawMode }?.let {
                     Text("Draw-back score: ${it.score} of 100", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Sun, maxLines = 1,
                         modifier = Modifier.testTag("chip_score"))
                 }
                 if (Flags.PRESENTER_CHIPS) PresenterChip()
-                Spacer(Modifier.weight(1f))
                 Text(arrow ?: "", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Sun,
                     modifier = Modifier.clearAndSetSemantics { })
             }
 
             Box(
-                Modifier.weight(1f).fillMaxWidth().testTag("trace_surface")
+                // Clipped: a View that fills its canvas would otherwise paint over the bars above and below it.
+                Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("trace_surface")
                     .semantics { isTraversalGroup = true; traversalIndex = 0f }) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -505,19 +506,22 @@ fun TraceScreen(vm: SessionViewModel) {
             confirmButton = {},
             title = { Text("Teacher menu") },
             text = {
+                // Two columns: four full-width rows do not fit the height of a phone held sideways.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (photo != null) {
-                        TwoLineButton("Check the numbers", "संख्याएँ जाँचिए", Modifier.fillMaxWidth(), tag = "teacher_numbers") {
+                    if (photo != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TwoLineButton("Check the numbers", "संख्याएँ जाँचिए", Modifier.weight(1f), tag = "teacher_numbers") {
                             teacherMenu = false; vm.go(Screen.NUMBERS)
                         }
-                        TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.fillMaxWidth(), tag = "teacher_fix_axes") {
+                        TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.weight(1f), tag = "teacher_fix_axes") {
                             teacherMenu = false; vm.go(Screen.FIX_AXES)
                         }
                     }
-                    TwoLineButton("Close this graph", "यह ग्राफ़ बंद करें", Modifier.fillMaxWidth(), tag = "teacher_close") {
-                        teacherMenu = false; vm.go(Screen.HOME)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TwoLineButton("Close this graph", "यह ग्राफ़ बंद करें", Modifier.weight(1f), tag = "teacher_close") {
+                            teacherMenu = false; vm.go(Screen.HOME)
+                        }
+                        TwoLineButton("Cancel", "रद्द करें", Modifier.weight(1f), tag = "teacher_cancel") { teacherMenu = false }
                     }
-                    TwoLineButton("Cancel", "रद्द करें", Modifier.fillMaxWidth(), tag = "teacher_cancel") { teacherMenu = false }
                 }
             })
     }
