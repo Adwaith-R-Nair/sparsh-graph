@@ -76,6 +76,83 @@ class ScaleGateTest {
         assertFalse(ScaleGate.fitAxis(xTicks(listOf(5f, 5f, 5f)), true)!!.candidate)
     }
 
+    // Ticks every 200 px from column 100, as in xTicks, but for any values.
+    private fun candidate(vararg values: Float) = ScaleGate.fitAxis(xTicks(values.toList()), isX = true)!!.candidate
+
+    @Test
+    fun threeTicksWithOneMisreadAreNotACandidate() {
+        assertTrue(candidate(2f, 4f, 6f))
+        assertFalse("6 read as 8", candidate(2f, 4f, 8f))
+        assertFalse("30 read as 38", candidate(10f, 20f, 38f))
+        assertFalse("30 read as 36", candidate(10f, 20f, 36f))
+        assertFalse("300 read as 308", candidate(100f, 200f, 308f))
+        assertFalse("4 read as 1", candidate(2f, 1f, 6f))
+        assertFalse("2 read as 3", candidate(3f, 4f, 6f))
+        // the fit alone would have let the first of these through: its scatter is small
+        val fit = ScaleGate.fitAxis(xTicks(listOf(2f, 4f, 8f)), isX = true)!!
+        assertTrue("rms ${fit.rms}", fit.rms < 0.15 * 4.0)
+        assertEquals(0.015, fit.a, 1e-6)                                   // half as steep again as the true 0.010
+    }
+
+    @Test
+    fun fourTicksWithOneMisreadAreNotACandidate() {
+        assertTrue(candidate(0f, 5f, 10f, 15f))
+        assertFalse("15 read as 16", candidate(0f, 5f, 10f, 16f))
+        assertFalse("8 read as 9", candidate(2f, 4f, 6f, 9f))
+        assertFalse("4 read as 1", candidate(2f, 1f, 6f, 8f))
+        assertFalse("0 read as 8", candidate(8f, 5f, 10f, 15f))
+        assertFalse("20 read as 28", candidate(0f, 10f, 28f, 30f))
+    }
+
+    @Test
+    fun noSingleMisreadOfThreeOrFourEvenTicksPasses() {
+        // Every tick in turn is replaced by every whole and half number from -20 to 60.
+        for (truth in listOf(listOf(0f, 2f, 4f), listOf(10f, 20f, 30f), listOf(0f, 5f, 10f, 15f), listOf(-4f, -2f, 0f, 2f))) {
+            assertTrue("$truth", ScaleGate.fitAxis(xTicks(truth), isX = true)!!.candidate)
+            for (i in truth.indices) {
+                for (half in -40..120) {
+                    val wrong = half / 2f
+                    if (wrong == truth[i]) continue
+                    val read = truth.toMutableList().also { it[i] = wrong }
+                    assertFalse("$truth read as $read", ScaleGate.fitAxis(xTicks(read), isX = true)!!.candidate)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun cleanAxesAreStillCandidates() {
+        assertTrue("five ticks", candidate(0f, 2f, 4f, 6f, 8f))
+        assertTrue("decimals", candidate(0.1f, 0.2f, 0.3f))
+        assertTrue("decimals from zero", candidate(0f, 0.25f, 0.5f, 0.75f, 1f))
+        assertTrue("negative to positive", candidate(-10f, -5f, 0f, 5f, 10f))
+        assertTrue("large numbers", candidate(1000f, 1500f, 2000f, 2500f))
+        // a y axis written 0.5, 1.0, 1.5 going up
+        val y = listOf(Tick(0.5f, 60f, 700f), Tick(1.0f, 60f, 500f), Tick(1.5f, 60f, 300f))
+        assertTrue(ScaleGate.fitAxis(y, isX = false)!!.candidate)
+        assertFalse("1.5 read as 7.5", ScaleGate.fitAxis(y.dropLast(1) + Tick(7.5f, 60f, 300f), isX = false)!!.candidate)
+        assertFalse("1.5 read as 1.6", ScaleGate.fitAxis(y.dropLast(1) + Tick(1.6f, 60f, 300f), isX = false)!!.candidate)
+    }
+
+    @Test
+    fun aSkippedTickIsFineWhenItsPlaceIsLeftEmpty() {
+        // 0, 2, 6, 8 with the 4 not read: the gap around it is twice as wide
+        val skipped = listOf(Tick(0f, 100f, 860f), Tick(2f, 300f, 860f), Tick(6f, 700f, 860f), Tick(8f, 900f, 860f))
+        assertTrue(ScaleGate.fitAxis(skipped, isX = true)!!.candidate)
+        // the same numbers at even spacing are a misread, not a skipped tick
+        assertFalse(candidate(0f, 2f, 6f, 8f))
+        // 1, 10, 100, 1000 at even spacing is not a straight scale
+        assertFalse(candidate(1f, 10f, 100f, 1000f))
+    }
+
+    @Test
+    fun threeTicksAllowOnlySmallUnevenness() {
+        fun at(c0: Float, c1: Float, c2: Float) =
+            ScaleGate.fitAxis(listOf(Tick(2f, c0, 860f), Tick(4f, c1, 860f), Tick(6f, c2, 860f)), isX = true)!!.candidate
+        assertTrue(at(100f, 296f, 503f))                 // a few pixels off on a spacing of 200
+        assertFalse(at(100f, 300f, 560f))                // the last number 60 px off on a spacing of 200
+    }
+
     @Test
     fun decideRules() {
         val teacher = AxisCal(0.0, 10.0, Source.TEACHER)

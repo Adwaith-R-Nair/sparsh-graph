@@ -4,6 +4,7 @@ import app.sparsh.graph.core.scene.AxisCal
 import app.sparsh.graph.core.scene.RectPx
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
+import java.math.BigDecimal
 import kotlin.math.abs
 import sparsh.curve.CurveMath
 
@@ -11,12 +12,21 @@ import sparsh.curve.CurveMath
 object ScaleGate {
     private const val MIN_TICKS = 3
     private const val MAX_RMS_OF_STEP = 0.15
+    /** How far a gap between two neighbouring ticks may be from what the other ticks predict, in tick steps. */
+    private const val MAX_GAP_ERROR = 0.2
     const val MIN_MARK_GAP = 0.1f
 
     /**
      * Straight-line fit value = a * pixel + b (pixel is cx for the x axis, cy for the y axis).
      * Returns null with fewer than 2 ticks at distinct positions. The returned ticks are sorted by
      * position with repeats dropped, and worstTick is an index into that list.
+     *
+     * candidate is true only when the ticks pass every one of these:
+     * at least three ticks with three different values; the fit runs the usual way (values grow to the
+     * right or upwards); the scatter around the fit is small against the smallest step between
+     * neighbouring values; and the values are evenly stepped along their positions, see [evenlyStepped].
+     * The fit alone is not enough: with three or four ticks a straight line bends to follow one misread
+     * number, so the scatter stays small while the scale is far off.
      */
     fun fitAxis(ticks: List<Tick>, isX: Boolean): AxisFit? {
         fun pos(t: Tick) = if (isX) t.cx else t.cy
@@ -34,13 +44,54 @@ object ScaleGate {
             if (r > worstRes) { worstRes = r; worst = i }
         }
 
-        // One tick step: the middle value of the differences between neighbouring ticks.
-        val steps = (1 until used.size).map { abs(v[it] - v[it - 1]).toDouble() }.filter { it > 0.0 }.sorted()
-        val step = if (steps.isEmpty()) 0.0 else steps[steps.size / 2]
+        // One tick step: the smallest difference between neighbouring values. A misread can only make it
+        // smaller, never larger, so judging against it errs towards "not a candidate".
+        val step = (1 until used.size).map { abs(v[it] - v[it - 1]).toDouble() }.filter { it > 0.0 }.minOrNull() ?: 0.0
         val slopeOk = if (isX) a > 0.0 else a < 0.0       // rows grow downwards, y values grow upwards
         val candidate = used.size >= MIN_TICKS && v.distinct().size >= MIN_TICKS &&
-            step > 0.0 && rms < MAX_RMS_OF_STEP * step && slopeOk
+            step > 0.0 && rms < MAX_RMS_OF_STEP * step && slopeOk && evenlyStepped(p, v, isX)
         return AxisFit(a, b, rms, used, candidate, worst)
+    }
+
+    /**
+     * True when the values, taken in order of position, look like numbers written at even steps along an
+     * axis. pos must be sorted and free of repeats, with at least three entries. Three rules:
+     *
+     * 1. Every value is larger than the one before it (going right for x, going up for y).
+     * 2. Every step between neighbours is a whole multiple of the smallest step. This is checked in exact
+     *    decimal arithmetic on the numbers as written, so 100, 200, 308 fails although 308 is close to 300.
+     *    A multiple above one is a tick the reader skipped (0, 2, 6 has a step of two and a step of four).
+     * 3. Every gap in pixels matches its multiple: the pixels per step are worked out from all the OTHER
+     *    gaps, and the gap must be within [MAX_GAP_ERROR] of a step of what they predict. Leaving the gap
+     *    itself out matters: one wrong value cannot then pull the yardstick towards itself.
+     *
+     * With ticks at even spacing no single misread value passes: rule 3 needs all steps equal, and an
+     * evenly stepped row is fixed by any two of its numbers. With skipped ticks a misread still fails,
+     * unless five or more numbers in a row were skipped beside it and it lands exactly on the value that
+     * makes the steps look even. (Checked by trying every one-character misread of three or four numbers
+     * read from axes of up to twenty numbers: the few that pass leave the scale under a tenth off.)
+     * Uneven handwriting can fail rule 3 once a number sits about a twentieth of a tick spacing off its
+     * place. That is the safe side: the teacher then types the values.
+     */
+    internal fun evenlyStepped(pos: FloatArray, values: FloatArray, isX: Boolean): Boolean {
+        val n = pos.size
+        if (n < MIN_TICKS || values.size != n) return false
+        // Walk in the direction the values should grow: left to right for x, bottom to top for y.
+        val order = if (isX) (0 until n).toList() else (n - 1 downTo 0).toList()
+        val written = order.map { BigDecimal(values[it].toString()) }      // the shortest decimal that gives this float
+        val steps = (1 until n).map { written[it].subtract(written[it - 1]) }
+        if (steps.any { it.signum() <= 0 }) return false
+        val smallest = steps.minOrNull() ?: return false
+        if (steps.any { it.remainder(smallest).signum() != 0 }) return false
+        val multiple = steps.map { it.divideToIntegralValue(smallest).toDouble() }
+        val gap = (1 until n).map { abs(pos[order[it]].toDouble() - pos[order[it - 1]]) }
+        val span = gap.sum()
+        val total = multiple.sum()
+        for (i in gap.indices) {
+            val pxPerStep = (span - gap[i]) / (total - multiple[i])
+            if (!(pxPerStep > 0.0) || !(abs(gap[i] - multiple[i] * pxPerStep) < MAX_GAP_ERROR * pxPerStep)) return false
+        }
+        return true
     }
 
     /** Axis values at the plot edges. confirmedBy stays null: this is a proposal only. */
