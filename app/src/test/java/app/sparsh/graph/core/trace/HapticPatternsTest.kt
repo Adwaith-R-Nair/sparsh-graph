@@ -27,6 +27,7 @@ class HapticPatternsTest {
 
     @Test fun everyPulseIsLongEnoughForACheapMotor() {
         assertTrue(HapticPatterns.pulseMs(cfg) >= 40L)
+        assertTrue(cfg.cuePulseMs >= 40L)
         for (b in bands) {
             val t = HapticPatterns.bandTimings(b, cfg)
             val a = HapticPatterns.bandAmplitudes(b, cfg)
@@ -46,6 +47,42 @@ class HapticPatternsTest {
             assertEquals(0, a[1])
             assertEquals(t.sum(), HapticPatterns.trainMs(b, cfg))
             assertTrue(HapticPatterns.trainMs(b, cfg) in 7000L..8000L)
+        }
+    }
+
+    private fun pulseCount(cue: Int, leadIn: Boolean) =
+        HapticPatterns.cueAmplitudes(cue, leadIn).count { it > 0 }
+
+    @Test fun theCuesAreToldApartByCountingAndByLength() {
+        for (leadIn in listOf(false, true)) {
+            assertEquals(1, pulseCount(HapticPatterns.CUE_EDGE, leadIn))
+            assertEquals(2, pulseCount(HapticPatterns.CUE_LANDMARK, leadIn))
+            assertEquals(3, pulseCount(HapticPatterns.CUE_DIP, leadIn))
+            assertEquals(1, pulseCount(HapticPatterns.CUE_AXIS, leadIn))
+        }
+        // The x axis buzz is one pulse like the edge cue, so it must be much longer.
+        val edge = HapticPatterns.cueTimings(HapticPatterns.CUE_EDGE, false, cfg)[0]
+        val axis = HapticPatterns.cueTimings(HapticPatterns.CUE_AXIS, false, cfg)[0]
+        assertTrue("buzz $axis ms against pulse $edge ms", axis >= 3 * edge)
+    }
+
+    @Test fun aCueIsFramedBySilence() {
+        for (cue in 0 until HapticPatterns.CUE_COUNT) {
+            val plain = HapticPatterns.cueAmplitudes(cue, false)
+            val led = HapticPatterns.cueAmplitudes(cue, true)
+            assertEquals(HapticPatterns.FULL, plain.first())
+            assertEquals(0, led.first())                 // the silence that sets it apart from a band
+            assertEquals(HapticPatterns.FULL, led[1])
+            assertEquals(0, plain.last())                // the band does not come back onto the last pulse
+            assertEquals(0, led.last())
+            assertEquals(plain.size + 1, led.size)
+            for (leadIn in listOf(false, true)) {
+                val t = HapticPatterns.cueTimings(cue, leadIn, cfg)
+                assertEquals(HapticPatterns.cueAmplitudes(cue, leadIn).size, t.size)
+                assertEquals(t.sum(), HapticPatterns.cueMs(cue, leadIn, cfg))
+                assertTrue(t.all { it > 0L })
+            }
+            assertEquals(HapticPatterns.cueMs(cue, false, cfg) + cfg.cueGapMs, HapticPatterns.cueMs(cue, true, cfg))
         }
     }
 

@@ -6,6 +6,7 @@ class TraceConfig(
     val radiiMm: FloatArray = floatArrayOf(2.5f, 5f, 8f, 12f),   // band 4, 3, 2, 1; outside 12 mm is band 0
     val hysteresis: Float = 1.2f,
     val landmarkRadiusMm: Float = 4f,
+    /** Least time between two changes of the vibration pattern. A started band also always gets its first pulse. */
     val bandHoldMs: Long = 40,
     val fMinHz: Float = 220f, val octaves: Float = 2f,
     val gainBase: Float = 0.25f, val gainSpan: Float = 0.5f,
@@ -19,6 +20,10 @@ class TraceConfig(
     val hapticGapMs: LongArray = longArrayOf(300, 180, 100, 50),
     /** Strength of the pulse, 1 to 255: stronger nearer the line. Ignored by motors without amplitude control. */
     val hapticAmplitude: IntArray = intArrayOf(100, 150, 200, 255),
+    /** One pulse of a cue (edge, peak, dip), the silence around and between cue pulses, and the long buzz. */
+    val cuePulseMs: Long = 60,
+    val cueGapMs: Long = 90,
+    val cueBuzzMs: Long = 220,
 
     /**
      * Stereo pan at the plot edges, 0 to 1. With 0.6 the quieter channel stays at about a third of the

@@ -54,7 +54,7 @@ object DiagnosticsReport {
                     if (supported[i]) sb.append(durations[i]).append("ms") else sb.append("no")
                 }
                 out += sb.toString()
-                out += "Landmark cue: " + (if (supported[0]) "two ticks" else "predefined double click")
+                out += "Cues: timed pulses on every phone (edge 1, peak 2, dip 3, x axis crossing one long buzz)"
             }
         }
 

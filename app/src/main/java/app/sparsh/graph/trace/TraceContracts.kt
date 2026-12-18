@@ -20,9 +20,9 @@ data class HapticCaps(val hasVibrator: Boolean, val hasAmplitude: Boolean, val h
 
 interface HapticOut {
     val caps: HapticCaps
-    /** May be called on every event; talks to the system only on a held change. */
+    /** May be called on every event; talks to the system only when the band changes, and not more often than once a pulse. */
     fun setBand(band: Int, eventTimeMs: Long)
-    /** Plays the landmark cue, then re-issues the current band by itself. */
+    /** Plays the general cue (two pulses), then re-issues the current band by itself. */
     fun landmark()
     /** Immediate cancel: finger up, onPause, before listening. */
     fun stop()
