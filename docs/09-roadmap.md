@@ -1,19 +1,43 @@
 # Roadmap
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. The day by day plans below are as written before the build. Section 1a, added on 19 December 2026, records where the build actually stands.*
 
 ## 1. Overview
 
-This document sets out the plan for Sparsh Graph across four stages. Only the first stage is complete. There is no code yet, and every later stage is a plan. The prototype round and the finale happen only if the team is shortlisted.
+This document sets out the plan for Sparsh Graph across four stages. The first stage is complete. The second is under way: a first prototype (version 0.1.0) exists as code and passes its tests on a laptop, but it has not run on a phone. The later stages are plans. The finale happens only if the team is shortlisted.
 
 | Stage | When | What it is | State |
 |---|---|---|---|
 | 1. Round 1 idea | Before 16 December 2026 | Idea, deck and design documents | Done |
-| 2. Prototype round | 16 to 20 December 2026, 5 days | First working build on one Android phone, with evidence | Planned, if shortlisted |
+| 2. Prototype round | 16 to 20 December 2026, 5 days | First working build on one Android phone, with evidence | Under way. A build exists. It has not run on a phone, and no evidence has been collected (section 1a) |
 | 3. Finale | 26 to 27 December 2026, 30 hours | Port to the iQOO 16, tune and harden for a live demo | Planned, if shortlisted |
-| 4. After the Cup | From January 2027 | User evidence, wider scope, publisher tool | Outline only |
+| 4. After the Cup | From January 2027 | User evidence, wider scope, testing the business hypothesis | Outline only |
 
 Requirement numbers such as F4 refer to the [PRD](02-prd.md). Module names refer to the [low-level design](04-low-level-design.md). Risk numbers such as R16 refer to the [risk register](08-risk-register.md).
+
+## 1a. In the prototype: where the build stands on 19 December 2026
+
+Taken from the code and from [`BUILD_LOG.md`](../BUILD_LOG.md), whose first entry is dated 18 December 2026, 23:50. The build did not follow the day by day plan in section 4.1. It was made in one stretch, as a whole core flow, and tested on a laptop only.
+
+**What exists.** Photo in (the phone's own camera app, the gallery, bundled test drawings), curve extraction, trace with tone and vibration, one-word spoken finger guidance, answers in Hindi and English from buttons, the teacher's number gate, draw-back with a score, a diagnostics screen and a step log. Details are in the [prototype architecture](15-prototype-architecture.md).
+
+**What has been measured, on a laptop only.** 78 unit tests and 21 extraction tests on computer-made drawings, all passing, as recorded in the build log. Eight more unit tests have been added since, and their result is not in the build log yet. Lint with 0 errors.
+
+**What has not happened.** The app has not been installed on a phone. No real photo has been read. No timing, delay, energy or temperature has been measured on a device. No one has tried it with eyes closed, with TalkBack, or as a blind user.
+
+**Milestones in section 4.3, judged strictly by their acceptance criteria.**
+
+| Milestone | State | Why |
+|---|---|---|
+| M1 Trace on a synthetic curve | Code done, not accepted | Built-in practice shapes, bands, pitch and pan exist and are unit tested. Every acceptance line needs a phone: tracing by a person with eyes closed, and one check of the delay |
+| M2 Photo to trace end to end | Code done, not accepted | The flow exists. No real photo, no run in airplane mode, no run with TalkBack, no photo to touch time |
+| M3 Scale rules and cues | Changed, not accepted | The rule is stricter than planned: a number is spoken only in state `VERIFIED`, which needs a teacher, and unit tests enforce it. "Both readers run on device" will not be met, because there is one reader. Two curves or no curve give the retake screen in laptop tests. Peak and trough cues exist. The axis crossing cue does not |
+| M4 Guide and ask | Changed, not accepted | Guidance is spoken words that lead to the start of the line, not pulses to a chosen feature. Questions are buttons, not speech. The run on 30 real photos has not been done, because there are no real photos |
+| M5 Evidence pack and review | Not started | There is no metrics log from a device. The go or no-go review has not been held |
+
+**Features planned for the prototype round that are not in the build:** in-app camera with framing guidance (F1), perspective correction (part of F3), the second reader of tick labels (part of F6), the axis crossing cue (part of F11), guide pulses (F12 as planned), voice questions (F14). The reasons are in decision records [0008](adr/0008-numbers-only-after-teacher-confirmation.md), [0010](adr/0010-system-camera-app-for-capture.md) and [0011](adr/0011-buttons-instead-of-voice-input.md).
+
+**The next step** is the first run on a phone, in the order given in [testing on a phone](16-testing-on-a-phone.md).
 
 ## 2. Team roles
 
@@ -195,7 +219,8 @@ This stage is an outline. It has no dates, and its order may change with what th
 | Teacher to student transfer between two phones without a network | The hand-off model in class is an open question | A decision on shared phone or transfer |
 | Multi-curve graphs | Listed as the first extension in the PRD and the high-level design | A new extractor and a way to switch curves |
 | Other chart types behind the same `GraphModel` interface | Wider curriculum coverage | Multi-curve work |
-| Batch conversion tool for publishers | The planned source of income | Conversations with publishers first (R31) |
+| Test the business hypothesis: free for students, a yearly fee per school paid by CSR programmes and foundations, with Rs 15,000 per school per year as a price to test | The app has to be paid for by someone other than the student. This is a hypothesis. No funder, NGO or school has been approached | Conversations with NGOs that serve schools for the blind, and with funders, before anything is built for payment (R31) |
+| Batch conversion of textbook pages into a lesson library | A school could have its textbook graphs ready before the lesson | The business hypothesis above, and multi-page extraction |
 | Wider device testing, including phones without amplitude control | The app should not depend on a flagship phone | Access to devices |
 
 **Definition of done for this stage** is set per item when it is started. The first two items come first, since the rest depend on knowing whether tracing helps.

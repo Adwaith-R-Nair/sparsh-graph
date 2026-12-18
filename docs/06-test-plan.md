@@ -1,8 +1,83 @@
 # Test plan
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. A plan, with a record of what has been run so far.*
 
-There is no code yet, so no test in this document has been written or run. Every threshold below is a target. This plan expands section 9 of the low-level design and uses its module names. Testing with blind users is covered separately in the user research and validation plan.
+When this plan was written there was no code. Sections 1 to 13 are still the plan, and every threshold in them is a target. A first prototype (version 0.1.0) now exists, and some of the plan has been carried out on a laptop. The section "In the prototype" below says exactly which part. Nothing has been run on a phone. This plan expands section 9 of the low-level design and uses its planned module names. Testing with blind users is covered separately in the user research and validation plan.
+
+## In the prototype
+
+*Added on 19 December 2026. Counts were taken from the test files. Results are from the entry of that date in [`BUILD_LOG.md`](../BUILD_LOG.md).*
+
+### What exists at each level
+
+| Level | Planned | State today |
+|---|---|---|
+| 1 Unit | JUnit tests of pure Kotlin logic | Exists. 86 tests in 13 files under `app/src/test/java/`. The build log records 78 of them, with 0 failures on a laptop. The other 8 (`TeacherInputTest`) were added after that entry, and their result is not in the build log yet. Run with `./gradlew :app:testDebugUnitTest` |
+| 2 Golden image | 30 or more labelled real photos | Does not exist. There are no real photos yet. In its place, 21 tests run the real extraction pipeline on 22 test photos that the test code draws itself. 0 failures on a laptop. Run with `./gradlew -p tools/vision-check test` |
+| 3 Instrumented | Tests that run on a phone or emulator | None in version 0.1.0. `app/src/androidTest/` holds no test files. The Compose test libraries are in the build file and the screens carry test tags, so such tests can be added |
+| 4 Manual on-device | Checklists | Not started. The first checklist is [testing on a phone](16-testing-on-a-phone.md) |
+| 5 User sessions | With blind testers | Not started. No participant has been recruited |
+
+Lint also runs clean: `./gradlew :app:lintDebug` reports 0 errors.
+
+### Unit tests, by file
+
+The module names in section 3 below are the planned ones. The code is organised differently (see the [prototype architecture](15-prototype-architecture.md)). This is the real list.
+
+| Test file, under `app/src/test/java/` | Tests | Covers |
+|---|---|---|
+| `sparsh/curve/CurveMathTest.kt` | 1 | Peaks, troughs, crossings, resampling, smoothing and distance measures, as one run of self checks |
+| `app/sparsh/graph/core/scene/SceneInvariantsTest.kt` | 5 | Every practice shape is valid. Broken scenes are reported, including a scene marked `VERIFIED` without teacher-confirmed axes. Coordinate conversions round-trip |
+| `app/sparsh/graph/core/extract/ChainingTest.kt` | 7 | Joining ink pieces into one curve, and the two refusal rules |
+| `app/sparsh/graph/core/extract/ColumnsTest.kt` | 2 | Gap filling and the column helpers |
+| `app/sparsh/graph/core/extract/LineEraserTest.kt` | 3 | Lines are erased without cutting a curve that crosses them |
+| `app/sparsh/graph/core/features/FeatureFinderTest.kt` | 4 | Peaks, troughs and x crossings |
+| `app/sparsh/graph/core/gate/ScaleGateTest.kt` | 6 | The straight-line fit of tick numbers, one misread tick being caught and named, the decide rules, and parsing of tick text |
+| `app/sparsh/graph/core/qa/ResolversTest.kt` | 8 | Every answer. No digit is spoken without confirmed numbers. A proposal alone does not unlock numbers |
+| `app/sparsh/graph/core/guide/GuideEngineTest.kt` | 7 | When a guidance word is given, and when the engine stays silent |
+| `app/sparsh/graph/core/trace/TraceMapperTest.kt` | 13 | Bands by distance, hysteresis, pitch from the curve's height, pan, gaps, landmarks |
+| `app/sparsh/graph/core/trace/TraceEngineTest.kt` | 11 | The trace engine with a fake tone and a fake vibration, including the sweep, draw mode, and one regression test for a fault found in review |
+| `app/sparsh/graph/core/score/DrawBackScorerTest.kt` | 11 | The draw-back score |
+| `app/sparsh/graph/ui/TeacherInputTest.kt` | 8 | What a teacher types or taps: plain numbers and a decimal comma are accepted, a thousands separator, words and empty text are refused, and axis taps on one spot, in the wrong order or slanted are refused |
+
+Planned unit tests in section 3 that have no counterpart, because the code they would test does not exist: the vision-language model parser (`TickReader` as planned), the two-reader reconciler, the question classifier, the phrasing numeral check, the library, and serialisation.
+
+### Extraction tests on drawn photos
+
+`app/src/visionTest/kotlin/app/sparsh/graph/visiontest/CurvePipelineLaptopTest.kt` runs `CurvePipeline` with desktop OpenCV. `Sketch.kt` draws each test photo with uneven light, noise and wavy pen lines, so the true curve is known exactly.
+
+| Group | Cases |
+|---|---|
+| Must be read | A sine with axes through the middle, two bumps, a graph with a title, graph paper, ruled paper, chalk on a dark board, a page turned about 5 degrees, ruled paper turned about 4 degrees, a shadow across the page, a small graph, wobbly axes, axes in the same pen as the curve, thin pen on graph paper and on ruled paper, a curve drawn in four strokes, grey and four-channel images |
+| Must be read with a teacher's taps | Two cases with "fix axes" hints |
+| Must be refused | Two stacked curves, axes with no curve, a nearly black photo |
+
+Measured on a laptop: mean curve error 0.0014 to 0.0032 of the plot height, against a pass limit of 0.03. The tests also compare the number of peaks, troughs and crossings found with the number drawn. Whole extraction took 66 to 221 ms per photo.
+
+What this does and does not show: these are drawings, not photographs. Passing means the code runs and the geometry is right. It does not mean the starting values suit real paper, real light or a real phone camera. The metrics in section 5 below (success rate on 30 real photos, feature error against hand labels) are all still unmeasured.
+
+### How planned tests change
+
+| Planned item | In the prototype |
+|---|---|
+| G4 check: failures return `NoSingleCurve` or `RELATIVE_ONLY` | The names are different. A refused photo gives a retake reason (`NO_CURVE_WIDE_ENOUGH`, `TWO_SIMILAR_CURVES`, `TOO_DARK`). A graph without confirmed numbers has the state `SHAPE_ONLY` |
+| TC-001 spoken framing guidance | Does not apply. The phone's own camera app takes the photo |
+| TC-003 perspective correction | Not built. Test rotation only: a page turned by up to 15 degrees |
+| TC-008, TC-009 two readers agree or disagree | Do not apply. There is one reader, and it never unlocks numbers. Replaced by the unit test `ResolversTest.ocrProposalAloneDoesNotUnlockNumbers` |
+| TC-010 teacher confirmation | Applies, and is now the only route to spoken numbers. The state is `VERIFIED`. Not yet run on a phone |
+| TC-014 axis crossing cue | Not built. There is one short vibration click when the finger leaves the plot |
+| TC-019, TC-020 guide pulses | Changed. Guidance is one spoken word at a time. Test that "Guide me" leads to the left end of the line |
+| TC-021, TC-022, TC-024 voice questions | Do not apply. Questions are buttons. Test each button instead, with tap-to-hear on (first tap speaks the name, second tap uses it) and with TalkBack on |
+| TC-023 relative-only answer | Covered by the unit test `ResolversTest.shapeOnlyNeverSpeaksADigit` |
+| TC-025 numeral check on rephrasing | Does not apply. No language model rephrases anything |
+| TC-026 library | Not built |
+| TC-028 no network use | Stronger than planned. The APK has no INTERNET permission in any build. Check it on a phone with the command in [testing on a phone](16-testing-on-a-phone.md) |
+| TC-031 trace unlocks before ticks | Holds by construction. Tick reading runs only when a teacher asks for it |
+| TC-036 left-handed layout | Not built |
+
+### Device matrix, as far as it is known
+
+The minimum Android version is decided: Android 12 (API 31). The build is for 64-bit ARM phones only (the Gradle property `-Pemulator` adds x86_64 for a laptop emulator). The "inference path" axis in section 6 does not apply to this version, because no model runs on an NPU or GPU. No phone model has been recorded, because no phone has run the app.
 
 ## 1. Goals of testing
 

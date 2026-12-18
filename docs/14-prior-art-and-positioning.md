@@ -78,7 +78,7 @@ Exploring graphs by touch and sound is established. Research groups have rendere
 
 ## Comparison matrix
 
-Values are our reading of the sources above, not test results. "unknown" means we did not find a statement either way. The Sparsh Graph row describes design targets, since nothing is built.
+Values are our reading of the sources above, not test results. "unknown" means we did not find a statement either way. The Sparsh Graph row describes design targets. A first prototype exists (version 0.1.0), but it has not run on a phone or been tried by a user, so no cell in that row is a measurement.
 
 | Approach | Works on a live hand-drawn graph | Time to ready | Needs special hardware | Works offline | Conveys shape by touch | Student explores independently |
 |---|---|---|---|---|---|---|
@@ -93,7 +93,7 @@ Values are our reading of the sources above, not test results. "unknown" means w
 | Vital Quick Sketch | yes (teacher photographs the board, then traces it by hand) | unknown | no | unknown | partly | partly (needs teacher authoring first) |
 | Equation-entry touch apps (AudioFunctions, GraficiAccessibili, EquiLearn) | no | seconds, once the equation is typed | no | unknown | partly for apps with haptics; no for audio-only | yes |
 | Chart image to data or tactile file (ChartOCR, WebPlotDigitizer, Chart4Blind, ChartFormer) | unknown (sources show printed or rendered charts) | about 4 minutes with a sighted operator for Chart4Blind; unknown for others | no for the software; yes for tactile output | unknown | no on its own | no (sighted operator or developer needed) |
-| Sparsh Graph (design target, not built or tested) | yes (target) | about 20 seconds (target, not measured) | no | yes (target) | partly (vibration, not raised lines) | yes (target, after someone takes the photo) |
+| Sparsh Graph (design target. A prototype is built, not yet run on a phone or tested with users) | yes (target) | about 20 seconds (target, not measured) | no | yes (target) | partly (vibration, not raised lines) | yes (target, after someone takes the photo) |
 
 ## What is not new
 
@@ -119,6 +119,14 @@ Worded as what we did not find, after the searches listed below. These are not p
 
 The honest one-line version: the interaction is borrowed; the contribution is the automatic, offline, classroom-speed capture step and the local-language question layer.
 
+**In the prototype.** The five points above describe the full design. The 0.1.0 prototype supports only part of them, and a pitch that shows the prototype must say so:
+
+- Photo of a hand-drawn curve to a touch and sound trace on the same phone, with no sighted tracing: built, and tested on computer-made drawings only. A sighted person still takes the photo.
+- The whole path on the device with no network: holds for what is built, and the APK has no INTERNET permission. But "speech in" is not built, and axis reading is by a small text recogniser, not a vision-language model.
+- Spoken questions in Hindi: not built. Questions are buttons with Hindi labels, and answers are spoken in Hindi when the phone has an offline Hindi voice.
+- The 20 second target: not measured.
+- A cross-checked axis reading: not built as a cross-check between two readers. The check is a teacher's confirmation.
+
 ## Claims to avoid
 
 - "The first app that lets blind students feel graphs on a phone." False: see section A, from 2012 onward.
@@ -130,6 +138,8 @@ The honest one-line version: the interaction is borrowed; the contribution is th
 - "20 seconds" as a result. It is a design target until measured.
 - "Tested with blind students" or any efficacy claim, until testing has happened.
 - "Works on any graph." Scope is single-curve graphs.
+- With the 0.1.0 prototype: "uses a vision-language model", "understands spoken questions", "two readers verify the numbers" or "runs on the NPU". None of these is in the build.
+- Any accuracy figure for the prototype that does not say it was measured on computer-made drawings on a laptop.
 - "AI description tools cannot handle graphs." We did not test them. Say that they give a description, not touch access, and that they generally need a network.
 - "No competitors in India." We did not find any, from a single search. That is not the same thing.
 - Any price comparison quoting exact figures for Monarch, Graphiti or Dot Pad without re-checking the vendor page.

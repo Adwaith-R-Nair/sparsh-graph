@@ -1,6 +1,49 @@
 # High-level design (HLD)
 
-*Status: draft v0.1, Round 1. A design plan, not a description of built software.*
+*Status: draft v0.2. Sections 1 to 10 are the design plan from Round 1. The section "In the prototype", added on 19 December 2026, says which parts exist as code in version 0.1.0. Nothing has been run on a phone yet.*
+
+## In the prototype
+
+A first prototype exists. The code map, with real file paths, is the [prototype architecture](15-prototype-architecture.md). This section only lines the plan below up against what was built.
+
+**Design principles (section 1).**
+
+| Principle | In the prototype |
+|---|---|
+| 1. The shape is never generated | Holds. OpenCV and plain Kotlin extract the curve. No model is involved |
+| 2. Numbers are verified or not spoken | Holds, in a stricter form. There is one reader, not two, so the only route is a teacher's confirmation of both axes. See [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md) |
+| 3. Offline by construction | Holds, and is enforced: the APK has no INTERNET permission. See [ADR 0009](adr/0009-no-internet-permission-in-the-apk.md) |
+| 4. Heavy work is brief | Holds trivially. Extraction runs once per photo, and the app loads no large model |
+| 5. Sight is optional at every step | Not yet. A sighted person takes the photo, and the teacher screens are for a sighted person. Use with TalkBack has not been checked on a phone |
+
+**Components (sections 3 and 4).**
+
+| Component | Planned technology | In the prototype |
+|---|---|---|
+| Camera capture | CameraX with framing guidance | Not built. The phone's own camera app takes the photo. See [ADR 0010](adr/0010-system-camera-app-for-capture.md) |
+| Gallery import | | Built, with the system photo picker. Four computer-made test drawings are bundled as well |
+| Preprocess | OpenCV: perspective, lighting, binarise | Built, without perspective correction. Lighting is flattened, chalk on a dark board is inverted, and a page turned by 0.5 to 15 degrees is rotated upright |
+| Axis and plot-area detection | OpenCV | Built. A teacher can also mark the axes with three taps |
+| Curve extraction | OpenCV and Kotlin | Built. Lines are removed with a row and column eraser. See [ADR 0012](adr/0012-row-and-column-line-eraser.md) |
+| Tick reading | Vision-language model and ML Kit, reconciled | ML Kit text recognition only (Latin and Devanagari). It proposes values to a teacher. No vision-language model |
+| Feature finder | Kotlin | Built: peaks, troughs and crossings of the x axis. Rising and falling intervals are not stored as features. They are worked out when the graph is described |
+| Graph model | Kotlin data classes, JSON on disk | Built as `Scene` in `core/scene/Scene.kt`, in memory only. Nothing is written to disk |
+| Trace engine | Kotlin, touch events | Built |
+| Haptic renderer | Vibrator, VibrationEffect | Built: four strength bands, or four pulse rates on a motor without amplitude control |
+| Audio renderer | AudioTrack or Oboe | Built with AudioTrack in low-latency mode on its own thread |
+| Guide mode | Pulses | Built as spoken one-word directions, with no pulses |
+| Speech recognition | sherpa-onnx with IndicConformer | Not built. Questions are asked with buttons. See [ADR 0011](adr/0011-buttons-instead-of-voice-input.md) |
+| Question answering | Resolvers, plus a language model for phrasing | Built with resolvers and fixed sentences. No language model |
+| Text to speech | Android TextToSpeech | Built. Hindi when an offline Hindi voice is installed on the phone, English otherwise |
+| Local library | App-private storage | Not built |
+
+**Data flow (section 5).** Steps 1 to 4, 6 and 7 are as planned. Step 5 is different: tick reading does not run in parallel with extraction. It runs when a teacher opens the numbers screen, and the states are `VERIFIED` (a teacher confirmed both axes), `SHAPE_ONLY` and `RETAKE`. Step 8 uses buttons, not voice.
+
+**Performance budget (section 7).** No target in section 7 has been measured on a phone. The one measurement that exists is from a laptop: 66 to 221 ms per photo for the whole extraction, on computer-made drawings. The 12 second budget for tick reading by two readers no longer applies as written, because there is one reader and it runs only on request.
+
+**Device mapping (section 9).** Unchanged and unchecked. The prototype has not run on any phone.
+
+**Not in this plan but built:** a draw-back step with a similarity score, a diagnostics screen, and an on-screen line that shows a sighted helper what the app just said.
 
 ## 1. Design principles
 
@@ -140,4 +183,4 @@ These will be checked against the actual device at the finale.
 
 - Multi-curve graphs: switch curves with a two-finger gesture, one timbre per curve.
 - Other chart types behind the same GraphModel interface.
-- A batch conversion tool for publishers that produces GraphModel files from textbook pages.
+- A batch conversion tool that produces graph files from textbook pages, for a school's lesson library. An earlier version of this document named publishers as the paying customer for such a tool. The team's current business hypothesis is different: free for students, with a yearly fee per school paid by CSR programmes and foundations. See the [FAQ](12-faq.md).

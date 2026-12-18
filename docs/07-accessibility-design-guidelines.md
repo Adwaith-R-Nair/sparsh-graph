@@ -1,8 +1,20 @@
 # Accessibility design guidelines
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. The rules are unchanged. A note on the 0.1.0 prototype was added on 19 December 2026.*
 
-These are the rules the team intends to follow when building Sparsh Graph. Nothing here has been built or tested with users yet. Numeric values are starting targets to be tuned, first on the bench and then in sessions with blind and low-vision testers (see the user research and validation plan). Where a guideline turns out to be wrong for real users, the users win and this document changes.
+These are the rules the team intends to follow when building Sparsh Graph. Nothing here has been tested with users yet, and the 0.1.0 prototype follows only some of the rules (see the note below). Numeric values are starting targets to be tuned, first on the bench and then in sessions with blind and low-vision testers (see the user research and validation plan). Where a guideline turns out to be wrong for real users, the users win and this document changes.
+
+**In the prototype.** A first build exists (version 0.1.0). It has not run on a phone, so no item in the acceptance checklist of section 11 has been checked, and no rule here is confirmed by a test with TalkBack or with a user. What the code does about the main rules, as read from `app/src/main/java/app/sparsh/graph/ui/` and `trace/TraceView.kt`:
+
+- **Tracing with TalkBack on (section 3).** Built: the trace surface is its own view, takes one finger as hover events when touch exploration is on, and has one description. Not tried on a phone.
+- **Controls outside the surface (sections 3 and 5).** Built: the buttons are in a panel beside the surface, with a gap between, and nothing is drawn over the surface. The panel does not scroll and "Stop" stays in one corner.
+- **Buttons without a screen reader.** Not in these rules, and added in the build: the first tap on a button speaks its name and the second tap uses it.
+- **Every label in text, never colour alone (section 7).** Built for buttons, which carry an English line and a Hindi line. A doubtful axis number on the teacher's screen is marked with a square, not only a colour.
+- **Teacher-facing screens (section 8).** The screens for marking axes and confirming numbers are built for a sighted teacher. They have not been checked with TalkBack.
+- **Language (section 9).** Every spoken sentence exists in Hindi and English. The app speaks Hindi only when the phone has an offline Hindi voice. The Hindi has not been checked by a native speaker.
+- **Not built:** settings (speech rate, vibration strength, a left-handed layout), a tutorial, large-text and high-contrast options beyond the app's fixed dark theme, and every rule about the camera, voice input, saving and the library.
+
+The first on-device checks, including the TalkBack ones, are in [testing on a phone](16-testing-on-a-phone.md).
 
 ## 1. Who these rules serve
 

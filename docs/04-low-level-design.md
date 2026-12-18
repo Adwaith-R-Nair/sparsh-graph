@@ -1,6 +1,146 @@
 # Low-level design (LLD)
 
-*Status: draft v0.1, Round 1. Planned design; names, thresholds and formulas are starting points to be tuned during the build.*
+*Status: draft v0.2. Sections 1 to 10 are the planned design from Round 1 and are kept as the wider design. The section "In the prototype", added on 19 December 2026, lists where version 0.1.0 of the code differs. Names, thresholds and formulas are still starting values. None has been tuned on a phone, because nothing has run on a phone yet.*
+
+## In the prototype
+
+The code map with real file paths is the [prototype architecture](15-prototype-architecture.md). Read that first if you are about to change code. This section follows the section numbers below and says, for each, what the code does today.
+
+### Section 1: module layout as built
+
+All paths are under `app/src/main/java/app/sparsh/graph/`.
+
+```
+core/             Pure Kotlin, no android.* imports
+  scene/          Scene, Frame, FrameMath, SceneInvariants, FakeScenes
+  curve/          CurveMath (interpolation, smoothing, peaks, thinning)
+  extract/        ExtractParams, Chaining, Columns, LineEraser
+  features/       FeatureFinder
+  gate/           ScaleGate, GateReason, TickText
+  qa/             Intent, Resolvers, Phrases, Describe
+  guide/          GuideEngine
+  trace/          TraceMapper, PreparedScene, TraceConfig, TraceFrame
+  score/          DrawBackScorer
+  log/            StepLog
+vision/           HandCurveReader, TickReader, Contracts
+  pipeline/       CurvePipeline (OpenCV only, also runs on a laptop)
+capture/          PhotoLoader (camera app result, gallery, bundled drawings)
+trace/            TraceView, TraceEngine, ToneEngine, HapticRenderer, SweepPlayer
+speech/           TtsSpeechOut
+ui/               Home, trace, teacher, retake and diagnostics screens
+```
+
+There is no `scale/`, `model/`, `ask/` or `library/` package. Their jobs are done by `core/gate/`, `core/scene/` and `core/qa/`. There is no library.
+
+### Section 2: data model as built
+
+The model is `Scene` in `core/scene/Scene.kt`, not `GraphModel`.
+
+| Planned | As built |
+|---|---|
+| `GraphModel.points`, one list | `Scene.elements` holds one or more `PathEl` with role `CURVE`. A line with a gap is two or more paths, in x order |
+| `PointN` | `Pt` |
+| `AxisScale` with a status on each axis, a label and a unit | `AxisCal(valueAt0, valueAt1, confirmedBy)` on each axis, inside `Frame`. No label and no unit |
+| `ScaleStatus`: `VERIFIED`, `TEACHER_CONFIRMED`, `RELATIVE_ONLY`, per axis | `SceneState`: `VERIFIED`, `SHAPE_ONLY`, `RETAKE`, once for the whole graph. `VERIFIED` means a teacher confirmed both axes |
+| `Feature` types `PEAK`, `TROUGH`, `X_CROSSING`, `Y_CROSSING`, `START`, `END` | `PointEl` roles `PEAK`, `TROUGH`, `X_CROSSING`. The others are not produced |
+| One JSON file per graph plus the image | Nothing is saved. The scene lives in memory for one session |
+
+`Frame` also records where the plot is in the photo (`plotPx`, in working-image pixels) and the scale between the working image and the photo shown on screen (`workScale`). `FrameMath` is the only code that converts between pixels and normalised coordinates.
+
+### Section 3: conversion pipeline as built
+
+| Step | Planned | As built |
+|---|---|---|
+| 3.1 Working size | Long side about 1600 px | Long side 1200 px |
+| 3.1 Lighting, polarity, threshold | As described | As described. A photo that is nearly black is refused as too dark |
+| 3.1 Perspective | Warp the largest quadrilateral to a rectangle | Not built. The page is rotated upright when it is turned by 0.5 to 15 degrees. Nothing else is corrected |
+| 3.2 Axes | Hough segments, longest pair | Long straight lines found with morphology. The Hough transform is used only to measure the rotation angle |
+| 3.2 Plot rectangle | Extent of the two axes | The box of the axes joined with the box of the curve, so no curve point can leave 0 to 1 |
+| 3.2 No axes | Bounding box of all ink | Bounding box of the curve. The reason shown is "no axes were found in the photo" |
+| 3.3 Removing axes and text | Mask out the dilated axes and small components | A row and column eraser removes axes, rulings and grid lines without cutting the curve. See [ADR 0012](adr/0012-row-and-column-line-eraser.md) |
+| 3.3 Choosing the curve | The one component with the greatest span | Pieces of ink are joined into chains first, because a curve drawn in several strokes is several pieces. The widest chain is the curve |
+| 3.3 Skeleton, one y per x, smoothing, resampling | As described | As described: Zhang-Suen thinning, the median row per column, Savitzky-Golay smoothing, 512 points |
+| 3.3 Failure rule | Under 40 percent span, or two similar components | The same two rules, measured against the x axis length when an x axis was found. "Similar" means the second chain is more than 80 percent as wide as the first and overlaps it. A clearly shorter second curve is dropped without a message |
+| 3.4 Scale reading | Two readers and a reconciler | One reader (ML Kit, Latin then Devanagari). It runs only when a teacher opens the numbers screen. A straight-line fit needs at least 3 ticks, the right slope sign and a small error. A good fit fills in the teacher's fields and nothing more. See [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md) |
+| 3.5 Features | Peaks, troughs, x crossings, y crossing, intervals | Peaks and troughs with a prominence of 0.05 of the plot height, and x crossings. No y crossing. Intervals are not stored |
+
+A teacher can also mark the axes by hand with three taps ("fix axes"). The pipeline then uses those lines as the axes and skips the rotation step.
+
+### Section 4: trace engine as built
+
+The formulas in 4.2 changed in one important way: distance is measured in millimetres on the glass and turned into one of five bands, not into a smooth strength.
+
+```
+curveY = interpolate(points, xn)                    // curve height at the finger's x
+dMm    = distance from the finger to the nearest segment of the line, in mm
+band   = 4 if dMm <= 2.5, 3 if <= 5, 2 if <= 8, 1 if <= 12, else 0
+         (a held band is left only beyond 1.2 times its radius)
+freq   = 220 Hz * 2 ^ (2 * curveY)                  // 220 to 880 Hz
+pan    = 2 * xn - 1
+gain   = 0.25 + 0.5 * band / 4                      // 0 in a gap and outside the plot
+```
+
+| Part | Planned | As built |
+|---|---|---|
+| 4.2 Axis crossing | A soft click when the finger crosses an axis | Not built. One short vibration click is given when the finger leaves the plot |
+| 4.2 Peak or trough | A distinct short pattern | Built: a vibration cue within 4 mm of a peak, a trough or an x crossing, with a high blip for a peak and a low blip for a trough |
+| 4.3 Haptics with amplitude control | One-shot effects of amplitude 1 to 255, refreshed on each event | A repeating pattern for each band (amplitudes 60, 110, 170 and 255), changed only when the band changes and has been held for 40 ms |
+| 4.3 Without amplitude control | Pulse-rate coding | Built: faster pulses in higher bands |
+| 4.4 Tone | As described | As described, on a thread of its own, with AudioTrack in low-latency mode |
+| 4.5 Guide controller | Pulses that quicken, pan and chirps | Not built in that form. `GuideEngine` gives spoken words: one direction word at a time towards the left end of the line, "Start. Go right." on arrival, one rescue word after the finger has been off the line for about a second, and "End of the line." |
+
+In draw-back mode the bands and landmarks are switched off and pitch follows the finger's own height, so the tone does not give the answer away.
+
+### Section 5: question answering as built
+
+There is no microphone, no speech recognition, no classifier and no language model. Each on-screen button is one intent, and `Resolvers.answer` computes the answer.
+
+| Planned intent | As built |
+|---|---|
+| `WHERE_PEAK`, `WHERE_TROUGH`, `WHERE_CROSS_X`, `HOW_MANY_PEAKS` | Built |
+| `DESCRIBE_OVERALL` | Built as `DESCRIBE`. It uses movement words ("goes up, then comes down") and never shape names |
+| `VALUE_AT_X` | Built as `VALUE_HERE`: the value at the finger, not at a spoken x |
+| `IS_RISING_AT` | Built as `SLOPE_HERE`: up, down or about level at the finger |
+| `WHERE_CROSS_Y` | Not built |
+| Not planned | `WHERE_AM_I`, `GUIDE_PEAK` (says which way the highest point is from the finger), `PLAY_SWEEP`, `STOP`, `DRAW_BACK` |
+
+Without confirmed numbers, positions are given in nine everyday bands, from "at the left edge" through "about halfway across" to "at the right edge". With confirmed numbers, values are rounded to suit the axis range, never to more than two decimals.
+
+### Section 6: screens as built
+
+The states are `HOME`, `TRACE`, `FIX_AXES`, `NUMBERS`, `RETAKE` and `DIAGNOSTICS`. There are no `Capturing`, `Asking` or `Guiding` states: the camera is another app, a question is a button press, and guidance runs inside the trace screen. The state diagram is in the [prototype architecture](15-prototype-architecture.md).
+
+The note under the diagram below still holds and is built: the trace surface is a custom view that handles touch itself. With TalkBack's touch exploration on, a finger arrives as hover events, and the view treats those as tracing. This has not been tried on a phone.
+
+### Section 7: threading as built
+
+| Work | Where |
+|---|---|
+| Vision pipeline | `Dispatchers.Default`, as planned |
+| Decoding the photo | `Dispatchers.IO` |
+| Model inference | None. The only models are the two ML Kit text recognisers, created on request and closed after each read |
+| Touch handling and trace maths | Main thread, as planned, writing volatile fields |
+| Tone synthesis | One thread named `tone`, at urgent audio priority, as planned |
+| Haptics | Main thread, as planned. There is no timer for a resting finger, because each band is a repeating pattern |
+
+Tick reading does not start in parallel with curve extraction. It starts when a teacher opens the numbers screen.
+
+### Section 8: error handling as built
+
+| Condition | Planned | As built |
+|---|---|---|
+| No axes found | Continue on the bounding box, tell the user | Continues on the box of the curve. The spoken opening line says only that the numbers could not be read. The exact reason ("no axes were found in the photo") is shown on screen as text |
+| No single curve | Explain, offer a retake | Built. The reason is spoken and shown |
+| Readers disagree | Relative scale, offer confirmation | There is one reader. A poor fit is reported to the teacher, who can type the values |
+| Model fails to load | Skip tick reading | Does not apply. If text recognition fails, the teacher's fields stay empty |
+| Speech not recognised | Ask to repeat | Does not apply |
+| No amplitude control | Pulse-rate haptics | Built |
+| No vibration motor | Not planned | A short blip plays when the finger reaches the line |
+| OpenCV fails to load | Not planned | Every photo goes to the retake screen with a message. Practice shapes still work |
+
+### Section 9: tests as built
+
+Unit tests exist (86). The build log records 78 passing on a laptop, before the last 8 were added. Golden-image tests do not exist: there are no real photos yet. In their place, 21 tests run the real pipeline on drawings the test code makes itself. Latency, device and user tests have not been done. The current state is in the [test plan](06-test-plan.md).
 
 ## 1. Module layout (planned)
 

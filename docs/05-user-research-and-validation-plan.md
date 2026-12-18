@@ -1,8 +1,17 @@
 # User research and validation plan
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. A plan. A note on the 0.1.0 prototype was added on 19 December 2026.*
 
-Nothing in this document has been carried out yet. No sessions have been run, no partner organisation has agreed to take part, and every number below is either a target or a blank to be filled in. The plan exists so that the first session with a blind tester is useful, safe and fair to the participant.
+Nothing in this document has been carried out yet, as far as the repository records. No session results exist, and every number below is either a target or a blank to be filled in. Whether outreach has started is not recorded here. The plan exists so that the first session with a blind tester is useful, safe and fair to the participant.
+
+**In the prototype.** A first build of the app exists (version 0.1.0). It has not run on a phone, so no session could have used it. Before any session, the team must finish the checks in [testing on a phone](16-testing-on-a-phone.md), including the reading of every Hindi sentence by a native speaker. A session with this build differs from the protocol below in four ways:
+
+- Questions are asked with on-screen buttons, not by voice. Any task that says "ask the phone" means "press the button", and how a participant finds the button without sight is itself something to observe.
+- Axis numbers are spoken only after a sighted person confirms them on the teacher's screen. Decide before the session whether the facilitator does this. Without it, every answer is relative ("about a third of the way across").
+- Guidance is one spoken word at a time, not pulses.
+- A sighted person takes the photo. The built-in practice shapes need no photo and are the safest material for a first session.
+
+The build also has a draw-back step: the participant draws the curve from memory and hears a similarity score. The score is a prototype measure and must not be presented to a participant, or reported, as an assessment of the person.
 
 ## 1. Why this plan exists
 

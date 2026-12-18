@@ -1,8 +1,8 @@
 # Interaction design: the non-visual language
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. Sections 1 to 9 are the design as planned before the build. Section 1a, added on 19 December 2026, says which parts the 0.1.0 prototype has. Nothing has been tried on a phone or with a blind tester.*
 
-This document describes how a student is meant to use Sparsh Graph without sight: what each vibration and sound means, which gestures do what, which modes exist, and what the app says. Nothing here is built or tested. Every duration, frequency and threshold is a starting value to be tuned with blind testers. Items marked "LLD" come from the [low-level design](04-low-level-design.md). Items marked "proposed" are new in this document and are open to change.
+This document describes how a student is meant to use Sparsh Graph without sight: what each vibration and sound means, which gestures do what, which modes exist, and what the app says. Nothing here is tested, and only part of it is built (section 1a). Every duration, frequency and threshold is a starting value to be tuned with blind testers. Items marked "LLD" come from the [low-level design](04-low-level-design.md). Items marked "proposed" are new in this document and are open to change.
 
 ## 1. Rules the design follows
 
@@ -11,6 +11,87 @@ This document describes how a student is meant to use Sparsh Graph without sight
 3. **Speech stays out of the way.** While the finger is tracing, the app does not talk unless asked. Speech interrupts itself when the student starts a new action.
 4. **Nothing is spoken as fact unless it is verified.** Numbers are spoken only when the scale status is `VERIFIED` or `TEACHER_CONFIRMED`. Otherwise positions are relative (section 7).
 5. **Every gesture has a second route.** Each action is also a labelled button outside the tracing surface, and the main ones are also voice commands, so no student depends on one gesture.
+
+## 1a. In the prototype
+
+The 0.1.0 prototype has a smaller language than the one planned below. This section was written from the code. The files are `app/src/main/java/app/sparsh/graph/ui/TraceScreen.kt`, `trace/TraceView.kt`, `trace/TraceEngine.kt`, `core/trace/TraceMapper.kt`, `core/guide/GuideEngine.kt` and `core/qa/Phrases.kt`. The numbers are starting values. None has been tuned on a phone.
+
+### The rules of section 1
+
+| Rule | In the prototype |
+|---|---|
+| 1 One meaning per channel | Kept, with one exception by design: finger guidance is spoken, so speech also carries a direction |
+| 2 Continuous cues for shape, short cues for events | Kept |
+| 3 Speech stays out of the way | Mostly kept. While the finger is on the line the app says nothing. A finger that has been out of range of the line for about a second hears one word. "Stop" silences this until "Guide me" is pressed again |
+| 4 Nothing spoken as fact unless verified | Kept, and stricter: only a teacher's confirmation unlocks numbers. The states are `VERIFIED` and `SHAPE_ONLY`. There is no per-axis status |
+| 5 Every gesture has a second route | Changed. There are no gestures to need a second route. Every action is a button, and there are no voice commands |
+
+### Cues that exist
+
+| Cue in section 2 | In the prototype |
+|---|---|
+| Line vibration | Four steps, not a smooth fade: within 2.5, 5, 8 and 12 mm of the line, measured on the glass. Strongest on the line. A step is held until the finger is 1.2 times its distance away, so it does not flicker |
+| Line vibration, fallback | Built: four pulse rates on a phone with no amplitude control. On a phone with no vibration motor, a short high blip plays when the finger reaches the line |
+| Height tone | Built: 220 to 880 Hz from the curve's height at the finger's horizontal position |
+| Tone loudness | Built, and larger than planned: quietest far from the line, loudest on it |
+| Position pan | Built |
+| Silence | Built: no tone over a gap in the line or outside the plot |
+| Axis click, axis tick | Not built |
+| Peak pattern | Changed: one short vibration cue (two ticks) and a high blip, once per entry within 4 mm of the peak |
+| Trough pattern | Changed: the same vibration cue as a peak, with a low blip. The two are told apart by the blip only |
+| x axis crossing | Not in the plan as a pattern. The prototype gives the same vibration cue with no blip |
+| Edge bump | Changed: one short vibration click when the finger leaves the plot, and the tone stops |
+| Ready chime | Not built. The app speaks "The graph is ready. Slide one finger slowly." |
+| Listening on, listening off | Do not apply. There is no microphone use |
+| Working ticks | Not built. The home screen shows "Reading the photo..." as text, marked so that a screen reader announces it |
+| Problem tone | Not built. The retake screen speaks the reason |
+| Guide pulses, guide side, up chirp, down chirp, arrival pattern | Not built. Guidance is spoken words, described below |
+
+While the app speaks, the tone drops to 0.15 of its level, so the words are easier to hear. There are no settings, so the speech rate is the phone's own.
+
+### Finger guidance, as built
+
+- **Rescue word.** While tracing, if the finger has been out of range of the line (more than 12 mm away, where there is no vibration) for 0.8 seconds, the app says one word: "up", "down", "left" or "right" (in Hindi when a Hindi voice is installed). It says at most one word every 2 seconds, and nothing while the app is already speaking. When the finger is back on the line, a short high blip confirms it.
+- **End of the line.** When the finger, on the line, reaches the right end, the app says "End of the line." once.
+- **Guide me.** The button says "Move your finger to the left end of the line.", then gives direction words until the finger has rested within 6 mm of the left end for 0.3 seconds. Then it says "Start. Go right."
+- **Way to the peak.** A separate button. It speaks one sentence, for example "The highest point is up and to the right of your finger." It does not lead the finger there.
+- An arrow is also shown in the status bar for a sighted helper.
+
+### Gestures, as built
+
+| Planned in section 3 | In the prototype |
+|---|---|
+| One finger down and move: trace | Built. Only the first finger traces. If it lifts, the trace ends, even if another finger is still down |
+| Double tap: where am I | Not built. "Where am I" is a button |
+| Long press: start Guide me | Not built. "Guide me" is a button |
+| Two finger tap: play the sweep | Not built. "Play sound" is a button |
+| Other gestures in section 3 | Not built |
+| Control strip with Play, Guide, Talk, Close | Changed: a panel of buttons on the right of the screen, on two pages |
+| Leaving the surface | The system back gesture, made twice within 4 seconds. The first one gives a vibration cue and says "Go back once more to leave." The edges of the trace surface are excluded from the system back gesture, as far as Android allows. A teacher can also press and hold "Teacher" and choose "Close this graph" |
+
+How a button is used without sight. With TalkBack off, the first tap on a button only speaks its name. A second tap on the same button within 4 seconds uses it. "Stop" always acts on the first tap. With TalkBack's touch exploration on, the app adds nothing: TalkBack speaks the button on touch and uses it on a double tap. A sighted presenter can switch the first tap off on the home screen. The "Teacher" button only speaks "Teacher menu. Press and hold to open." on a tap, so a student cannot open the teacher's screens by accident.
+
+With TalkBack on, one finger on the trace surface arrives as hover events, and the surface treats them as tracing. Its description, "Graph surface. Slide one finger slowly to feel the line.", is meant to be spoken once, on the first landing. The opening hint then adds "Move slowly. A fast swipe leaves the graph." None of this has been tried on a phone.
+
+### Modes, as built
+
+| Planned in section 4 | In the prototype |
+|---|---|
+| Free trace | Built. It is the trace screen |
+| Overview ("play" sweep) | Built, but it does not play by itself when the graph is ready. The "Play sound" button starts it: the app says "Listen." and plays the curve left to right in 3 seconds. A touch on the surface stops it |
+| Guide me | Changed: spoken guidance to the left end of the line, inside the trace screen |
+| Ask | Changed: a button press, with no listening state |
+| Draw it back | New, not in section 4. "My turn to draw" hides the curve. The student draws it in one stroke, left to right. The pitch follows the finger's own height, and there is no vibration. On lifting, the app speaks a similarity score out of 100 and one sentence of feedback |
+
+### Tutorial and phrases
+
+The first-run tutorial of section 5 is not built. The four built-in practice shapes on the home screen (two bumps, a sine wave, a straight line, an arch with a gap) are what a new student can practise on.
+
+The phrase catalogue of section 6 is not used word for word. The sentences the app speaks are in `core/qa/Phrases.kt` and `core/qa/Resolvers.kt`, each in Hindi and English. The Hindi has not been checked by a native speaker. Phrases about framing the camera, listening, saving and the library have no counterpart, because those features are not built.
+
+### Relative positions
+
+Section 7 is built as written. The nine bands and their thresholds in `Phrases.bandIndex` match the table in section 7 exactly. Two things differ. The status is one value for the whole graph, so the mixed status case in section 7 (one axis verified, the other not) cannot happen. The state after a teacher confirms is `VERIFIED`, not `TEACHER_CONFIRMED`, and the sentence spoken then is "A teacher has checked the numbers." And the sentence the app says when numbers are not available is always "The numbers on this graph could not be read. Positions will be given approximately.", even when the true reason is that no teacher has confirmed them yet. The true reason is shown on screen as text.
 
 ## 2. Cue vocabulary
 

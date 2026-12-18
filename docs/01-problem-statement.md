@@ -1,6 +1,6 @@
 # Problem statement
 
-*Status: Round 1 idea. Figures marked "to be collected" are open questions, not findings.*
+*Status: written for Round 1 and still the statement of the problem. Figures marked "to be collected" are open questions, not findings. A first prototype of the app now exists (version 0.1.0, not yet run on a phone). What it does is in the [prototype architecture](15-prototype-architecture.md). Nothing in this document has been measured with it.*
 
 ## The situation
 
@@ -23,7 +23,7 @@ A blind student cannot explore a graph at the moment it is being taught, because
 | Blind or low-vision student, classes 8 to 10, maths or science | To explore the same graph as the class, in the same lesson, independently |
 | Subject teacher in an inclusive or special school | A way to include that student that takes seconds, not days, and needs no extra equipment |
 | Special educator or resource teacher | To prepare accessible graphs from textbooks without an embosser |
-| Publisher or ed-tech content team | A way to make existing graph content accessible at scale |
+| Publisher or ed-tech content team | A way to make existing graph content accessible at scale. This row is about need, not about who pays. The team's current hypothesis on who pays is in the [FAQ](12-faq.md) |
 
 ## Why a spoken description is not enough
 
@@ -34,7 +34,7 @@ Sparsh Graph does not replace description. It puts touch first and keeps spoken 
 ## Why now, and why a phone
 
 - Phones already combine a camera, a touch surface, a controllable vibration motor and stereo audio. Together these can do the job of an embosser for simple graphs.
-- On-device vision-language and speech models now run on mid-range and flagship phones, so axis reading and spoken questions work without a network. Many classrooms have weak or no connectivity, and images of school work should not need to leave the device.
+- On-device vision-language and speech models now run on mid-range and flagship phones, so axis reading and spoken questions work without a network. Many classrooms have weak or no connectivity, and images of school work should not need to leave the device. The 0.1.0 prototype does not use either kind of model yet: it reads axis numbers with a small text recogniser and takes questions from buttons.
 - Touch-and-sound graph exploration has been studied in accessibility research, and some tools let a teacher photograph the board and author a touch layer by hand. What we did not find is an automatic path from a live, hand-drawn graph to that experience, with no sighted authoring step, offline. See [prior art and positioning](14-prior-art-and-positioning.md).
 
 ## What success looks like

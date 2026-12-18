@@ -1,12 +1,12 @@
 # Risk register
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. The register in section 2 was written before the build. Section 1a, added on 19 December 2026, revises it against the 0.1.0 prototype.*
 
 ## 1. Purpose and how to read this
 
 This register lists what could stop Sparsh Graph from working, from being useful to blind students, or from being shown well at the finale. It extends the short risk table in the [PRD](02-prd.md) and draws on the open items in the [high-level design](03-high-level-design.md) and [low-level design](04-low-level-design.md).
 
-Nothing has been built or tested yet. Likelihood and impact are the team's estimates before the build, not measurements. They will be revised at the end of each prototype day and at each finale checkpoint.
+When the register in section 2 was written, nothing had been built. Its likelihood and impact ratings are the team's estimates before the build, not measurements. A first prototype now exists and passes its tests on a laptop, but it has not run on a phone, so almost every rating is still an estimate. Section 1a records what the build changed.
 
 **Scales**
 
@@ -19,6 +19,45 @@ Nothing has been built or tested yet. Likelihood and impact are the team's estim
 **Categories:** technical, user, demo, business, schedule.
 
 **Owner roles:** vision lead (vision and models), trace lead (trace engine, haptics and audio), app lead (app, accessibility, user sessions and pitch). The roles are described in the [roadmap](09-roadmap.md).
+
+## 1a. In the prototype
+
+*Added on 19 December 2026, from the code and [`BUILD_LOG.md`](../BUILD_LOG.md). The ratings in section 2 are left as they were written, so the change can be seen.*
+
+### Risks whose position has changed
+
+| ID | What the build changed |
+|---|---|
+| R01 | Still the top technical risk, and now sharper. Extraction passes 21 tests on computer-made drawings. It has not seen one real photo. The planned messy photo set does not exist yet |
+| R02 | A teacher can now mark the axes with three taps when detection fails. Ruled paper and graph paper pass on drawn test photos |
+| R03 | The two refusal rules are built and tested. One gap is known: a second curve that is clearly shorter than the first is dropped without a message. The trace screen draws the extracted curve, but not on top of the photo, so a sighted check on the phone means comparing the two by eye. The laptop tests do write overlay pictures |
+| R04 | The mitigation is different and stricter. No axis value is spoken until a teacher confirms both axes ([ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md)). The remaining risk is a teacher typing or accepting a wrong value (R39) |
+| R05 | Does not apply as written, because there is one reader and it never unlocks numbers. The effect the risk described is now certain by design: numbers are spoken only when a teacher is present |
+| R06, R07, R08 | Do not apply to version 0.1.0. It has no vision-language model, uses no NPU or GPU path, and loads no large model. They return if such a model is added |
+| R09 | A low-latency audio stream on its own thread is built. The delay has not been measured or felt on a phone |
+| R10 | The capability check and the pulse-rate fallback are built. A strength setting is not. Not felt on a phone |
+| R11 | Four vibration bands, pitch, pan and a spoken rescue word are built. There are no guide pulses. Nobody has tried to follow a line with eyes closed yet |
+| R13 | The custom trace view is built and takes TalkBack's hover events as tracing. Not checked on a phone |
+| R14 | Does not apply. There is no speech recognition. Questions are buttons ([ADR 0011](adr/0011-buttons-instead-of-voice-input.md)). Its place is taken by R36 |
+| R15 | Answers and landmark cues come from the same list of landmarks, and unit tests cover the answers. There is no phrasing model, so the numeral check is not needed |
+| R16 | No session has been held with the app, because the app has not run on a phone. Whether outreach has started cannot be told from the repository |
+| R21 | There is no spoken framing guidance, because the phone's own camera app takes the photo ([ADR 0010](adr/0010-system-camera-app-for-capture.md)). A poor photo is caught only afterwards |
+| R24 | The "fixed question menu as a fallback for voice" is now the only way to ask |
+| R27 | The shared format is agreed in code (`Scene`). The early warning sign has occurred: there was no end-to-end run on a phone by the end of day 2, and there is still none |
+| R30 | Not done, as far as the repository shows. No list of component licences exists, and the repository itself has no licence yet |
+| R31 | Reworded. See the row in section 2 |
+
+### New risks found during the build
+
+| ID | Risk | Category | Likelihood | Impact | Mitigation | Early warning sign | Owner role |
+|---|---|---|---|---|---|---|---|
+| R34 | The first run on a phone finds a blocker (OpenCV does not load, the tone stutters, the camera round trip fails), with little time left in the prototype round | Schedule | Medium | High | Do the first-run checks in [testing on a phone](16-testing-on-a-phone.md) before anything else. Practice shapes need no photo and no OpenCV, so the trace can be tried even if extraction fails | Diagnostics shows "OpenCV loaded: false", or the app does not open | App lead |
+| R35 | The starting values, tuned only on computer-made drawings, fail on real paper, real light or a real camera | Technical | High | High | Collect at least ten real photos first. Change one value at a time and rerun the whole drawn set, never tune on one photo | The first real photos go to the retake screen, or give a curve that does not match the drawing | Vision lead |
+| R36 | A blind student cannot find the right question button without sight, so asking is slow or needs a helper | User | Medium | High | Built: the first tap on a button speaks its name and the second tap uses it, "Stop" stays in one corner, and the button panel does not scroll. Untested with any user. Try it with TalkBack on and with eyes closed before any session. Voice input stays a planned feature | A team member with eyes closed cannot ask "highest point" without help | App lead |
+| R37 | A photo taken at an angle gives a stretched or squeezed curve, and the app presents it without a warning, because only rotation is corrected | Technical | Medium | High | Ask for a square-on photo (the home screen says so). Try angled photos on a phone and record the result. Perspective correction stays planned | An angled photo of a known curve is read, and the peak is in the wrong place | Vision lead |
+| R38 | Removing the INTERNET permission makes ML Kit text recognition fail or crash on a phone ([ADR 0009](adr/0009-no-internet-permission-in-the-apk.md)) | Technical | Low | Medium | Checked in the library's code that the failed upload is caught. Check it on the first phone. The teacher can always type the values by hand | The app closes, or nothing is proposed, when "Teacher: numbers" is opened | Vision lead |
+| R39 | A teacher confirms a wrong axis value, and the app then speaks wrong numbers as confirmed | User | Medium | High | The numbers screen shows the plot box and the ticks that were read, over the photo. The fields say which edge each value belongs to | A teacher in a trial confirms values without looking at the photo | App lead |
+| R40 | The phone has no offline Hindi voice, so the app speaks English, or the Hindi sentences are wrong or unnatural | User | Medium | Medium | Diagnostics shows whether a Hindi voice was found. Install one in the phone's text to speech settings. A native Hindi speaker reads every sentence before any session | Diagnostics shows "No offline Hindi voice: speaking English" | App lead |
 
 ## 2. Register
 
@@ -54,7 +93,7 @@ Nothing has been built or tested yet. Likelihood and impact are the team's estim
 | R28 | A team member is unavailable, or fatigue causes errors late in the 30 hour finale | Schedule | Medium | High | Each module has a named backup. Planned rest blocks. No code changes in the last two hours except blockers | A module that only one person can build or explain | App lead |
 | R29 | The finale phone differs from what was publicly reported (motor, speakers, software restrictions) | Technical | Medium | Medium | Do not hard-code device assumptions. Check capabilities at run time. Spend the first finale block on a device check | A capability check returns something unexpected in the first finale hour | Trace lead |
 | R30 | Model, library or dataset licences do not allow the planned use or a later paid service | Business | Low | Medium | List every component and its licence during the prototype round. Replace anything unclear before the finale | A component with no clear licence text | Vision lead |
-| R31 | Publishers and ed-tech companies do not pay for a per-title conversion service | Business | Medium | Medium | Treat the business model as a hypothesis. Hold conversations after the Cup before building the tool. Keep the student app independent of revenue | No publisher contact shows interest in early conversations | App lead |
+| R31 | Nobody pays. The current hypothesis is a yearly fee per school (Rs 15,000 per school per year as a price to test), paid by CSR programmes and foundations and not by students. No funder, NGO or school has been approached. An earlier version of this row named textbook publishers as the customer | Business | Medium | Medium | Treat the model and the price as hypotheses and label them so wherever they appear. Hold conversations with NGOs that serve schools for the blind before building anything for payment. Keep the student app free and independent of revenue | No funder or NGO contact shows interest in early conversations | App lead |
 | R32 | Claims in the pitch go beyond the evidence (speed, accuracy, benefit to users) | Business | Medium | High | Every number in the pitch is labelled as a target or as a measurement with its sample size. Limits are stated up front | A slide contains a number with no source in the metrics log | App lead |
 | R33 | The app is taken as a replacement for tactile graphics or as an exam accommodation | User | Low | Medium | State the non-goals in the app and the pitch. Present it as a tool for the lesson moment | Questions from teachers or judges about exam use | App lead |
 

@@ -1,8 +1,8 @@
 # Demo and pitch script
 
-*Status: draft v0.1. A plan that will be updated during the build.*
+*Status: draft v0.2. The script in sections 1 to 10 was written before the build and describes the full planned app. Section 1a, added on 19 December 2026, says what the 0.1.0 prototype could show and what the script must not claim.*
 
-This is the plan for showing Sparsh Graph to judges at the finale. No demo has been run yet. All timings are rehearsal targets, and the app features they rely on are planned, not built. The script will be rewritten after the first full rehearsal on the finale phone.
+This is the plan for showing Sparsh Graph to judges at the finale. No demo has been run yet, and the prototype has not run on any phone. All timings are rehearsal targets. Some of the app features the script relies on are built, some are built differently, and some are not built: section 1a lists which. The script will be rewritten after the first full rehearsal on a phone.
 
 ## 1. What the demo must prove
 
@@ -10,6 +10,40 @@ This is the plan for showing Sparsh Graph to judges at the finale. No demo has b
 2. A person who cannot see the screen can find the peak with one finger.
 3. The phone answers a spoken question about the same curve.
 4. All of it runs offline, in airplane mode, on the one phone.
+
+## 1a. In the prototype
+
+A demo with the 0.1.0 build would differ from the script below in these ways. Each row was checked against the code. None has been tried on a phone.
+
+| Step in the script | With the 0.1.0 prototype |
+|---|---|
+| Presenter photographs the board in the app | The app opens the phone's own camera app, and the photo comes back. There is no framing guidance |
+| On-screen stopwatch from photo to trace | Not built. The Diagnostics screen lists the time each extraction stage took for the last photo, in milliseconds |
+| Ready chime | Not built. The app speaks "The graph is ready. Slide one finger slowly." |
+| Overview sweep plays once by itself | It plays when the "Play sound" button is pressed |
+| Judge traces and finds the peak | Built: tone, pan, four vibration bands, a vibration cue with a high blip at a peak. A finger that loses the line gets one spoken word of direction |
+| Judge three holds Talk and asks aloud | Not built. A question is asked by pressing a button. The answer is spoken, in Hindi if the phone has an offline Hindi voice and in English if it does not |
+| Numbers verified in time by two readers | Not built. Axis values are spoken only after a sighted person confirms them on the teacher's numbers screen. Without that step every answer is relative ("about a third of the way across") |
+| Big screen: vibration bar, pitch line, pan indicator, stopwatch, processor chip | Not built. What the screen shows is the curve, a dot at the finger, a short text with the band, the pitch in hertz and the mode, a line saying whether numbers are confirmed, and the last sentence the app spoke |
+| Fallback: open a saved graph from the library | Not built. The fallbacks that exist are four bundled test drawings, labelled as computer made, and four built-in practice shapes |
+| Fallback: raise vibration strength in settings | Not built. There are no settings |
+| Fallback: Guide me pulses lead the judge to the peak | Changed. "Guide me" leads the finger to the left end of the line with spoken words. Another button says which way the highest point is from the finger |
+
+One thing the prototype can show that the script does not have: after tracing, the judge draws the curve back from memory with one finger and hears a similarity score. The score is a prototype measure of how alike two shapes are. It is not an assessment and must not be presented as one.
+
+Statements the speaker must not make with the 0.1.0 build:
+
+- That a vision-language model, speech recognition or the NPU is used. None is in the app.
+- That two readers check the numbers. A teacher's confirmation is the only check.
+- That the curve extraction has an accuracy figure for real photos. It has been tested on computer-made drawings only.
+- That anything has been measured on a phone, until it has been.
+
+Statements the speaker can make, because the code or the build log supports them:
+
+- The APK holds no INTERNET permission, so Android itself blocks network use.
+- No generative model touches the curve.
+- No axis value is spoken unless a teacher has confirmed both axes, and unit tests enforce this.
+- 78 unit tests and 21 extraction tests on drawn test photos pass on a laptop, as recorded in the build log. Check the build log for the current count before quoting it.
 
 ## 2. The 60-second demo
 
@@ -69,7 +103,7 @@ sequenceDiagram
 | 0:40 to 1:40 | Live demo | The 60-second demo above. |
 | 1:40 to 2:10 | How it works and why it can be trusted | Curve extraction is deterministic computer vision, so the shape cannot be invented. An on-device vision-language model reads the axis numbers, and they are spoken only when a second reader agrees or a teacher confirms. Speech in and out is offline. Models load once per photo and are released, so tracing is a light workload. |
 | 2:10 to 2:30 | Why this phone | Camera, large touch surface, linear haptic motor, stereo audio, microphone and NPU are all used, each for a job that matters. |
-| 2:30 to 2:50 | Who it is for and who pays | Free for students. The planned revenue is a per-title conversion service for textbook publishers and ed-tech companies, with CSR and inclusive-education programmes as a route to blind schools. This is a hypothesis, not yet tested with customers. |
+| 2:30 to 2:50 | Who it is for and who pays | Free for students. The hypothesis is a yearly fee per school, paid by CSR programmes and foundations, not by students or their families. The price we would test first is Rs 15,000 per school per year. This is a hypothesis: no funder, NGO or school has been approached. |
 | 2:50 to 3:00 | Honest status and ask | What has been measured so far (filled in from real results before the pitch, or stated as not yet measured), the single-curve limit, and the next step: testing with blind students. |
 
 Rules for the speaker: say "target" for any number that has not been measured, never claim user results that do not exist, and do not describe the approach as the first of its kind. Touch and sound graph exploration is an existing research area; the contribution is instant capture of a live classroom drawing, offline, with spoken questions in an Indian language.
@@ -138,10 +172,10 @@ A description gives the student the answer: "it rises to a peak and then falls".
 Partly, yes. Exploring graphs by touch and sound has been studied in accessibility research, and we build on that work. We do not claim to have invented it. A tablet app has also let teachers photograph the board and add vibration and audio by hand. What we add is automatic conversion: a photo of a hand-drawn curve becomes explorable on an ordinary phone with no manual tracing or sighted authoring step, fully offline, with spoken questions in Hindi. Our survey of related work, with sources, is in [prior art and positioning](14-prior-art-and-positioning.md); we did not find that combination, which is not the same as saying it does not exist.
 
 **Who pays?**
-The student app is planned to stay free. The intended paying customers are textbook publishers and ed-tech companies that need accessible versions of their graphs, through a per-title conversion service. Blind schools would be reached through CSR and inclusive-education programmes. This is a hypothesis. We have no customers, no agreed price and no signed partners yet.
+Not the student. The app is planned to stay free for students. Our hypothesis is a yearly fee per school, paid by CSR programmes and foundations, with Rs 15,000 per school per year as the price we would test first. That is a hypothesis and nothing more. We have not approached any customer, funder, NGO or school, we have no agreed price and no signed partner. An earlier version of this script named textbook publishers as the customer. We changed the hypothesis, not because of evidence from customers, but because funders already pay for accessible learning materials in schools for the blind.
 
 **Have blind users tested it?**
-No. Sessions with blind users through an NGO are planned for days 3 to 5 of the prototype round. Until then the design rests on our reading of the problem and on existing research, and it may change once real users try it. The demo's blindfolded judge is not a substitute for that testing.
+No. As of 19 December 2026 the prototype has not run on a phone, so nobody has tested it. Sessions with blind users through an NGO are planned for days 3 to 5 of the prototype round. Until then the design rests on our reading of the problem and on existing research, and it may change once real users try it. The demo's blindfolded judge is not a substitute for that testing.
 
 **Why does this need a flagship phone?**
 Tracing itself does not: it is a light workload that needs a touchscreen, a vibration motor and stereo audio. The heavy part is reading axis numbers with a vision-language model and recognising speech offline. A fast NPU is what should make the 20 second target reachable, and that is still a target, not a measurement. The dual-axis haptic motor and large display should also give finer rendering and a bigger canvas. On a slower phone the plan is that tracing still works on a relative scale while number reading takes longer. We have not measured that either.
@@ -150,10 +184,10 @@ Tracing itself does not: it is a light workload that needs a touchscreen, a vibr
 Out of scope for now, on purpose. One vibration motor cannot separate two overlapping lines. If the app sees two curves of similar span it says so and asks for a retake; it does not pick one or merge them. The planned extension after the Cup is switching between curves with a gesture, with a different timbre for each.
 
 **What if it reads the numbers wrong?**
-Two independent readers must agree before a number is spoken: a vision-language model and a separate text recogniser, checked against a straight-line fit of tick positions. If they disagree, the app uses relative positions or asks a sighted person to confirm. Two readers can still agree on a wrong value; we plan to measure how often.
+In the prototype the app never speaks an axis number it read by itself. Text recognition proposes values, a teacher checks them against the photo and confirms, and only then are numbers spoken. If the teacher confirms a wrong value, the app will speak it, so that step has to be done with care. The original plan, kept below, was a second automatic reader: Two independent readers must agree before a number is spoken: a vision-language model and a separate text recogniser, checked against a straight-line fit of tick positions. If they disagree, the app uses relative positions or asks a sighted person to confirm. Two readers can still agree on a wrong value; we plan to measure how often.
 
 **How accurate is the curve extraction?**
-Not yet measured. The plan is a test set of at least 30 photos of messy graphs on whiteboard, blackboard, notebook and print, with hand-labelled key points, reporting the success rate and the position error. Results will be shown as measured, including failures.
+Not yet measured on real photos. On 22 computer-made test drawings the mean error was 0.0014 to 0.0032 of the plot height, on a laptop. That shows the code is right on drawings. It says nothing yet about real paper and light. The plan is a test set of at least 30 photos of messy graphs on whiteboard, blackboard, notebook and print, with hand-labelled key points, reporting the success rate and the position error. Results will be shown as measured, including failures.
 
 **Why offline? A cloud model would read the graph better.**
 Many classrooms have weak or no connectivity, and photos of school work should not need to leave the phone. Offline also makes the delay predictable. The curve itself does not use a large model at all.
@@ -168,11 +202,11 @@ The app says it could not find a single curve and offers a retake. It never gues
 
 | Criterion | Points | What in the demo addresses it | Evidence we plan to bring | Honest gap today |
 |---|---|---|---|---|
-| Working solution on the phone | 30 | The full path live: judge's drawing, photo, trace, peak found, spoken answer | The live run, plus saved runs on the device | Nothing is built yet |
+| Working solution on the phone | 30 | The full path live: judge's drawing, photo, trace, peak found, spoken answer | The live run, plus saved runs on the device | A prototype is built and passes its tests on a laptop. It has not run on a phone, and no real photo has been read (section 1a) |
 | Use of AI and the phone | 20 | On-device vision-language model and text recogniser for axis numbers, offline speech recognition, deterministic vision for the curve; camera, touchscreen, haptic motor, stereo audio, microphone and NPU each in use | Status chips showing the model path; a one-line account of what each phone feature does | NPU path on the finale phone is unproven; GPU and CPU fallback planned from day one |
 | Performance and integrity as logged on the device | 10 | Models loaded on demand and released; tracing is light; airplane mode throughout | The device's own logs for battery, heat, memory, CPU and GPU load and frame rate; our stage timings for photo to touch | No measurements yet; the presenter view's cost is unknown |
 | Innovation and track fit | 15 | Live capture of a classroom drawing turned into touch within the lesson; Smart Education track, inclusive classroom | The blindfolded trace, and a clear statement of what is prior work and what is ours | Related-work comparison not yet written |
-| Business viability | 15 | Free student app; per-title conversion for publishers and ed-tech; CSR route to blind schools | Any real conversations or figures collected before the finale, labelled as such | No customers, prices or partners yet |
+| Business viability | 15 | Free for students; a yearly fee per school paid by CSR programmes and foundations, with Rs 15,000 per school per year as a price hypothesis | Any real conversations or figures collected before the finale, labelled as such | A hypothesis only. No customer, funder or partner has been approached |
 | Pitch | 10 | The 3-minute outline above, one speaker, one operator, rehearsed fallbacks | Rehearsal timings | Not yet rehearsed |
 
 "Integrity" is read here as: the device log should show the work really happening on the phone, with no network use. Running the whole demo in airplane mode is the plan for showing that. If the organisers define the term differently, this row will be updated.
