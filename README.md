@@ -38,8 +38,8 @@ What the prototype is built to do, in the order a user meets it. Which of these 
 2. **Curve out.** Classical computer vision (OpenCV) finds the plot area and one hand-drawn curve. No generative model touches the shape.
 3. **Trace.** One finger on the screen: vibration gets stronger in bands as the finger nears the line, pitch follows the height of the line, stereo pan follows left and right.
 4. **Guidance.** If the finger is lost for a moment, the phone says one word: up, down, left or right. "Guide me" leads the finger to the start of the line.
-5. **Questions.** Buttons ask fixed questions (highest point, lowest point, crossings, how many peaks, rising or falling here, where am I). Answers are spoken in Hindi when the phone has an offline Hindi voice, otherwise in English.
-6. **Numbers only after a teacher confirms.** Axis numbers read from the photo are only a suggestion shown to the teacher. Until the teacher confirms both axes, the app refuses to speak any number and says why.
+5. **Questions.** Large buttons that never move ask fixed questions (highest point, lowest point, crossings, how many peaks, rising or falling here, where am I). Answers are spoken in Hindi when the phone has an offline Hindi voice, otherwise in English.
+6. **Numbers only after a teacher confirms.** Axis numbers read from the photo are only a suggestion shown to the teacher, as marks on the labels the app found. The teacher types the number written at each mark. Until both axes are confirmed, the app refuses to speak any number and says why.
 7. **Draw it back.** The student draws the curve from memory and gets a similarity score.
 
 Different from the design documents, on purpose, to keep the prototype honest and small:
@@ -134,8 +134,8 @@ Camera, touch surface and actuator in one device do the job of an embossing mach
 | Job | How |
 |---|---|
 | Curve extraction | Classical computer vision (OpenCV). Deterministic: no generative model touches the shape, so it cannot be invented. |
-| Axis and tick reading | On-device vision-language model (Gemma on LiteRT), cross-checked by a second text reader (ML Kit). Numbers are spoken only when both agree or the teacher confirms; otherwise the trace runs on a relative scale. |
-| Spoken questions and answers | Offline Indic speech recognition (sherpa-onnx with AI4Bharat models); answers computed from the extracted curve; system text-to-speech. |
+| Axis and tick reading | In the prototype: an on-device text reader (ML Kit) proposes the numbers, and a teacher confirms them before any number is spoken; otherwise the trace runs on a relative scale. Planned: an on-device vision-language model (Gemma on LiteRT) as a second reader. |
+| Questions and answers | In the prototype: fixed questions on buttons, answers computed by rules from the extracted curve, spoken by the phone's text to speech. Planned: offline Indic speech recognition (sherpa-onnx with AI4Bharat models) so questions can be asked by voice. |
 
 No network is needed and no image leaves the phone.
 
@@ -242,7 +242,7 @@ The full script, fallbacks and likely questions are in the [demo and pitch scrip
 - It needs nothing beyond a phone the school or family may already have: no embosser, no special paper, no internet.
 - It works on any textbook or exam-practice graph as well as live drawings.
 
-The student app stays free. Textbook publishers and ed-tech companies that need accessible graphs are the paying customers, with a per-title conversion service. Blind schools can be reached through CSR and inclusive-education programmes.
+The student app stays free. Our hypothesis is a yearly fee per school, paid by CSR programmes and foundations, not by students or their families. The price we would test first is Rs 15,000 per school per year. This is a hypothesis only: no funder, NGO or school has been approached.
 
 ### What we will measure
 
@@ -257,7 +257,7 @@ The study design is in the [user research and validation plan](docs/05-user-rese
 - Single-curve graphs only. One vibration motor cannot separate two overlapping lines.
 - The 20 second figure is a design target, not yet a measurement.
 - Nothing here has been tested with blind users yet. That testing is part of the prototype plan.
-- The business model is a hypothesis; no publisher has been approached.
+- The business model is a hypothesis; no funder or school has been approached.
 
 ## Documentation
 
