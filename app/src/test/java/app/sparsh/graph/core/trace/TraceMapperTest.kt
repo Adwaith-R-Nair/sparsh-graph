@@ -3,8 +3,13 @@ package app.sparsh.graph.core.trace
 import app.sparsh.graph.core.scene.FakeScenes
 import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.scene.Scene
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -126,16 +131,41 @@ class TraceMapperTest {
         assertTrue(peak > dip)
     }
 
-    @Test fun panRunsFromLeftToRight() {
+    @Test fun panRunsFromLeftToRightButNeverAllTheWay() {
         val p = prep(FakeScenes.sine())
         val y = p.yPx(0.5f)
-        assertEquals(-1f, map(p, p.xPx(0f), y).pan, 1e-5f)
+        val limit = cfg.panLimit
+        assertEquals(-limit, map(p, p.xPx(0f), y).pan, 1e-5f)
         assertEquals(0f, map(p, p.xPx(0.5f), y).pan, 1e-5f)
-        assertEquals(1f, map(p, p.xPx(1f), y).pan, 1e-5f)
+        assertEquals(limit, map(p, p.xPx(1f), y).pan, 1e-5f)
+        assertTrue(map(p, p.xPx(0.25f), y).pan < map(p, p.xPx(0.75f), y).pan)
         // A finger in the inset is clamped to the plot edge.
         val edge = map(p, 0f, y)
-        assertEquals(-1f, edge.pan, 1e-5f)
+        assertEquals(-limit, edge.pan, 1e-5f)
         assertEquals(0f, edge.xN, 0f)
+    }
+
+    @Test fun theQuieterChannelKeepsAboutAThirdOfTheLevelAtThePlotEdges() {
+        val p = prep(FakeScenes.sine())
+        for (xN in floatArrayOf(0f, 1f)) {
+            val pan = map(p, p.xPx(xN), p.yPx(0.5f)).pan
+            // The equal-power law ToneEngine uses: left = cos, right = sin of (pan + 1) * 45 degrees.
+            val ang = (pan + 1f) * (PI.toFloat() / 4f)
+            val left = cos(ang)
+            val right = sin(ang)
+            val ratio = min(left, right) / max(left, right)
+            assertTrue("quieter channel at $ratio of the louder", ratio >= 0.30f && ratio <= 0.40f)
+        }
+        // With one earbud the tone at the far edge is still within 10 dB of the near edge.
+        assertTrue(TraceMapper.pan(1f, cfg) <= 0.6f + 1e-6f)
+    }
+
+    @Test fun panLimitZeroIsMono() {
+        val mono = TraceConfig(panLimit = 0f)
+        assertEquals(0f, TraceMapper.pan(0f, mono), 0f)
+        assertEquals(0f, TraceMapper.pan(1f, mono), 0f)
+        // A limit outside 0..1 is clamped, so a channel can never be pushed past silent.
+        assertEquals(1f, TraceMapper.pan(1f, TraceConfig(panLimit = 3f)), 0f)
     }
 
     @Test fun normalisedFingerPositionHasYUp() {

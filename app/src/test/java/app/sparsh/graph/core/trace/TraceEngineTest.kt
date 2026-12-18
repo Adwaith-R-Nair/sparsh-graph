@@ -211,7 +211,7 @@ class TraceEngineTest {
         engine.sweepTo(0.30f)
         assertEquals(TraceMode.SWEEP, engine.presenter.value.mode)
         assertTrue(tone.gain > 0f)
-        assertEquals(-0.4f, tone.pan, 1e-4f)
+        assertEquals(-0.4f * TraceConfig().panLimit, tone.pan, 1e-4f)   // 30 percent across, pan limited
         val atPeak = tone.freq
         engine.sweepTo(0.50f)
         assertTrue(tone.freq < atPeak)

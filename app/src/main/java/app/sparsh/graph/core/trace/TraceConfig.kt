@@ -11,6 +11,12 @@ class TraceConfig(
     val gainBase: Float = 0.25f, val gainSpan: Float = 0.5f,
     val duckWhileSpeaking: Float = 0.15f,
 
+    /**
+     * Stereo pan at the plot edges, 0 to 1. With 0.6 the quieter channel stays at about a third of the
+     * louder one, so one earbud or a weak second speaker never makes half the graph silent. 0 is mono.
+     */
+    val panLimit: Float = 0.6f,
+
     // The answer position: where "Where am I" and "Value at finger" answer for. See TraceEngine.answerXN.
     /** The finger counts as resting when it stays within this distance for answerDwellMs. */
     val answerDwellMm: Float = 3f,

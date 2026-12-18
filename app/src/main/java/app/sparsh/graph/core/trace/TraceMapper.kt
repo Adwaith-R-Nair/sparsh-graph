@@ -11,7 +11,7 @@ object TraceMapper {
         val yN = p.yN(yPx).coerceIn(0f, 1f)
         out.xN = xN
         out.yN = yN
-        out.pan = 2f * xN - 1f
+        out.pan = pan(xN, cfg)
 
         // Band from the distance to the nearest segment, in millimetres.
         val radii = cfg.radiiMm
@@ -57,6 +57,12 @@ object TraceMapper {
         }
         out.regionIndex = region
     }
+
+    /**
+     * Stereo position for a normalised x: -panLimit at the left edge of the plot, +panLimit at the right.
+     * It never reaches a full -1 or +1, so neither channel ever goes silent (see TraceConfig.panLimit).
+     */
+    fun pan(xN: Float, cfg: TraceConfig): Float = (2f * xN - 1f) * cfg.panLimit.coerceIn(0f, 1f)
 
     /** Squared distance in px to the nearest segment within reachPx of the finger's x; MAX_VALUE when none. */
     private fun nearestSegmentSq(p: PreparedScene, x: Float, y: Float, reachPx: Float): Float {

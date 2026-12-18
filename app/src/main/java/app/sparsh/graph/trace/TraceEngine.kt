@@ -262,7 +262,7 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         val h = p.heightAt(x)
         val gap = p.isGap(x)
         shownFreq = cfg.fMinHz * 2f.pow(cfg.octaves * h)
-        shownPan = 2f * x - 1f
+        shownPan = TraceMapper.pan(x, cfg)
         tone.freq = shownFreq
         tone.pan = shownPan
         tone.gain = if (gap || suppressed) 0f else cfg.gainBase + cfg.gainSpan
