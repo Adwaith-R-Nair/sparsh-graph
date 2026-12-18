@@ -68,6 +68,11 @@ import app.sparsh.graph.core.qa.Intent
 import app.sparsh.graph.core.qa.Phrases
 import app.sparsh.graph.core.qa.Resolvers
 import app.sparsh.graph.core.qa.Said
+import app.sparsh.graph.core.qa.ScreenPhrases
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import app.sparsh.graph.core.scene.PathEl
 import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
@@ -129,6 +134,31 @@ private fun PresenterChip() {
 /** How long a first tap keeps a button armed, and how long a first Back waits for the second. */
 private const val ARM_MS = 4000L
 
+/** A tap this soon after a button has acted is an unsure repeat, not a new request. */
+private const val REPEAT_GUARD_MS = 800L
+
+/** Questions refused while the student is drawing from memory. */
+private val WHILE_DRAWING_REFUSED = setOf(Intent.PLAY_SWEEP, Intent.WHERE_AM_I, Intent.VALUE_HERE, Intent.SLOPE_HERE, Intent.GUIDE_PEAK)
+
+/** How long the teacher check waits before it closes by itself. */
+private const val GATE_MS = 10_000L
+
+/**
+ * The number the teacher check asks for, and the number on each choice, for on-device tests only. Android's accessibility layer does not carry
+ * custom keys, so a screen reader cannot read it out.
+ */
+val GateTargetKey = SemanticsPropertyKey<Int>("GateTarget")
+
+/** The sight check in front of the teacher menu: one two digit number to find among three. */
+private class TeacherGate(val target: Int, val choices: List<Int>) {
+    companion object {
+        fun next(): TeacherGate {
+            val picked = (11..98).shuffled().take(3)
+            return TeacherGate(picked.random(), picked)
+        }
+    }
+}
+
 /**
  * The student's screen. The trace surface fills the left; nothing is drawn over it, so no label can take a
  * finger away from the graph under TalkBack. Status sits in a bar above it and the last spoken sentence in a
@@ -167,6 +197,10 @@ fun TraceScreen(vm: SessionViewModel) {
     var armed by remember { mutableStateOf<String?>(null) }
     var armedAt by remember { mutableStateOf(0L) }
     var teacherMenu by remember { mutableStateOf(false) }
+    // The teacher menu sits behind a check that needs sight: press the number shown, among three.
+    var gate by remember { mutableStateOf<TeacherGate?>(null) }
+    var firedCell by remember { mutableStateOf<String?>(null) }
+    var firedAt by remember { mutableStateOf(0L) }
 
     fun armGuide(findStart: Boolean) {
         val pts = s.curvePoints
@@ -270,17 +304,37 @@ fun TraceScreen(vm: SessionViewModel) {
         }
     }
 
+    fun leaveDraw() {
+        if (live.drawing) { engine.endStroke(); live.drawing = false }
+        drawMode = false
+        if (guideOn) armGuide(findStart = false)
+    }
+
     fun ask(intent: Intent) {
         vm.log("user", "pressed: ${Phrases.label(intent).en}")
         when (intent) {
             Intent.STOP -> {
-                // Stop means silence: the answer, the sweep, and the spoken finger guidance until it is asked for again.
+                // Stop means silence: the answer, the sweep and a running "Guide me" search. The quiet rescue for
+                // a finger that has lost the line stays on: it only speaks after the finger has been off the line.
                 speech.stop(); live.sweep?.cancel(); live.sweep = null
-                live.guide.stop(); guideOn = false
+                live.guide.stop()
                 armed = null
+                if (drawMode) {
+                    leaveDraw()
+                    vm.say(Answer(ScreenPhrases.drawingStopped.hi, ScreenPhrases.drawingStopped.en), "drawing stopped")
+                } else if (guideOn) armGuide(findStart = false)
+            }
+            in WHILE_DRAWING_REFUSED if live.drawing -> {
+                // These would give the answer away, or answer about a finger that is busy drawing.
+                vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
             }
             Intent.PLAY_SWEEP -> {
                 live.sweep?.cancel()
+                if (engine.presenter.value.active) {
+                    // A finger on the graph cancels the sweep at once, so it would say "Listen" and play nothing.
+                    vm.say(Answer(ScreenPhrases.liftFinger.hi, ScreenPhrases.liftFinger.en), "play sound refused: finger down")
+                    return
+                }
                 vm.say(Resolvers.answer(intent, s, null), "play sound")
                 var job: Job? = null
                 job = scope.launch {
@@ -305,12 +359,6 @@ fun TraceScreen(vm: SessionViewModel) {
         }
     }
 
-    fun leaveDraw() {
-        if (live.drawing) { engine.endStroke(); live.drawing = false }
-        drawMode = false
-        if (guideOn) armGuide(findStart = false)
-    }
-
     /**
      * One press of a student button. With TalkBack on, its own double tap is the confirmation, so act at once.
      * With TalkBack off a blind student cannot know what a button is, so the first tap says its name and only
@@ -319,8 +367,15 @@ fun TraceScreen(vm: SessionViewModel) {
     fun press(tag: String, name: Said, immediate: Boolean, action: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
         val twoStep = tapToHear && !exploring && !immediate
+        // Start drawing and Stop drawing share one place on the screen, so they count as one button here.
+        val cell = if (tag == "btn_DRAW_BACK" || tag == "btn_stop_drawing") "cell_draw" else tag
+        // A child unsure whether a tap registered taps again: an extra tap just after a button has acted is
+        // dropped, so it cannot cut off the answer or arm the button a second time.
+        if (twoStep && firedCell == cell && now - firedAt < REPEAT_GUARD_MS) return
         if (!twoStep || (armed == tag && now - armedAt < ARM_MS)) {
             armed = null
+            firedCell = cell
+            firedAt = now
             action()
         } else {
             armed = tag
@@ -408,7 +463,7 @@ fun TraceScreen(vm: SessionViewModel) {
             Box(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
                 if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
                     Text(
-                        if (speech.hindiOffline) "${sp.hi}  |  ${sp.en}" else sp.en,
+                        if (speech.speaksHindi) "${sp.hi}  |  ${sp.en}" else sp.en,
                         fontSize = 12.sp, lineHeight = 15.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clearAndSetSemantics { })   // the app already speaks this sentence
                 }
@@ -448,8 +503,13 @@ fun TraceScreen(vm: SessionViewModel) {
                             .combinedClickable(
                                 role = Role.Button,
                                 onLongClickLabel = "open the teacher menu",
-                                onLongClick = { vm.log("teacher", "opened the teacher menu"); teacherMenu = true },
-                                onClick = { vm.say(Answer(Phrases.teacherHint.hi, Phrases.teacherHint.en), "teacher button hint") })
+                                onLongClick = {
+                                    vm.log("teacher", "asked for the teacher menu")
+                                    gate = TeacherGate.next()
+                                    vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
+                                },
+                                // The hint does not say how the menu opens: that is written on the button, for a person who can see it.
+                                onClick = { vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint") })
                             .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
                         contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
@@ -466,10 +526,15 @@ fun TraceScreen(vm: SessionViewModel) {
                     { m ->
                         val l = Phrases.guideMe
                         TwoLineButton(
-                            l.en, l.hi, m.semantics { stateDescription = if (guideOn) "On" else "Off" },
-                            enabled = Flags.GUIDED_TRACE && !drawMode, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
+                            l.en, l.hi, m,
+                            enabled = Flags.GUIDED_TRACE, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
                             press("btn_guide_me", l, immediate = false) {
                                 vm.log("user", "pressed: Guide me")
+                                if (live.drawing) {
+                                    // Spoken, not greyed out: a disabled button is silent, and silence reads as a missed tap.
+                                    vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
+                                    return@press
+                                }
                                 guideOn = true
                                 vm.say(Answer(Phrases.guideStart.hi, Phrases.guideStart.en), "guide to the start")
                                 armGuide(findStart = true)
@@ -483,21 +548,70 @@ fun TraceScreen(vm: SessionViewModel) {
             }
             row(
                 { m ->
-                    if (page != 0) Spacer(m)
-                    else if (drawMode) {
+                    if (drawMode) {
+                        // On both pages, so there is always a way out of drawing.
                         val l = Phrases.stopDrawing
                         TwoLineButton(l.en, l.hi, m, armed = armed == "btn_stop_drawing", tag = "btn_stop_drawing") {
-                            press("btn_stop_drawing", l, immediate = false) { leaveDraw() }
+                            press("btn_stop_drawing", l, immediate = false) {
+                                leaveDraw()
+                                vm.say(Answer(ScreenPhrases.drawingStopped.hi, ScreenPhrases.drawingStopped.en), "drawing stopped")
+                            }
                         }
-                    } else q(Intent.DRAW_BACK, m)
+                    } else if (page != 0) Spacer(m)
+                    else q(Intent.DRAW_BACK, m)
                 },
                 { m ->
                     val l = if (page == 0) Phrases.more else Phrases.firstPage
                     TwoLineButton(l.en, l.hi, m, armed = armed == "btn_more", tag = "btn_more") {
-                        press("btn_more", l, immediate = false) { page = 1 - page }
+                        press("btn_more", l, immediate = false) {
+                            page = 1 - page
+                            // Said aloud, or a page change sounds exactly like a missed tap.
+                            val now = if (page == 0) ScreenPhrases.firstPage else ScreenPhrases.secondPage
+                            vm.say(Answer(now.hi, now.en), "changed page")
+                        }
                     }
                 })
         }
+    }
+
+    gate?.let { g ->
+        // Closes by itself: a student who opened it by accident is not left with a dead screen.
+        LaunchedEffect(g) {
+            delay(GATE_MS)
+            if (gate === g) { gate = null; vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher check timed out") }
+        }
+        AlertDialog(
+            onDismissRequest = { gate = null },
+            confirmButton = {},
+            title = { Text("Teacher check") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // The number is not exposed to a screen reader, and the buttons are named only by position,
+                    // so this step cannot be passed by listening. Confirming numbers needs a person who can
+                    // read the photo, and this is where the app makes sure of it.
+                    Text("To open the teacher menu, press ${g.target}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clearAndSetSemantics { testTag = "gate_prompt"; set(GateTargetKey, g.target) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        g.choices.forEachIndexed { i, n ->
+                            Box(
+                                Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(Panel)
+                                    .testTag("gate_choice_$i")
+                                    .clickable(role = Role.Button) {
+                                        gate = null
+                                        if (n == g.target) { vm.log("teacher", "opened the teacher menu"); teacherMenu = true }
+                                        else {
+                                            vm.log("teacher", "teacher check failed")
+                                            vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher check failed")
+                                        }
+                                    }
+                                    .clearAndSetSemantics { contentDescription = "Choice ${i + 1} of 3"; set(GateTargetKey, n) },
+                                contentAlignment = Alignment.Center) {
+                                Text(n.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            })
     }
 
     if (teacherMenu) {
