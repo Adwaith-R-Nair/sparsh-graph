@@ -1,6 +1,6 @@
 # Diagram gallery
 
-*Status: draft v0.1. These diagrams describe the planned design and will be updated during the build.*
+*Status: draft v0.2. Diagrams 1 to 11 describe the planned design and are unchanged. Diagram 12 and the table under "In the prototype" were added on 19 December 2026 and describe the 0.1.0 code.*
 
 All diagrams are written in Mermaid so they can be edited as text and reviewed in pull requests. The two illustrations in [`assets/`](assets/) are hand-written SVG.
 
@@ -17,6 +17,33 @@ All diagrams are written in Mermaid so they can be edited as text and reviewed i
 | 9 | [App states](#9-app-states) | Screens and transitions |
 | 10 | [Data model](#10-data-model) | The graph model classes |
 | 11 | [Threads and model lifecycle](#11-threads-and-model-lifecycle) | What runs where, and when models are in memory |
+| 12 | [Extraction pipeline as built](#12-extraction-pipeline-as-built) | Photo to scene in the 0.1.0 prototype, with every refusal |
+
+## In the prototype
+
+Diagrams 1 to 11 show the wider design. The prototype is a first step towards it and differs in the ways listed here. Four diagrams of the prototype as built are in the [prototype architecture](15-prototype-architecture.md), next to the text that explains them, and one more is diagram 12 below.
+
+| Diagram of the prototype | Where |
+|---|---|
+| Packages and their dependencies | [Prototype architecture, section 2](15-prototype-architecture.md#2-packages-and-what-each-owns) |
+| Photo to scene to trace to speech, as a sequence | [Prototype architecture, section 3](15-prototype-architecture.md#3-data-flow-photo-to-scene-to-trace-to-speech) |
+| Screens and transitions | [Prototype architecture, section 6](15-prototype-architecture.md#6-screens) |
+| The number gate | [Prototype architecture, section 7](15-prototype-architecture.md#7-the-number-gate) |
+| Extraction pipeline with every refusal | Diagram 12 in this file |
+
+| Planned diagram | What is different in the 0.1.0 prototype |
+|---|---|
+| 1 User journey | "Student asks a question aloud" is a button press. A sighted teacher may also confirm the axis numbers |
+| 2 System context | The student gives no spoken questions. There is no local library |
+| 3 Component architecture | No framing guidance, no "scale readers and reconciler" (one text recogniser proposes, a teacher confirms), no speech recognition, no question classifier, no library. Guidance is spoken words |
+| 4 Conversion pipeline | No warp to a rectangle: only rotation is corrected. Lines are erased, not masked. Ticks are read on request, by one reader. See diagram 12 |
+| 5 Capture to trace sequence | Tick reading does not run in parallel. No time in this diagram has been measured on a phone |
+| 6 Scale verification | Replaced by the number gate: there is no automatic route to spoken numbers |
+| 7 Trace loop | Vibration is one of four bands by distance in millimetres. Otherwise as drawn |
+| 8 Question answering sequence | Starts at a button, not at speech recognition. There is no language model at any step |
+| 9 App states | The states are `HOME`, `TRACE`, `FIX_AXES`, `NUMBERS`, `RETAKE` and `DIAGNOSTICS` |
+| 10 Data model | The class is `Scene`. The state is `VERIFIED`, `SHAPE_ONLY` or `RETAKE`, once for the whole graph |
+| 11 Threads and model lifecycle | There is no inference thread and no model to load or release. Extraction runs on a background dispatcher, and the tone on its own audio thread |
 
 ## 1. User journey
 
@@ -287,4 +314,37 @@ sequenceDiagram
     INF-->>Main: Scale result
     INF->>INF: Release models
     Note over Main,AU: Tracing is a light workload once models are released
+```
+
+## 12. Extraction pipeline as built
+
+This is `CurvePipeline.run` in `app/src/main/java/app/sparsh/graph/vision/pipeline/CurvePipeline.kt`, version 0.1.0. It has been run on computer-made drawings on a laptop, not on real photos.
+
+```mermaid
+flowchart TD
+    A["Photo from the camera app, the gallery or a bundled test drawing"] --> B["Shrink to a long side of 1200 px and make it grey"]
+    B --> C{"Brightest part still dark?"}
+    C -- "yes" --> R1["Retake: the photo is too dark"]
+    C -- "no" --> D["Flatten the light, invert chalk on a dark board, threshold to black and white"]
+    D --> E{"Teacher tapped the axes (fix axes)?"}
+    E -- "yes" --> G["Use the tapped lines as the axes"]
+    E -- "no" --> F{"Page turned by 0.5 to 15 degrees?"}
+    F -- "yes" --> F1["Rotate upright. Perspective is not corrected"]
+    F -- "no" --> F2["Leave as it is"]
+    F1 --> H["Find the axes as long straight lines"]
+    F2 --> H
+    G --> I["Erase axes, rulings and grid lines: rows first, then columns"]
+    H --> I
+    I --> J["Find the pieces of ink that are left and join them into chains"]
+    J --> K{"Widest chain spans 40 percent of the width?"}
+    K -- "no" --> R2["Retake: no curve wide enough"]
+    K -- "yes" --> L{"Another chain nearly as wide over the same stretch?"}
+    L -- "yes" --> R3["Retake: two curves"]
+    L -- "no" --> M["Thin to one pixel, take one height per column, fill small gaps"]
+    M --> N["Plot rectangle = box of the axes joined with the box of the curve"]
+    N --> O["Resample to 512 points, smooth, find peaks, troughs and x crossings"]
+    O --> P{"Scene passes the structural checks?"}
+    P -- "no" --> R4["Retake: internal error"]
+    P -- "yes" --> Q[("Scene, state SHAPE_ONLY: tracing can start")]
+    Q -.-> T["Later, on request: a teacher confirms the axis numbers (the number gate)"]
 ```

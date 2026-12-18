@@ -1,0 +1,280 @@
+# Testing on a phone
+
+*Status: written on 19 December 2026 for version 0.1.0. Nothing in the app has run on a phone yet. This guide was written from the code, and nobody has followed it on a phone yet either. If a step is wrong for your phone, correct this file.*
+
+This is the guide for the first tests of Sparsh Graph on a real phone. It assumes you have never installed an app from a laptop before. The checks are in the same order as the list "Not yet checked on a phone" at the end of [`BUILD_LOG.md`](../BUILD_LOG.md). Every item there is an assumption until someone has tried it.
+
+A check that fails is a useful result. Write down what happened and move on.
+
+## 1. What you need
+
+- An Android phone with Android 12 or later, and a 64-bit ARM processor. Nearly every phone sold with Android 12 or later has one.
+- A USB cable that carries data. Some cables only charge.
+- A laptop with the repository, and with `adb`. `adb` is a small program in the `platform-tools` folder of the Android SDK.
+- The APK file. Build it from the repository root with `./gradlew :app:assembleDebug`. It appears at `app/build/outputs/apk/debug/app-debug.apk`.
+- Wired earbuds, for the check on left and right sound.
+- For section 8: paper, a dark marker, and a person who reads Hindi as a first language.
+- A place to write results. Section 4 says what to write.
+
+## 2. Turn on USB debugging
+
+USB debugging lets the laptop install an app on the phone. The names of the menus differ a little from one phone maker to another.
+
+1. On the phone, open **Settings**, then **About phone**.
+2. Find **Build number**. On some phones it is one level down, under **Software information**. Tap it seven times. The phone says that you are now a developer.
+3. Go back to **Settings**. Open **System**, then **Developer options**. On some phones **Developer options** is directly in Settings, or under **Additional settings**.
+4. Turn on **USB debugging**.
+5. Connect the phone to the laptop with the cable.
+6. The phone asks "Allow USB debugging?". Tap **Allow**.
+7. On the laptop, open a terminal and run:
+
+   ```
+   adb devices
+   ```
+
+   You should see one line with a code and the word `device`. If the word is `unauthorized`, look at the phone and tap **Allow**. If the list is empty, try another cable, or set the phone's USB mode to **File transfer**.
+
+When testing is over, turn USB debugging off again.
+
+## 3. Install the app
+
+From the repository root on the laptop:
+
+```
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The answer should be `Success`. The app is named **Sparsh Graph** on the phone.
+
+If the install fails, the message says why:
+
+| Message contains | Meaning | What to do |
+|---|---|---|
+| `INSTALL_FAILED_OLDER_SDK` | The phone has an Android version older than 12 | Use another phone |
+| `INSTALL_FAILED_NO_MATCHING_ABIS` | The phone's processor is not 64-bit ARM | Use another phone |
+| `INSTALL_FAILED_USER_RESTRICTED` | The phone blocked the install | In Developer options, turn on **Install via USB** if the phone has that switch, and watch the phone for a question to accept |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | A copy signed on another laptop is already installed | Run `adb uninstall app.sparsh.graph`, then install again |
+
+Now check the permissions, before opening the app:
+
+```
+adb shell "dumpsys package app.sparsh.graph | grep permission"
+```
+
+Write down every permission name in the output. `android.permission.VIBRATE` should be there. `android.permission.INTERNET`, `android.permission.CAMERA` and `android.permission.RECORD_AUDIO` should not be there. `android.permission.ACCESS_NETWORK_STATE` is expected: a library adds it, and it only lets the app ask whether a network exists. If `INTERNET` is in the list, stop and tell the team. It means the build is not the one described in [ADR 0009](adr/0009-no-internet-permission-in-the-apk.md).
+
+## 4. What to write down
+
+Start one record for each phone. A text file or a paper sheet will do.
+
+At the top:
+
+- The date and who is testing.
+- The phone's maker and model, and its Android version. Both are on the first line of the app's Diagnostics screen.
+- Whether a screen protector or a thick case is on the phone. Both can weaken the vibration.
+- The output of the permissions command in section 3.
+
+Then, for every check below: the check number, **pass**, **fail** or **not sure**, and one line on what you saw, heard or felt. For a fail, write what you did just before.
+
+**The Diagnostics screen.** On the home screen, tap **Diagnostics**. Tap **Copy** to copy the whole text, then paste it into a notes app or a message to yourself and keep it with the record. The screen collects its text at the moment it opens, so open it again after tracing or after reading a photo to get fresh values. The lines that matter:
+
+| Line starts with | What it tells you |
+|---|---|
+| `Phone:` | Maker, model, Android version |
+| `Vibrator:` | Whether there is a motor, and whether it has amplitude control ("amplitude bands") or not ("pulse-rate bands") |
+| `Haptic primitives:` and `Landmark cue:` | Which short vibration effects the phone has |
+| `Audio out:` | The sample rate in Hz, the frames per burst, and whether the phone says it has low-latency audio |
+| `Display:` and `Display refresh:` | The screen density the app uses to turn millimetres into pixels, and the refresh rate |
+| `Event rate, last trace:` | How many finger positions per second arrived in the last trace: `touch` normally, `hover` with TalkBack on |
+| `Accessibility:` | Whether TalkBack's touch exploration is on |
+| `OpenCV loaded:` | Must be `true`. If it is `false`, no photo can be read |
+| `TTS engine:`, `Offline Hindi voice:` or `No offline Hindi voice:` | Which speech engine is in use, and whether Hindi will be spoken |
+| `Last extraction (ms):` | The time each stage took for the last photo, in milliseconds |
+| `Steps this session:` | The last 40 things the app and the user did |
+
+## 5. How the screens work
+
+Read this once before you start. It saves confusion.
+
+- The app is always in landscape. Hold the phone sideways.
+- **Home screen.** On the left: "Take a photo", "Choose from gallery", a switch for the student buttons, and "Diagnostics". On the right: four test drawings and four practice shapes.
+- **Trace screen.** The graph fills the left. A panel of buttons is on the right. "Stop" is always top left in the panel, and "Teacher" top right.
+- **Buttons speak first.** A tap on a student button only speaks its name. Tap the same button again within 4 seconds to use it. "Stop" acts on the first tap. This is for a student who cannot see the buttons. For faster testing you can switch it off on the home screen: tap "Student buttons: tap once to hear, again to use" so that it reads "Student buttons: one tap (for a sighted presenter)". Do check 19 with it on.
+- **Two pages of questions.** "More questions" shows the second page. "First questions" goes back.
+- **Teacher menu.** A tap on "Teacher" only speaks. Press and hold it to open the menu: "Check the numbers", "Fix axes", "Close this graph", "Cancel". The first two appear only for a photo, not for a practice shape.
+- **Leaving the trace screen.** Use the phone's back gesture or back button twice within 4 seconds, or the teacher menu and "Close this graph".
+
+Two names in the build log are older than the buttons in the app. "Teacher: numbers" is now the teacher menu and "Check the numbers". "Value here" is now "Value at finger", on the second page.
+
+## 6. First run: checks 1 to 9
+
+Turn the media volume up to about half. Turn off any mode that silences vibration or sound.
+
+**Check 1. The app opens.**
+Open Sparsh Graph. The home screen appears, in landscape. Tap "Diagnostics". The line `OpenCV loaded: true` is there.
+Write down: the `Phone:` line. Save the whole Diagnostics text with "Copy".
+
+**Check 2. A practice shape can be traced.**
+Tap "Back", then tap the practice shape "Two bumps". The app speaks "The graph is ready. Slide one finger slowly." Put one finger on the graph and move it slowly. You should hear a tone. The tone should get louder and the vibration stronger as the finger nears the line. The pitch should rise where the line is higher.
+Write down: is there a tone, is there vibration, do both change near the line.
+
+**Check 3. The tone has no delay.**
+Tap the graph quickly several times. The tone should start with the touch, with no gap you can notice. Move fast across a bump: the pitch should follow at once.
+Write down: "immediate", "slight delay" or "clear delay". Leave the trace screen, open Diagnostics, and copy the `Audio out:` line (sample rate and frames per burst) and the `Event rate, last trace:` line.
+
+**Check 4. The vibration steps can be told apart.**
+Open "Two bumps" again. Close your eyes. Move the finger slowly from far below the line up to the line, several times. There are four steps of vibration before the strongest one on the line.
+Write down: how many steps you can tell apart (0 to 4), and the `Vibrator:` line from Diagnostics, which says whether the phone has amplitude control.
+
+**Check 5. A test drawing opens.**
+Go to the home screen and tap the test drawing "Wave on plain paper". After a moment the trace screen opens and speaks. Trace the curve. Then try the other three test drawings.
+Write down: for each of the four, opened or not. If the "Please take the photo again" screen appears, write down the reason it gives.
+
+**Check 6. A real photo.**
+Draw two axes and one curve on plain white paper with a dark marker. On the home screen tap "Take a photo". The phone's own camera app opens. The first time, the phone may ask which camera app to use. Take the photo from straight above, with the whole graph in the frame, and accept it. The app shows "Reading the photo..." and then the trace screen.
+Write down: did the camera open, did the photo come back, was a curve found, does the traced shape match what you drew. Then open Diagnostics and copy the `Last extraction (ms):` line.
+If the app says "No camera app was found", write that down and use "Choose from gallery" with a photo taken beforehand.
+
+**Check 7. The teacher's numbers screen opens without a crash.**
+This is the check for the removed INTERNET permission. Write a few numbers along both axes of your drawing, take the photo again, and wait for the trace screen. Press and hold "Teacher", then tap "Check the numbers". The screen shows the photo with a yellow box around the plot. After "Reading the axis numbers..." one of two things happens. Either the four fields are filled in and the screen says the values were read from the photo, or it says "Not read reliably" and asks you to type the values. Both count as a pass. A crash, or a screen that stays on "Reading the axis numbers..." for more than a minute, is a fail.
+Write down: which of the two happened, whether the proposed values were right, and how long the reading took, roughly. If it crashed, follow section 10.
+
+**Check 8. Numbers are spoken only after Confirm.**
+Before confirming: tap "Back" on the numbers screen. Put a finger on the line, lift it, tap "More questions", then "Value at finger". The app must not speak any number. It should say that the numbers could not be read, and then give a rough position such as "about halfway up".
+Then press and hold "Teacher", tap "Check the numbers", type the four values (the axis value at each edge of the yellow box) and tap "Confirm these numbers". The app says "A teacher has checked the numbers." Ask "Value at finger" again. Now it should speak an x value and a y value.
+Write down: what was said before, what was said after, and whether the spoken values match the paper.
+
+**Check 9. Airplane mode.**
+Turn on airplane mode. Make sure Wi-Fi is off too. Close the app fully (swipe it away from the recent apps list) and open it again. Repeat checks 2, 5, 6, 7 and 8.
+Write down: anything that behaved differently.
+
+## 7. Speech: checks 10 and 11
+
+**Check 10. Is there an offline Hindi voice?**
+Open Diagnostics. One line says either `Offline Hindi voice:` with a name, or `No offline Hindi voice: speaking English`.
+If there is none: open the phone's **Settings**, search for **Text-to-speech**, open the settings of the speech engine, choose **Install voice data** and install Hindi. This needs a network once. Then close the app fully and open it again, because the app looks for voices only when it starts. Check Diagnostics again.
+Write down: the `TTS engine:` line and the voice line, before and after.
+
+**Check 11. A native Hindi speaker reads every sentence.**
+This check is done with the code, not the phone. Give a person who reads Hindi as a first language the Hindi sentences in these files, each next to its English pair. The build log names the first two. The other files also hold Hindi that the app speaks or shows:
+
+- `app/src/main/java/app/sparsh/graph/core/qa/Phrases.kt`
+- `app/src/main/java/app/sparsh/graph/core/score/DrawBackScorer.kt`
+- `app/src/main/java/app/sparsh/graph/core/qa/Resolvers.kt`
+- `app/src/main/java/app/sparsh/graph/core/qa/Describe.kt`
+- `app/src/main/java/app/sparsh/graph/core/gate/GateReason.kt`
+- `app/src/main/java/app/sparsh/graph/ui/TraceScreen.kt` (direction words and the teacher menu)
+- `app/src/main/java/app/sparsh/graph/ui/OtherScreens.kt` (the reasons on the retake screen)
+
+Write down: for each sentence that is wrong or unnatural, the file, the sentence, and the better wording. Then ask the same person to listen to a few answers on the phone, because a correct sentence can still be spoken badly by the voice.
+
+## 8. Touch and accessibility: checks 12 to 16
+
+**Check 12. The rescue word.**
+Open a practice shape. Trace along the line for a few seconds: the app should say nothing. Then move the finger well off the line, to where the vibration stops, and hold it still. After about a second the app should say one word: up, down, left or right (or its Hindi word). The word should point toward the line. Move back onto the line: a short high blip, and no more words. If you pressed "Stop" earlier, the rescue word is switched off until you press "Guide me" again.
+Write down: was a word spoken, was it the right direction, was anything spoken while on the line.
+
+**Check 13. Guide me.**
+Tap "Guide me" (twice, if the buttons speak first). The app says "Move your finger to the left end of the line." Put a finger anywhere on the graph and follow the words. When the finger rests at the left end of the line, the app says "Start. Go right."
+Write down: did the words lead you there, how many words it took, roughly, and whether any word was wrong.
+
+**Check 14. TalkBack.**
+TalkBack changes how the whole phone is used. Read this first: with TalkBack on, one tap selects a thing and speaks it, and a double tap anywhere uses the selected thing. To scroll, use two fingers.
+Turn it on in **Settings**, **Accessibility**, **TalkBack**. To turn it off later, go to the same place: tap the switch once to select it, then double tap.
+Open Sparsh Graph and a practice shape. Put one finger on the graph and move it slowly.
+Write down:
+- Does the tone and vibration follow the finger, as in check 2?
+- Is the description "Graph surface. Slide one finger slowly to feel the line." spoken once, and not again each time the finger lands?
+- Is anything spoken twice, by TalkBack and by the app?
+- Can each button be found by touch and used with a double tap?
+- The `Event rate, last trace:` line from Diagnostics, which should now show a `hover` rate.
+Turn TalkBack off when you have finished.
+
+**Check 15. The back gesture does not fire while tracing.**
+This applies if the phone uses gesture navigation (a swipe in from the left or right edge goes back). Open a practice shape and trace right up to the left and right edges of the graph, at several heights. The app should stay on the trace screen. Android lets an app protect only part of each edge, so a back swipe may still get through at some heights. If it does, the app should give a short vibration, say "Go back once more to leave." and stay.
+Write down: did the app ever leave the trace screen while you were tracing, and at which edge and height.
+
+**Check 16. Draw it back.**
+Open a practice shape and trace it a few times. Tap "My turn to draw". The app says "Now you draw the line. One stroke, left to right." and the curve disappears. Draw the curve from memory in one stroke, from the left edge to the right edge, and lift the finger. The app speaks a result with a score, and the status bar shows "Draw-back score: N of 100".
+Write down: the score for an honest attempt, the score for a flat line drawn on purpose, and whether the spoken feedback made sense.
+
+## 9. Real photos: checks 17 and 18
+
+No real photo has been through the app. This section is where the first accuracy numbers come from, so record every photo, including the ones that fail.
+
+**Check 17. At least ten real photos.**
+Use the paper and the boards the team will demo with. For each photo write one row:
+
+| Field | Example |
+|---|---|
+| Number | 3 |
+| Surface and pen | Plain paper, black marker |
+| Light | Indoor, window on the left |
+| Shape drawn | One hill, then a dip |
+| Result | "Read correctly", "read, but the shape is wrong", or "refused" with the reason the app gave |
+| Peaks and troughs | Drawn 1 and 1, app found 1 and 1 ("How many peaks", "Describe graph") |
+| Stage times | The `Last extraction (ms):` line from Diagnostics |
+
+"Read correctly" means that a sighted person comparing the paper with the curve shown on the trace screen sees the same shape, and the counts match. Keep the photo files. At the end, count how many of the ten were read correctly.
+Good photos can be added to `app/src/main/assets/samples/` by a developer, so they become test drawings in the app. The repository is public: use only photos that show the drawing and nothing else. No faces, no names, no school work with a child's name on it.
+
+**Check 18. Known limits.**
+These three are expected to give trouble. Try each one and write down what the app did.
+
+- A curve with a flat stretch longer than a quarter of the graph's width. The line eraser may take the flat part for a ruled line.
+- A photo with a straight paper edge, or the edge of the table, inside the frame. It may be taken for an axis.
+- A photo taken at an angle, not from straight above. Only a turned page is corrected. A slanted view is not, and the app gives no warning.
+
+## 10. Checks added after the build log list
+
+These cover things that were built after the list in the build log was written.
+
+**Check 19. Buttons speak first.** On the home screen, make sure the switch reads "Student buttons: tap once to hear, again to use". Open a practice shape. Tap "Highest point" once: the app should speak only the button's name. Tap it again within 4 seconds: the app should answer. Tap a button once and wait 5 seconds, then tap again: it should speak the name again, not answer. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
+
+**Check 20. The teacher menu.** Tap "Teacher" once: the app says "Teacher menu. Press and hold to open." and nothing opens. Press and hold: the menu opens.
+
+**Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
+
+**Check 22. A photo that cannot be read does not leave the old graph behind.** Open a test drawing and trace it. Go home, then choose a photo with no graph in it from the gallery. The "Please take the photo again" screen appears and speaks a reason. Tap "Fix axes by tapping", then "Cancel". The app should go to the home screen. It should not show the earlier graph.
+
+## 11. If the app crashes: capturing a log
+
+`adb logcat` prints the phone's log on the laptop. The crash report is in it.
+
+1. Connect the phone and check `adb devices`.
+2. Clear the old log:
+
+   ```
+   adb logcat -c
+   ```
+
+3. Do the thing that crashed the app, again, until it crashes.
+4. Save the log to a file. Run this within a minute or two of the crash:
+
+   ```
+   adb logcat -d > crash-log.txt
+   ```
+
+5. Open `crash-log.txt` and search for `FATAL EXCEPTION`. The lines after it, down to the last line that starts with `at `, are the crash report. A shorter way to see only those lines:
+
+   ```
+   adb logcat -d AndroidRuntime:E "*:S"
+   ```
+
+Send the team: the crash report lines, the Diagnostics text if you can still open the app, the phone model and Android version, and the steps that led to the crash. Do not put the whole log file in the public repository. A phone's log holds lines from other apps too.
+
+If the app does not crash but hangs or goes silent, save the log in the same way, and write down the last thing the app said.
+
+## 12. When you have finished
+
+1. For each item you checked, ask a developer to tick it in the list at the end of [`BUILD_LOG.md`](../BUILD_LOG.md), with the phone model and the Android version next to it. Failed items stay open, with a note.
+2. Give the team the record from section 4 and the saved Diagnostics text.
+3. Turn off USB debugging and TalkBack, and turn airplane mode off.
+
+What a pass does and does not mean. A pass on one phone says the feature works on that phone. It says nothing about other phones, and nothing about whether a blind student can use it. That is a separate test, described in the [user research and validation plan](05-user-research-and-validation-plan.md).
+
+## Related documents
+
+- [Prototype architecture](15-prototype-architecture.md): what the app is made of.
+- [Test plan](06-test-plan.md): the full plan, of which this is the first manual step.
+- [Risk register](08-risk-register.md): the risks these checks are meant to settle.
