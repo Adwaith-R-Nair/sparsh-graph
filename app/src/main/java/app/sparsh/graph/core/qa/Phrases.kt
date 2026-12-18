@@ -99,6 +99,9 @@ object Phrases {
 
     private val countHi = arrayOf("शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस")
     private val countEn = arrayOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    /** Devanagari digits and the minus sign as plain 0 to 9 and '-'. The same as the top-level [normaliseDigits]. */
+    fun normaliseDigits(text: String): String = app.sparsh.graph.core.qa.normaliseDigits(text)
+
     /** The largest count that has its own word. */
     const val MAX_COUNT = 10
 
