@@ -1,6 +1,7 @@
 package app.sparsh.graph.trace
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -40,10 +41,20 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
     private val handler = Handler(Looper.getMainLooper())
     private val bandCount = cfg.radiiMm.size
 
-    // Accessibility usage is not switched off by the user's touch-feedback setting. The usage API is 33+.
+    // Every effect is sent with an accessibility usage, so the user's "touch feedback" setting cannot
+    // switch the cues off. Android 13 and later have a vibration usage for it. Android 12 (API 31, 32)
+    // has no public way to set a vibration usage, so there the usage is given as audio attributes:
+    // USAGE_ASSISTANCE_ACCESSIBILITY, which Android 12 does not treat as touch feedback. Without any
+    // attributes Android 12 files the click effects under touch feedback.
     private val attrs: VibrationAttributes? =
         if (Build.VERSION.SDK_INT >= 33) VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
         else null
+    private val audioAttrs: AudioAttributes? =
+        if (Build.VERSION.SDK_INT >= 33) null
+        else AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
     private val bandEffects: Array<VibrationEffect?> = Array(bandCount + 1) { band ->
         if (band == 0 || vib == null) null
@@ -101,6 +112,10 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
     private fun vibrate(effect: VibrationEffect) {
         val v = vib ?: return
         val a = attrs
-        if (Build.VERSION.SDK_INT >= 33 && a != null) v.vibrate(effect, a) else v.vibrate(effect)
+        if (Build.VERSION.SDK_INT >= 33 && a != null) v.vibrate(effect, a)
+        else {
+            @Suppress("DEPRECATION")   // the only overload on Android 12 that carries a usage
+            v.vibrate(effect, audioAttrs)
+        }
     }
 }

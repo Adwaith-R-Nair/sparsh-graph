@@ -55,6 +55,8 @@ object DiagnosticsReport {
                 }
                 out += sb.toString()
                 out += "Cues: timed pulses on every phone (edge 1, peak 2, dip 3, x axis crossing one long buzz)"
+                out += "Vibration usage: " +
+                    (if (Build.VERSION.SDK_INT >= 33) "accessibility" else "accessibility, sent as audio attributes (Android 12)")
             }
         }
 
