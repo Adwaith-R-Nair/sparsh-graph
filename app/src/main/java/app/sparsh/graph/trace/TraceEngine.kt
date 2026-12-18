@@ -21,7 +21,9 @@ interface EdgeCue { fun edge() }
  * except a PresenterState at most about 30 times a second.
  */
 class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
-                  private val cfg: TraceConfig = TraceConfig()) {
+                  private val cfg: TraceConfig = TraceConfig(),
+                  /** The clock the touch event times come from. On Android System.nanoTime is that clock (uptime). */
+                  private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L }) {
 
     var prepared: PreparedScene? = null
         private set
@@ -40,6 +42,41 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         private set
     @Volatile var lastBand: Int = 0
         private set
+
+    /**
+     * The answer position: the place the finger questions ("Where am I", "Value at finger", "Up or
+     * down", "Way to the peak") answer for, in normalised plot coordinates. NaN when there is none,
+     * and then the answer is "first place a finger on the graph". Main thread only.
+     *
+     * It is not the last touch sample (that is lastFingerXN, which the guidance needs). A student who
+     * slides the finger off the graph to find a button ends at the plot edge, and must not be told
+     * about the edge. The rules:
+     * 1. Only samples inside the plot count (with answerEdgeSlackMm of slack for a finger on the very
+     *    end of the line).
+     * 2. RESTING: the finger stayed within answerDwellMm for answerDwellMs. The answer moves to where
+     *    it spent that time (the time-weighted middle, so the first millimetres of moving away again
+     *    do not pull it along) and is confirmed. A finger that rests without sending any event is
+     *    covered too.
+     * 3. FOLLOWING THE LINE: the finger has been in band answerMinBand or higher for answerDwellMs
+     *    without a break. The answer follows the finger, but it is not confirmed yet.
+     * 4. LEAVING THE PLOT (a move or a lift outside it): an answer that was not confirmed is dropped,
+     *    because it may come from the slide out along the line. The answer goes back to the last
+     *    confirmed place of this touch. A confirmed place from an earlier touch is not used for that:
+     *    once the student follows the line somewhere new it is out of date, and no answer is better
+     *    than an answer for the wrong place.
+     * 5. LIFTING inside the plot confirms the answer as it is.
+     * A fast pass over the graph does none of these and changes nothing.
+     */
+    val answerXN: Float
+        get() {
+            val p = prepared
+            return if (p != null && restingNow()) p.xN(restXPx(nowMs())).coerceIn(0f, 1f) else ansXN
+        }
+    val answerYN: Float
+        get() {
+            val p = prepared
+            return if (p != null && restingNow()) p.yN(restYPx(nowMs())).coerceIn(0f, 1f) else ansYN
+        }
 
     var suppressed: Boolean = false
         set(value) {
@@ -72,6 +109,25 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
     private var shownFreq = cfg.fMinHz
     private var shownPan = 0f
 
+    // Answer position bookkeeping, see answerXN.
+    private var ansXN = Float.NaN
+    private var ansYN = Float.NaN
+    private var restXN = Float.NaN       // the last confirmed place: what the answer falls back to
+    private var restYN = Float.NaN
+    private var restThisTouch = false    // the confirmed place was set during the touch that is going on
+    private var unconfirmed = false      // the answer comes from following the line and can still be dropped
+    private var dwellSet = false         // the finger is inside the plot and the dwell values below are valid
+    private var dwellXPx = 0f            // where the finger was when it last moved more than answerDwellMm
+    private var dwellYPx = 0f
+    private var dwellSinceMs = 0L
+    private var dwellLastXPx = 0f        // the newest sample since then
+    private var dwellLastYPx = 0f
+    private var dwellLastMs = 0L
+    private var dwellSumX = 0.0          // position times milliseconds spent there, up to the newest sample
+    private var dwellSumY = 0.0
+    private var nearLine = false
+    private var nearSinceMs = 0L
+
     // Stroke capture for draw mode. Grows by doubling, so a normal stroke never allocates.
     private var sx = FloatArray(4096)
     private var sy = FloatArray(4096)
@@ -82,6 +138,7 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         // A new graph starts with no finger position: answers must not use the last graph's.
         lastFingerXN = Float.NaN
         lastFingerYN = Float.NaN
+        resetAnswer()
         lastBand = 0
         landmark = -1
         insidePlot = false
@@ -95,6 +152,7 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         sn = 0
         lastFingerXN = Float.NaN
         lastFingerYN = Float.NaN
+        resetAnswer()
         lastBand = 0
         landmark = -1
         tone.gain = 0f
@@ -110,6 +168,7 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
 
         if (!active) {
             val wasActive = fingerActive
+            if (wasActive) answerOnLift(p, xPx, yPx, eventTimeMs)
             fingerActive = false
             lastBand = 0
             landmark = -1
@@ -128,6 +187,9 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         lastFingerXN = frame.xN
         lastFingerYN = frame.yN
         shownPan = frame.pan
+        // Before the early returns below: the answer position is kept in every mode.
+        // In draw mode there is no line to follow, so only resting counts there.
+        answerOnSample(p, xPx, yPx, eventTimeMs, first, !drawMode && frame.band >= cfg.answerMinBand)
 
         if (drawMode) {
             // No hint from the target: pitch is the finger's own height, no bands, no landmarks.
@@ -242,6 +304,117 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         publish(true, lastEventMs)
         return out
     }
+
+    private fun resetAnswer() {
+        ansXN = Float.NaN
+        ansYN = Float.NaN
+        restXN = Float.NaN
+        restYN = Float.NaN
+        restThisTouch = false
+        unconfirmed = false
+        dwellSet = false
+        nearLine = false
+    }
+
+    private fun insideForAnswer(p: PreparedScene, xPx: Float, yPx: Float): Boolean {
+        val slack = cfg.answerEdgeSlackMm * p.pxPerMm
+        return xPx >= p.plotLeft - slack && xPx <= p.plotLeft + p.plotW + slack &&
+               yPx >= p.plotTop - slack && yPx <= p.plotTop + p.plotH + slack
+    }
+
+    /** One active sample. frame holds its normalised position. */
+    private fun answerOnSample(p: PreparedScene, xPx: Float, yPx: Float, tMs: Long, first: Boolean, onLine: Boolean) {
+        if (first) {
+            dwellSet = false
+            nearLine = false
+            restThisTouch = false
+        }
+        if (!insideForAnswer(p, xPx, yPx)) {
+            leftThePlot()
+            return
+        }
+        val r = cfg.answerDwellMm * p.pxPerMm
+        val dx = xPx - dwellXPx
+        val dy = yPx - dwellYPx
+        if (!dwellSet || dx * dx + dy * dy > r * r) {
+            dwellSet = true
+            dwellXPx = xPx
+            dwellYPx = yPx
+            dwellSinceMs = tMs
+            dwellSumX = 0.0
+            dwellSumY = 0.0
+        } else if (tMs > dwellLastMs) {
+            val dt = (tMs - dwellLastMs).toDouble()
+            dwellSumX += dwellLastXPx * dt
+            dwellSumY += dwellLastYPx * dt
+        }
+        dwellLastXPx = xPx
+        dwellLastYPx = yPx
+        dwellLastMs = tMs
+        if (onLine && !nearLine) nearSinceMs = tMs
+        nearLine = onLine
+        if (tMs - dwellSinceMs >= cfg.answerDwellMs) {
+            confirmAnswer(p.xN(restXPx(tMs)).coerceIn(0f, 1f), p.yN(restYPx(tMs)).coerceIn(0f, 1f))
+        } else if (onLine && tMs - nearSinceMs >= cfg.answerDwellMs) {
+            if (!restThisTouch) {
+                restXN = Float.NaN
+                restYN = Float.NaN
+            }
+            ansXN = frame.xN
+            ansYN = frame.yN
+            unconfirmed = true
+        }
+    }
+
+    /** Where the finger has spent its time since it last moved more than answerDwellMm, as of tMs. */
+    private fun restXPx(tMs: Long): Float {
+        val total = tMs - dwellSinceMs
+        if (total <= 0L) return dwellLastXPx
+        return ((dwellSumX + dwellLastXPx.toDouble() * (tMs - dwellLastMs).coerceAtLeast(0L)) / total).toFloat()
+    }
+
+    private fun restYPx(tMs: Long): Float {
+        val total = tMs - dwellSinceMs
+        if (total <= 0L) return dwellLastYPx
+        return ((dwellSumY + dwellLastYPx.toDouble() * (tMs - dwellLastMs).coerceAtLeast(0L)) / total).toFloat()
+    }
+
+    /** The finger was down and is lifted at (xPx, yPx). */
+    private fun answerOnLift(p: PreparedScene, xPx: Float, yPx: Float, tMs: Long) {
+        if (!dwellSet || !insideForAnswer(p, xPx, yPx)) {
+            leftThePlot()
+        } else if (tMs - dwellSinceMs >= cfg.answerDwellMs) {
+            // It rested and then lifted, perhaps with no move event in between.
+            confirmAnswer(p.xN(restXPx(tMs)).coerceIn(0f, 1f), p.yN(restYPx(tMs)).coerceIn(0f, 1f))
+        } else if (unconfirmed) {
+            confirmAnswer(ansXN, ansYN)
+        }
+        dwellSet = false
+        nearLine = false
+    }
+
+    private fun confirmAnswer(xN: Float, yN: Float) {
+        ansXN = xN
+        ansYN = yN
+        restXN = xN
+        restYN = yN
+        restThisTouch = true
+        unconfirmed = false
+    }
+
+    private fun leftThePlot() {
+        dwellSet = false
+        nearLine = false
+        if (unconfirmed) {
+            ansXN = restXN
+            ansYN = restYN
+            unconfirmed = false
+        }
+    }
+
+    /** A finger can rest without sending events, so resting is also checked when the answer is read. */
+    private fun restingNow(): Boolean =
+        fingerActive && dwellSet && nowMs() - dwellSinceMs >= cfg.answerDwellMs
 
     private fun addStrokePoint(x: Float, y: Float) {
         if (sn > 0 && sx[sn - 1] == x && sy[sn - 1] == y) return

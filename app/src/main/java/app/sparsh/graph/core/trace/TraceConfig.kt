@@ -9,4 +9,13 @@ class TraceConfig(
     val bandHoldMs: Long = 40,
     val fMinHz: Float = 220f, val octaves: Float = 2f,
     val gainBase: Float = 0.25f, val gainSpan: Float = 0.5f,
-    val duckWhileSpeaking: Float = 0.15f)
+    val duckWhileSpeaking: Float = 0.15f,
+
+    // The answer position: where "Where am I" and "Value at finger" answer for. See TraceEngine.answerXN.
+    /** The finger counts as resting when it stays within this distance for answerDwellMs. */
+    val answerDwellMm: Float = 3f,
+    val answerDwellMs: Long = 250,
+    /** The finger counts as following the line while it is in this band or a higher one. */
+    val answerMinBand: Int = 1,
+    /** A finger this far outside the plot still counts, so a finger on the very end of the line is not lost. */
+    val answerEdgeSlackMm: Float = 2f)
