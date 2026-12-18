@@ -2,19 +2,22 @@ package app.sparsh.graph.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,13 +30,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,10 +63,10 @@ import app.sparsh.graph.core.guide.GuideCue
 import app.sparsh.graph.core.guide.GuideEngine
 import app.sparsh.graph.core.guide.GuideOut
 import app.sparsh.graph.core.qa.Answer
-import app.sparsh.graph.core.qa.Describe
 import app.sparsh.graph.core.qa.Intent
 import app.sparsh.graph.core.qa.Phrases
 import app.sparsh.graph.core.qa.Resolvers
+import app.sparsh.graph.core.qa.Said
 import app.sparsh.graph.core.scene.PathEl
 import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
@@ -74,6 +86,7 @@ import sparsh.curve.Pt
 /** Plain fields read on every finger event. Not Compose state, so events cause no recomposition. */
 private class Live {
     @Volatile var drawing = false
+    @Volatile var guideOn = true
     var disposed = false
     var sweep: Job? = null
     var curves: List<PathEl> = emptyList()
@@ -108,11 +121,19 @@ private fun PresenterChip() {
     if (!st.active && st.mode != TraceMode.SWEEP) return
     Text(
         "band ${st.band}   ${st.freqHz.toInt()} Hz   ${st.mode.name.lowercase()}",
-        fontSize = 12.sp, color = Color.White,
-        modifier = Modifier.background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-            .clearAndSetSemantics { })
+        fontSize = 12.sp, color = Color.White, maxLines = 1,
+        modifier = Modifier.clearAndSetSemantics { })
 }
 
+/** How long a first tap keeps a button armed, and how long a first Back waits for the second. */
+private const val ARM_MS = 4000L
+
+/**
+ * The student's screen. The trace surface fills the left; nothing is drawn over it, so no label can take a
+ * finger away from the graph under TalkBack. Status sits in a bar above it and the last spoken sentence in a
+ * bar below. The button panel on the right never scrolls: Stop is always in the same top corner.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TraceScreen(vm: SessionViewModel) {
     val scene by vm.scene.collectAsStateWithLifecycle()
@@ -120,6 +141,8 @@ fun TraceScreen(vm: SessionViewModel) {
     val photo by vm.photo.collectAsStateWithLifecycle()
     val reason by vm.gateReason.collectAsStateWithLifecycle()
     val spoken by vm.spoken.collectAsStateWithLifecycle()
+    val tapToHear by vm.tapToHear.collectAsStateWithLifecycle()
+    val exploring = rememberTouchExploration()
     val context = LocalContext.current
     val engine = AppGraph.engine
     val tone = AppGraph.tone
@@ -138,6 +161,11 @@ fun TraceScreen(vm: SessionViewModel) {
     var arrow by remember { mutableStateOf<String?>(null) }
     var arrowAt by remember { mutableStateOf(0L) }
     var lastBack by remember { mutableStateOf(0L) }
+    var guideOn by remember { mutableStateOf(Flags.GUIDED_TRACE) }   // the one-word rescue; Stop switches it off
+    var page by remember { mutableStateOf(0) }
+    var armed by remember { mutableStateOf<String?>(null) }
+    var armedAt by remember { mutableStateOf(0L) }
+    var teacherMenu by remember { mutableStateOf(false) }
 
     fun armGuide(findStart: Boolean) {
         val pts = s.curvePoints
@@ -158,18 +186,21 @@ fun TraceScreen(vm: SessionViewModel) {
                 live.plotWmm = p.plotW / p.pxPerMm
                 live.plotHmm = p.plotH / p.pxPerMm
             }
-            armGuide(findStart = false)
+            if (guideOn && !live.drawing) armGuide(findStart = false)
         }
     }
 
-    // Spoken once when tracing begins: the hint, and the refusal sentence for an unconfirmed photo.
+    // Spoken once when tracing begins: the hint, the refusal sentence for an unconfirmed photo, and how to
+    // use the screen without sight (which differs with TalkBack on and off).
     LaunchedEffect(Unit) {
         if (vm.hintGiven) return@LaunchedEffect
         vm.hintGiven = true
-        val refuse = photo != null && s.state != SceneState.VERIFIED
-        val hi = Phrases.traceHint.hi + if (refuse) " " + Phrases.refusal.hi else ""
-        val en = Phrases.traceHint.en + if (refuse) " " + Phrases.refusal.en else ""
-        vm.say(Answer(hi, en), "opening hint")
+        if (exploring) delay(700)      // let TalkBack finish announcing the new screen first
+        val parts = ArrayList<Said>()
+        parts += Phrases.traceHint
+        if (photo != null && s.state != SceneState.VERIFIED) parts += Phrases.refusal
+        if (exploring) parts += Phrases.slowHint else if (tapToHear) parts += Phrases.buttonsHint
+        vm.say(Answer(parts.joinToString(" ") { it.hi }, parts.joinToString(" ") { it.en }), "opening hint")
     }
 
     // The tone runs only while the screen is started. Speech ducks it instead of fighting it.
@@ -203,10 +234,11 @@ fun TraceScreen(vm: SessionViewModel) {
     LaunchedEffect(arrowAt) { if (arrow != null) { delay(1500); arrow = null } }
 
     SideEffect {
+        live.guideOn = guideOn
         live.out = GuideOut { cue, dir ->
             when (cue) {
                 GuideCue.ON_LINE -> tone.blip(true)
-                else -> if (!speech.speaking.value) {      // never talk over an answer; a skipped word is not queued
+                else -> {
                     val w = when (cue) {
                         GuideCue.AT_START -> Phrases.Word("शुरुआत। दाएँ चलिए।", "Start. Go right.", "\u2192")
                         GuideCue.LINE_END -> Phrases.Word("रेखा का अंत।", "End of the line.", "")
@@ -228,7 +260,7 @@ fun TraceScreen(vm: SessionViewModel) {
             if (r.complete) {
                 live.drawing = false
                 drawMode = false
-                armGuide(findStart = false)
+                if (guideOn) armGuide(findStart = false)
                 vm.say(Answer(r.feedbackHi, r.feedbackEn), "draw-back score ${r.score}")
             } else {
                 vm.say(Answer(r.feedbackHi, r.feedbackEn), "draw-back was too short")
@@ -240,7 +272,12 @@ fun TraceScreen(vm: SessionViewModel) {
     fun ask(intent: Intent) {
         vm.log("user", "pressed: ${Phrases.label(intent).en}")
         when (intent) {
-            Intent.STOP -> { speech.stop(); live.sweep?.cancel(); live.sweep = null }
+            Intent.STOP -> {
+                // Stop means silence: the answer, the sweep, and the spoken finger guidance until it is asked for again.
+                speech.stop(); live.sweep?.cancel(); live.sweep = null
+                live.guide.stop(); guideOn = false
+                armed = null
+            }
             Intent.PLAY_SWEEP -> {
                 live.sweep?.cancel()
                 vm.say(Resolvers.answer(intent, s, null), "play sound")
@@ -270,115 +307,218 @@ fun TraceScreen(vm: SessionViewModel) {
     fun leaveDraw() {
         if (live.drawing) { engine.endStroke(); live.drawing = false }
         drawMode = false
-        armGuide(findStart = false)
+        if (guideOn) armGuide(findStart = false)
     }
+
+    /**
+     * One press of a student button. With TalkBack on, its own double tap is the confirmation, so act at once.
+     * With TalkBack off a blind student cannot know what a button is, so the first tap says its name and only
+     * a second tap on the same button, soon after, uses it.
+     */
+    fun press(tag: String, name: Said, immediate: Boolean, action: () -> Unit) {
+        val now = SystemClock.elapsedRealtime()
+        val twoStep = tapToHear && !exploring && !immediate
+        if (!twoStep || (armed == tag && now - armedAt < ARM_MS)) {
+            armed = null
+            action()
+        } else {
+            armed = tag
+            armedAt = now
+            vm.say(Answer(name.hi, name.en), "named a button")
+        }
+    }
+    LaunchedEffect(armed, armedAt) { if (armed != null) { delay(ARM_MS); armed = null } }
 
     BackHandler {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastBack < 2000) vm.go(Screen.HOME)
-        else { lastBack = now; speech.speak(Phrases.backAgain.hi, Phrases.backAgain.en) }
+        if (now - lastBack < ARM_MS) vm.go(Screen.HOME)
+        else {
+            lastBack = now
+            haptic.landmark()      // a second channel, in case speech is not working
+            speech.speak(Phrases.backAgain.hi, Phrases.backAgain.en)
+        }
     }
 
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    TraceView(ctx).also { traceView = it }.apply {
-                        onSized = { w, h -> viewSize = IntSize(w, h) }
-                        // A fun interface, not a lambda with boxed arguments: nothing is allocated per event.
-                        fingerListener = TraceView.FingerListener { x, y, t, active ->
-                            if (active && live.sweep != null) { live.sweep?.cancel(); live.sweep = null }
-                            engine.onFinger(x, y, t, active)
-                            if (live.drawing) {
-                                if (!active) live.onStrokeEnd()
-                            } else if (Flags.GUIDED_TRACE) {
-                                val xn = engine.lastFingerXN
-                                val yn = engine.lastFingerYN
-                                live.guide.onFinger(
-                                    xn * live.plotWmm, yn * live.plotHmm,
-                                    yAtCurves(live.curves, xn) * live.plotHmm,
-                                    engine.lastBand, t, active, live.out)
-                            }
-                        }
-                    }
-                },
-                update = { v ->
-                    v.setScene(s)
-                    v.showCurve = !drawMode
-                    v.setStroke(stroke)
-                })
-
-            Column(Modifier.align(Alignment.TopStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val chip = if (s.state == SceneState.VERIFIED) "Numbers confirmed by a teacher"
-                           else "Shape only. Numbers not spoken: ${reason.en}"
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            // Status bar: above the surface, never over it.
+            Row(
+                Modifier.fillMaxWidth().height(26.dp).padding(horizontal = 6.dp)
+                    .semantics { isTraversalGroup = true; traversalIndex = 2f },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val chip = when {
+                    drawMode -> "Drawing: one stroke, left to right"
+                    s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
+                    else -> "Shape only. Numbers not spoken: ${reason.en}"
+                }
                 Text(
-                    chip, fontSize = 12.sp, color = if (s.state == SceneState.VERIFIED) Sky else Sun,
-                    modifier = Modifier.background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite })
+                    chip, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (drawMode) Warn else if (s.state == SceneState.VERIFIED) Sky else Sun,
+                    modifier = Modifier.weight(1f, fill = false).testTag("chip_state"))
                 speechProblem?.let {
-                    Text(it, fontSize = 12.sp, color = Warn,
-                        modifier = Modifier.background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    Text(it, fontSize = 12.sp, color = Warn, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Assertive })
+                }
+                result?.takeIf { it.complete && !drawMode }?.let {
+                    Text("Draw-back score: ${it.score} of 100", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Sun, maxLines = 1,
+                        modifier = Modifier.testTag("chip_score"))
                 }
                 if (Flags.PRESENTER_CHIPS) PresenterChip()
-                if (drawMode) Text("Drawing: one stroke, left to right", fontSize = 12.sp, color = Warn,
-                    modifier = Modifier.background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
-                result?.takeIf { it.complete }?.let {
-                    Text("Draw-back score: ${it.score} of 100", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Sun,
-                        modifier = Modifier.background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                Spacer(Modifier.weight(1f))
+                Text(arrow ?: "", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Sun,
+                    modifier = Modifier.clearAndSetSemantics { })
+            }
+
+            Box(
+                Modifier.weight(1f).fillMaxWidth().testTag("trace_surface")
+                    .semantics { isTraversalGroup = true; traversalIndex = 0f }) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        TraceView(ctx).also { traceView = it }.apply {
+                            onSized = { w, h -> viewSize = IntSize(w, h) }
+                            // A fun interface, not a lambda with boxed arguments: nothing is allocated per event.
+                            fingerListener = TraceView.FingerListener { x, y, t, active ->
+                                if (active && live.sweep != null) { live.sweep?.cancel(); live.sweep = null }
+                                engine.onFinger(x, y, t, active)
+                                if (live.drawing) {
+                                    if (!active) live.onStrokeEnd()
+                                } else if (live.guideOn && (!active || !speech.speaking.value)) {
+                                    // While the app is speaking the engine is not asked at all, so a word that
+                                    // could not be said is not counted as said. A lift always goes through.
+                                    val xn = engine.lastFingerXN
+                                    val yn = engine.lastFingerYN
+                                    live.guide.onFinger(
+                                        xn * live.plotWmm, yn * live.plotHmm,
+                                        yAtCurves(live.curves, xn) * live.plotHmm,
+                                        engine.lastBand, t, active, live.out)
+                                }
+                            }
+                        }
+                    },
+                    update = { v ->
+                        v.setScene(s)
+                        v.showCurve = !drawMode
+                        v.setStroke(stroke)
+                    })
+            }
+
+            // What the app last said, for a sighted helper. Fixed height so the surface never resizes.
+            Box(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+                if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
+                    Text(
+                        if (speech.hindiOffline) "${sp.hi}  |  ${sp.en}" else sp.en,
+                        fontSize = 12.sp, lineHeight = 15.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics { })   // the app already speaks this sentence
                 }
-            }
-            arrow?.let {
-                Text(it, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Sun, modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp))
-            }
-            if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
-                Text(
-                    if (speech.hindiOffline) "${sp.hi}\n${sp.en}" else sp.en,
-                    fontSize = 13.sp, color = Color.White, maxLines = 4,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                        .background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
-                        .clearAndSetSemantics { })   // for sighted helpers; the app already speaks this sentence
             }
         }
 
+        Spacer(Modifier.width(12.dp))   // a dead band, so a finger leaving the graph does not land on a button
+
         Column(
-            Modifier.width(264.dp).fillMaxHeight().background(Ink).padding(4.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Modifier.width(284.dp).fillMaxHeight().background(Ink).padding(vertical = 6.dp).padding(end = 6.dp)
+                .semantics { isTraversalGroup = true; traversalIndex = 1f },
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
             @Composable
-            fun pair(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) { a(Modifier.weight(1f)); b(Modifier.weight(1f)) }
+            fun row(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) {
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    a(Modifier.weight(1f).fillMaxHeight()); b(Modifier.weight(1f).fillMaxHeight())
+                }
             }
             @Composable
-            fun q(intent: Intent, m: Modifier, strong: Boolean = false) {
+            fun q(intent: Intent, m: Modifier, strong: Boolean = false, enabled: Boolean = true) {
                 val l = Phrases.label(intent)
-                TwoLineButton(l.en, l.hi, m, strong = strong) { ask(intent) }
+                val tag = "btn_" + intent.name
+                TwoLineButton(l.en, l.hi, m, enabled = enabled, strong = strong, armed = armed == tag, tag = tag) {
+                    press(tag, l, immediate = intent == Intent.STOP) { ask(intent) }
+                }
             }
-            pair({ q(Intent.PLAY_SWEEP, it, strong = true) }, { q(Intent.DESCRIBE, it) })
-            pair({ q(Intent.WHERE_PEAK, it) }, { q(Intent.WHERE_TROUGH, it) })
-            pair({ q(Intent.WHERE_CROSS_X, it) }, { q(Intent.HOW_MANY_PEAKS, it) })
-            pair({ q(Intent.SLOPE_HERE, it) }, { q(Intent.VALUE_HERE, it) })
-            pair({ q(Intent.WHERE_AM_I, it) }, { q(Intent.GUIDE_PEAK, it) })
-            pair(
+
+            // Row 1 is the same on both pages: Stop always in the same corner, and the teacher's way out.
+            row(
+                { q(Intent.STOP, it, strong = true) },
                 { m ->
-                    TwoLineButton("Guide me", "रास्ता बताओ", m, enabled = Flags.GUIDED_TRACE && !drawMode) {
-                        vm.log("user", "pressed: Guide me")
-                        val d = Describe.say(s)
-                        vm.say(
-                            Answer("${d.hi} उँगली को रेखा की शुरुआत तक ले चलिए।", "${d.en} Move your finger to the start of the line."),
-                            "overview before guiding")
-                        armGuide(findStart = true)
+                    val l = Phrases.teacher
+                    Box(
+                        m.clip(RoundedCornerShape(10.dp)).background(Panel)
+                            .testTag("btn_teacher")
+                            .combinedClickable(
+                                role = Role.Button,
+                                onLongClickLabel = "open the teacher menu",
+                                onLongClick = { vm.log("teacher", "opened the teacher menu"); teacherMenu = true },
+                                onClick = { vm.say(Answer(Phrases.teacherHint.hi, Phrases.teacherHint.en), "teacher button hint") })
+                            .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
+                        contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
+                            Text(l.en, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("hold to open", fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+                        }
                     }
+                })
+            if (page == 0) {
+                row({ q(Intent.PLAY_SWEEP, it) }, { q(Intent.DESCRIBE, it) })
+                row({ q(Intent.WHERE_PEAK, it) }, { q(Intent.WHERE_TROUGH, it) })
+                row(
+                    { q(Intent.WHERE_AM_I, it) },
+                    { m ->
+                        val l = Phrases.guideMe
+                        TwoLineButton(
+                            l.en, l.hi, m.semantics { stateDescription = if (guideOn) "On" else "Off" },
+                            enabled = Flags.GUIDED_TRACE && !drawMode, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
+                            press("btn_guide_me", l, immediate = false) {
+                                vm.log("user", "pressed: Guide me")
+                                guideOn = true
+                                vm.say(Answer(Phrases.guideStart.hi, Phrases.guideStart.en), "guide to the start")
+                                armGuide(findStart = true)
+                            }
+                        }
+                    })
+            } else {
+                row({ q(Intent.WHERE_CROSS_X, it) }, { q(Intent.HOW_MANY_PEAKS, it) })
+                row({ q(Intent.SLOPE_HERE, it) }, { q(Intent.VALUE_HERE, it) })
+                row({ q(Intent.GUIDE_PEAK, it) }, { m -> Spacer(m) })
+            }
+            row(
+                { m ->
+                    if (page != 0) Spacer(m)
+                    else if (drawMode) {
+                        val l = Phrases.stopDrawing
+                        TwoLineButton(l.en, l.hi, m, armed = armed == "btn_stop_drawing", tag = "btn_stop_drawing") {
+                            press("btn_stop_drawing", l, immediate = false) { leaveDraw() }
+                        }
+                    } else q(Intent.DRAW_BACK, m)
                 },
                 { m ->
-                    if (drawMode) TwoLineButton("Stop drawing", "", m) { leaveDraw() }
-                    else q(Intent.DRAW_BACK, m)
+                    val l = if (page == 0) Phrases.more else Phrases.firstPage
+                    TwoLineButton(l.en, l.hi, m, armed = armed == "btn_more", tag = "btn_more") {
+                        press("btn_more", l, immediate = false) { page = 1 - page }
+                    }
                 })
-            pair({ q(Intent.STOP, it) }, { m -> TwoLineButton("Close", "बंद करें", m) { vm.go(Screen.HOME) } })
-            if (photo != null) {
-                pair(
-                    { m -> TwoLineButton("Teacher: numbers", "", m) { vm.go(Screen.NUMBERS) } },
-                    { m -> TwoLineButton("Teacher: fix axes", "", m) { vm.go(Screen.FIX_AXES) } })
-            }
         }
+    }
+
+    if (teacherMenu) {
+        AlertDialog(
+            onDismissRequest = { teacherMenu = false },
+            confirmButton = {},
+            title = { Text("Teacher menu") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (photo != null) {
+                        TwoLineButton("Check the numbers", "संख्याएँ जाँचिए", Modifier.fillMaxWidth(), tag = "teacher_numbers") {
+                            teacherMenu = false; vm.go(Screen.NUMBERS)
+                        }
+                        TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.fillMaxWidth(), tag = "teacher_fix_axes") {
+                            teacherMenu = false; vm.go(Screen.FIX_AXES)
+                        }
+                    }
+                    TwoLineButton("Close this graph", "यह ग्राफ़ बंद करें", Modifier.fillMaxWidth(), tag = "teacher_close") {
+                        teacherMenu = false; vm.go(Screen.HOME)
+                    }
+                    TwoLineButton("Cancel", "रद्द करें", Modifier.fillMaxWidth(), tag = "teacher_cancel") { teacherMenu = false }
+                }
+            })
     }
 }

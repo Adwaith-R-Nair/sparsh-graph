@@ -62,9 +62,9 @@ fun RetakeScreen(vm: SessionViewModel) {
             Text(said.en, fontSize = 15.sp)
             Text(said.hi, fontSize = 15.sp)
             if (!SparshApp.openCvLoaded) Text("The vision library did not load on this phone.", fontSize = 13.sp, color = Warn)
-            TwoLineButton("Try another photo", "दूसरी फ़ोटो", Modifier.fillMaxWidth(), strong = true) { vm.go(Screen.HOME) }
+            TwoLineButton("Try another photo", "दूसरी फ़ोटो", Modifier.fillMaxWidth(), strong = true, tag = "retake_try_another") { vm.go(Screen.HOME) }
             if (photo != null && SparshApp.openCvLoaded) {
-                TwoLineButton("Fix axes by tapping", "अक्ष बताइए", Modifier.fillMaxWidth()) { vm.go(Screen.FIX_AXES) }
+                TwoLineButton("Fix axes by tapping", "अक्ष बताइए", Modifier.fillMaxWidth(), tag = "retake_fix_axes") { vm.go(Screen.FIX_AXES) }
             }
         }
     }
@@ -90,7 +90,7 @@ fun DiagnosticsScreen(vm: SessionViewModel) {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Sparsh Graph diagnostics", lines.joinToString("\n")))
             }
-            TwoLineButton("Back", "") { vm.go(Screen.HOME) }
+            TwoLineButton("Back", "", tag = "diag_back") { vm.go(Screen.HOME) }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             lines.forEach { Text(it, fontSize = 13.sp, fontFamily = FontFamily.Monospace) }
