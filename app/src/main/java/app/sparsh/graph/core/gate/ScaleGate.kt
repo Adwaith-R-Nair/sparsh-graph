@@ -114,6 +114,34 @@ object ScaleGate {
         return AxisCal(v1 + (edge0 - p1) * perPx, v1 + (edge1 - p1) * perPx, null)
     }
 
+    /**
+     * The read ticks that a scale does not agree with: a second opinion on the values a teacher typed.
+     * A tick is returned when its value differs from what [cal] gives at the tick's own position (cx
+     * between plotPx.left and plotPx.right for x, cy between plotPx.bottom and plotPx.top for y) by more
+     * than half of the smallest step between the read values. The ticks do not have to be a candidate
+     * fit: this is most useful exactly when they are not, for example numbers at uneven steps (1, 10,
+     * 100) under a scale that can only be a straight line. Ticks come back in the order given. Fewer
+     * than two ticks say nothing about a scale, so the result is then empty.
+     */
+    fun mismatchedTicks(cal: AxisCal, ticks: List<Tick>, plotPx: RectPx, isX: Boolean): List<Tick> {
+        fun pos(t: Tick) = if (isX) t.cx else t.cy
+        val edge0 = if (isX) plotPx.left else plotPx.bottom
+        val edge1 = if (isX) plotPx.right else plotPx.top
+        val extent = (edge1 - edge0).toDouble()
+        val range = cal.valueAt1 - cal.valueAt0
+        if (!extent.isFinite() || extent == 0.0 || !cal.valueAt0.isFinite() || !range.isFinite()) return emptyList()
+        val read = ticks.filter { it.value.isFinite() && pos(it).isFinite() }
+        if (read.size < 2) return emptyList()
+        val values = read.map { it.value.toDouble() }.distinct().sorted()
+        val step = (1 until values.size).minOfOrNull { values[it] - values[it - 1] }
+        // The same number read at two places has no step: then anything beyond rounding counts.
+        val limit = if (step != null) step / 2 else abs(range) * 1e-6
+        return read.filter { t ->
+            val predicted = cal.valueAt0 + (pos(t) - edge0) / extent * range
+            abs(t.value - predicted) > limit
+        }
+    }
+
     /** True when values grow to the right (x) or upwards (y), as on every school graph. */
     fun growsTheUsualWay(cal: AxisCal): Boolean = cal.valueAt1 > cal.valueAt0
 
