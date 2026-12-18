@@ -96,7 +96,9 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         pending = null
     }
 
-    override fun speak(hi: String, en: String, interrupt: Boolean) {
+    override fun speak(hi: String, en: String, interrupt: Boolean) = speakNow(hi, en, interrupt, attempt = 0)
+
+    private fun speakNow(hi: String, en: String, interrupt: Boolean, attempt: Int) {
         if (!ready) { pending = hi to en; return }
         val useHindi = hindiVoice != null && !preferEnglish && hi.isNotBlank()
         val text = if (useHindi) hi else en
@@ -111,7 +113,11 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         val ok = tts.speak(text, if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
         if (ok != TextToSpeech.SUCCESS) {
             _speaking.value = false
-            _problem.value = "Speech stopped working. Close and reopen the app."
+            // Android restarts a speech engine it has stopped (seen on a low memory device: "Disconnected from
+            // TTS engine", then bound again within a second). The sentence is tried again a few times before the
+            // screen reports a problem; a newer sentence replaces it.
+            if (attempt < RETRIES) main.postDelayed({ if (lastId == id) speakNow(hi, en, interrupt, attempt + 1) }, RETRY_MS * (attempt + 1))
+            else _problem.value = "Speech is not working. Close the app and open it again."
             return
         }
         if (_problem.value != null) _problem.value = null
@@ -121,11 +127,17 @@ class TtsSpeechOut(context: Context) : SpeechOut {
 
     override fun stop() {
         pending = null
+        lastId = ""          // also drops a sentence that is waiting to be tried again
         if (ready) tts.stop()
         _speaking.value = false
     }
 
     fun shutdown() { ready = false; tts.shutdown() }
+
+    private companion object {
+        const val RETRIES = 3
+        const val RETRY_MS = 600L
+    }
 
     private fun note(s: String) { synchronized(lines) { lines += s } }
 }
