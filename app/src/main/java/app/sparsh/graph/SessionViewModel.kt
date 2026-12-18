@@ -1,0 +1,202 @@
+package app.sparsh.graph
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.sparsh.graph.capture.PhotoLoader
+import app.sparsh.graph.core.gate.GateReason
+import app.sparsh.graph.core.gate.ScaleGate
+import app.sparsh.graph.core.qa.Answer
+import app.sparsh.graph.core.qa.Phrases
+import app.sparsh.graph.core.scene.AxisCal
+import app.sparsh.graph.core.scene.Scene
+import app.sparsh.graph.core.scene.SceneState
+import app.sparsh.graph.core.scene.Source
+import app.sparsh.graph.vision.AxesHint
+import app.sparsh.graph.vision.AxisProposal
+import app.sparsh.graph.vision.ExtractResult
+import app.sparsh.graph.vision.RetakeReason
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS }
+
+/** What the app last said, kept so a sighted person can read it with the sound off. */
+data class Spoken(val hi: String, val en: String)
+
+class SessionViewModel(app: Application) : AndroidViewModel(app) {
+    private val _screen = MutableStateFlow(Screen.HOME)
+    val screen: StateFlow<Screen> = _screen
+    private val _scene = MutableStateFlow<Scene?>(null)
+    val scene: StateFlow<Scene?> = _scene
+    /** The upright photo every screen shows. Null for practice shapes. */
+    private val _photo = MutableStateFlow<Bitmap?>(null)
+    val photo: StateFlow<Bitmap?> = _photo
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy
+    private val _retake = MutableStateFlow<RetakeReason?>(null)
+    val retake: StateFlow<RetakeReason?> = _retake
+    private val _proposal = MutableStateFlow<AxisProposal?>(null)
+    val proposal: StateFlow<AxisProposal?> = _proposal
+    private val _gateReason = MutableStateFlow(GateReason.NOT_CONFIRMED)
+    val gateReason: StateFlow<GateReason> = _gateReason
+    private val _spoken = MutableStateFlow<Spoken?>(null)
+    val spoken: StateFlow<Spoken?> = _spoken
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice
+
+    @Volatile var stageMillis: Map<String, Long> = emptyMap()
+        private set
+
+    /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
+    var hintGiven = false
+
+    fun go(s: Screen) { _screen.value = s }
+    fun notice(text: String?) { _notice.value = text }
+
+    fun setScene(s: Scene) { _scene.value = s }
+
+    fun openFake(s: Scene) {
+        _photo.value = null
+        _proposal.value = null
+        _gateReason.value = GateReason.PRACTICE_SHAPE
+        _spoken.value = null
+        hintGiven = false
+        _scene.value = s
+        log("user", "opened practice shape", s.title?.text ?: "")
+        _screen.value = Screen.TRACE
+    }
+
+    fun loadUri(uri: Uri) = loadWith("photo") { PhotoLoader.load(getApplication(), uri) }
+    fun loadSample(name: String) = loadWith("sample $name") { PhotoLoader.loadAsset(getApplication(), "samples/$name") }
+
+    private fun loadWith(what: String, decode: () -> Bitmap) {
+        if (_busy.value) return
+        _notice.value = null
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val bmp = withContext(Dispatchers.IO) { decode() }
+                log("user", "loaded $what", "${bmp.width} x ${bmp.height}")
+                extract(bmp, null)
+            } catch (e: Exception) {
+                _notice.value = "That image could not be opened."
+            } catch (e: OutOfMemoryError) {
+                _notice.value = "That image is too large for this phone. Try a smaller photo."
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    /** Runs extraction again on the photo being shown, with the three tapped axis points. */
+    fun fixAxes(hint: AxesHint) {
+        val bmp = _photo.value ?: return
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                extract(bmp, hint)
+            } catch (e: Exception) {
+                _retake.value = RetakeReason.INTERNAL_ERROR
+                _screen.value = Screen.RETAKE
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    private suspend fun extract(bmp: Bitmap, hint: AxesHint?) {
+        if (!SparshApp.openCvLoaded) {
+            _photo.value = bmp
+            _retake.value = RetakeReason.INTERNAL_ERROR
+            _screen.value = Screen.RETAKE
+            return
+        }
+        when (val r = AppGraph.extractor.extract(bmp, hint = hint, params = AppGraph.params)) {
+            is ExtractResult.Ok -> {
+                stageMillis = r.stageMillis
+                _photo.value = r.displayPhoto
+                _proposal.value = null
+                _spoken.value = null
+                hintGiven = false
+                val f = r.scene.frame
+                _gateReason.value = if (f.xAxisYN == null && f.yAxisXN == null) GateReason.NO_AXES else GateReason.NOT_CONFIRMED
+                _scene.value = r.scene
+                log("vision", "curve read from photo", "${r.scene.curves.size} path(s), ${r.scene.landmarks.size} landmark(s)")
+                _screen.value = Screen.TRACE
+            }
+            is ExtractResult.Retake -> {
+                _photo.value = r.displayPhoto ?: bmp
+                _retake.value = r.reason
+                log("vision", "asked for a retake", r.reason.name)
+                _screen.value = Screen.RETAKE
+            }
+        }
+    }
+
+    /** Reads the axis numbers as a proposal for the teacher. Nothing is spoken from a proposal. */
+    fun proposeTicks() {
+        val bmp = _photo.value ?: return
+        val s = _scene.value ?: return
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                val p = AppGraph.ticks.propose(bmp, s.frame)
+                _proposal.value = p
+                _gateReason.value = when {
+                    p.x == null || p.y == null -> GateReason.TOO_FEW_TICKS
+                    !p.x.candidate || !p.y.candidate -> GateReason.TICKS_INCONSISTENT
+                    else -> GateReason.NOT_CONFIRMED
+                }
+                log("vision", "read axis numbers as a proposal", "x ticks ${p.x?.ticks?.size ?: 0}, y ticks ${p.y?.ticks?.size ?: 0}")
+            } catch (e: Exception) {
+                _proposal.value = AxisProposal(null, null)
+                _gateReason.value = GateReason.TOO_FEW_TICKS
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
+    /** The teacher typed or accepted the four axis values. Only now may numbers be spoken. */
+    fun confirmNumbers(x0: Double, x1: Double, y0: Double, y1: Double) {
+        val s = _scene.value ?: return
+        val x = AxisCal(x0, x1, Source.TEACHER)
+        val y = AxisCal(y0, y1, Source.TEACHER)
+        val state = ScaleGate.decide(curveFound = s.curves.isNotEmpty(), x = x, y = y)
+        _scene.value = s.copy(frame = s.frame.copy(xAxis = x, yAxis = y), state = state)
+        log("teacher", "confirmed axis numbers", "x $x0 to $x1, y $y0 to $y1")
+        if (state == SceneState.VERIFIED) AppGraph.speech.speak(Phrases.confirmed.hi, Phrases.confirmed.en)
+        if (state == SceneState.VERIFIED) _spoken.value = Spoken(Phrases.confirmed.hi, Phrases.confirmed.en)
+        _screen.value = Screen.TRACE
+    }
+
+    fun keepShapeOnly() {
+        val s = _scene.value ?: return
+        _scene.value = s.copy(frame = s.frame.copy(xAxis = null, yAxis = null), state = SceneState.SHAPE_ONLY)
+        if (_gateReason.value != GateReason.TOO_FEW_TICKS && _gateReason.value != GateReason.TICKS_INCONSISTENT) {
+            _gateReason.value = GateReason.NOT_CONFIRMED
+        }
+        log("teacher", "kept the graph as shape only")
+        _screen.value = Screen.TRACE
+    }
+
+    /** Speaks an answer and records it for the on-screen line and the step log. */
+    fun say(answer: Answer, why: String) {
+        if (answer.hi.isBlank() && answer.en.isBlank()) return
+        AppGraph.speech.speak(answer.hi, answer.en)
+        _spoken.value = Spoken(answer.hi, answer.en)
+        log("app", "spoke: $why", answer.en)
+    }
+
+    fun log(source: String, action: String, detail: String = "") =
+        AppGraph.steps.add(SystemClock.elapsedRealtime(), source, action, detail)
+}

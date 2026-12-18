@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fails the commit if any file under core/ imports android.*  (core must stay pure Kotlin).
+if grep -rn "^import android" app/src/main/java/app/sparsh/graph/core 2>/dev/null; then
+  echo "core/ must not import android.*" >&2
+  exit 1
+fi

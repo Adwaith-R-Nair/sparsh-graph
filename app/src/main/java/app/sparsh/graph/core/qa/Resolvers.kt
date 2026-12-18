@@ -1,0 +1,165 @@
+package app.sparsh.graph.core.qa
+
+import app.sparsh.graph.core.scene.FrameMath
+import app.sparsh.graph.core.scene.PointRole
+import app.sparsh.graph.core.scene.Scene
+import app.sparsh.graph.core.scene.SceneState
+import kotlin.math.abs
+import sparsh.curve.CurveMath
+import sparsh.curve.Pt
+
+/**
+ * Turns an intent into a spoken answer. Pure rules: no model writes these sentences.
+ * Numbers are spoken only when the scene is VERIFIED (both axes confirmed by a teacher).
+ */
+object Resolvers {
+    private const val NEAR = 0.04f
+
+    fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null): Answer {
+        val fx = fingerXN?.takeIf { !it.isNaN() }
+        val fy = fingerYN?.takeIf { !it.isNaN() }
+        return when (intent) {
+            Intent.WHERE_PEAK -> extreme(scene, highest = true)
+            Intent.WHERE_TROUGH -> extreme(scene, highest = false)
+            Intent.WHERE_CROSS_X -> crossings(scene)
+            Intent.HOW_MANY_PEAKS -> howManyPeaks(scene)
+            Intent.DESCRIBE -> Describe.say(scene).let { Answer(it.hi, it.en) }
+            Intent.SLOPE_HERE -> slopeHere(scene, fx)
+            Intent.VALUE_HERE -> valueHere(scene, fx)
+            Intent.WHERE_AM_I -> whereAmI(scene, fx, fy)
+            Intent.GUIDE_PEAK -> guidePeak(scene, fx, fy)
+            Intent.PLAY_SWEEP -> Phrases.listen.toAnswer()
+            Intent.STOP -> Phrases.stopped.toAnswer()
+            Intent.DRAW_BACK -> Phrases.yourTurn.toAnswer()
+        }
+    }
+
+    /** True when axis numbers may be spoken for this scene. */
+    fun numbersAllowed(scene: Scene): Boolean = scene.state == SceneState.VERIFIED
+
+    /** The highest peak (or lowest trough); falls back to the highest or lowest curve point. */
+    fun extremePoint(scene: Scene, highest: Boolean): Pt? {
+        val role = if (highest) PointRole.PEAK else PointRole.TROUGH
+        val marks = scene.landmarks.filter { it.role == role }.map { it.at }
+        val pool = marks.ifEmpty { scene.curvePoints }
+        return if (highest) pool.maxByOrNull { it.y } else pool.minByOrNull { it.y }
+    }
+
+    private fun Said.toAnswer(target: Pt? = null) = Answer(hi, en, target)
+
+    private fun where(scene: Scene, p: Pt): Said {
+        if (numbersAllowed(scene)) {
+            val f = scene.frame
+            val x = FrameMath.valueX(f, p.x); val y = FrameMath.valueY(f, p.y)
+            if (x != null && y != null) {
+                val xs = Phrases.number(x, f.xAxis!!.valueAt1 - f.xAxis.valueAt0)
+                val ys = Phrases.number(y, f.yAxis!!.valueAt1 - f.yAxis.valueAt0)
+                return Said("x बराबर $xs, y बराबर $ys पर", "at x equals $xs, y equals $ys")
+            }
+        }
+        val a = Phrases.across(p.x); val u = Phrases.up(p.y)
+        return Said("${a.hi}, ${u.hi}", "${a.en}, ${u.en}")
+    }
+
+    private fun extreme(scene: Scene, highest: Boolean): Answer {
+        val p = extremePoint(scene, highest)
+            ?: return Answer("इस ग्राफ़ में कोई रेखा नहीं मिली।", "No line was found on this graph.")
+        val w = where(scene, p)
+        return if (highest) Answer("सबसे ऊँचा बिंदु ${w.hi} है।", "The highest point is ${w.en}.", p)
+        else Answer("सबसे नीचा बिंदु ${w.hi} है।", "The lowest point is ${w.en}.", p)
+    }
+
+    private fun crossings(scene: Scene): Answer {
+        if (scene.frame.xAxisYN == null) return Phrases.noXAxis.toAnswer()
+        val cs = scene.landmarks.filter { it.role == PointRole.X_CROSSING }.map { it.at }.sortedBy { it.x }
+        if (cs.isEmpty()) return Answer("रेखा x अक्ष को नहीं काटती।", "The line does not cross the x axis.")
+        val f = scene.frame
+        val verified = numbersAllowed(scene) && f.xAxis != null
+        val placesHi = cs.joinToString("; ") {
+            if (verified) "x बराबर " + Phrases.number(FrameMath.valueX(f, it.x)!!, f.xAxis!!.valueAt1 - f.xAxis.valueAt0)
+            else Phrases.across(it.x).hi
+        }
+        val placesEn = cs.joinToString("; ") {
+            if (verified) "x equals " + Phrases.number(FrameMath.valueX(f, it.x)!!, f.xAxis!!.valueAt1 - f.xAxis.valueAt0)
+            else Phrases.across(it.x).en
+        }
+        val n = cs.size
+        return Answer(
+            "रेखा x अक्ष को ${Phrases.countHi(n)} बार काटती है: $placesHi।",
+            "The line crosses the x axis ${Phrases.countEn(n)} ${if (n == 1) "time" else "times"}: $placesEn.",
+            cs.first())
+    }
+
+    private fun howManyPeaks(scene: Scene): Answer {
+        val n = scene.landmarks.count { it.role == PointRole.PEAK }
+        return when (n) {
+            0 -> Answer("कोई शिखर नहीं है।", "There are no peaks.")
+            1 -> Answer("एक शिखर है।", "There is one peak.")
+            else -> Answer("${Phrases.countHi(n)} शिखर हैं।", "There are ${Phrases.countEn(n)} peaks.")
+        }
+    }
+
+    /** The curve height at x, or null when x lies in a gap or outside the curve. */
+    fun curveYAt(scene: Scene, xN: Float): Float? {
+        for (c in scene.curves) {
+            if (xN >= c.points.first().x - 0.005f && xN <= c.points.last().x + 0.005f) return CurveMath.yAt(c.points, xN)
+        }
+        return null
+    }
+
+    private fun slopeHere(scene: Scene, fx: Float?): Answer {
+        if (fx == null) return Phrases.placeFinger.toAnswer()
+        val c = scene.curves.firstOrNull { fx >= it.points.first().x - 0.005f && fx <= it.points.last().x + 0.005f }
+            ?: return Phrases.noLineHere.toAnswer()
+        val h = 0.02f
+        val dy = CurveMath.yAt(c.points, fx + h) - CurveMath.yAt(c.points, fx - h)
+        return when {
+            dy > 0.012f -> Answer("रेखा यहाँ ऊपर जा रही है।", "The line is going up here.")
+            dy < -0.012f -> Answer("रेखा यहाँ नीचे जा रही है।", "The line is going down here.")
+            else -> Answer("रेखा यहाँ लगभग समतल है।", "The line is about level here.")
+        }
+    }
+
+    private fun valueHere(scene: Scene, fx: Float?): Answer {
+        if (fx == null) return Phrases.placeFinger.toAnswer()
+        val y = curveYAt(scene, fx) ?: return Phrases.noLineHere.toAnswer()
+        val p = Pt(fx, y)
+        if (numbersAllowed(scene)) {
+            val w = where(scene, p)
+            return Answer("यहाँ रेखा ${w.hi} है।", "Here the line is ${w.en}.", p)
+        }
+        val u = Phrases.up(y)
+        return Answer(
+            "${Phrases.refusal.hi} यहाँ रेखा ${u.hi} है।",
+            "${Phrases.refusal.en} Here the line is ${u.en}.", p)
+    }
+
+    private fun whereAmI(scene: Scene, fx: Float?, fy: Float?): Answer {
+        if (fx == null) return Phrases.placeFinger.toAnswer()
+        val a = Phrases.across(fx)
+        val y = curveYAt(scene, fx)
+        if (y == null || fy == null) return Answer("आप ${a.hi} हैं।", "You are ${a.en}.")
+        val d = y - fy
+        return when {
+            abs(d) <= NEAR -> Answer("आप रेखा पर हैं, ${a.hi}।", "You are on the line, ${a.en}.", Pt(fx, y))
+            d > 0 -> Answer("आप ${a.hi} हैं। रेखा आपकी उँगली से ऊपर है।", "You are ${a.en}. The line is above your finger.", Pt(fx, y))
+            else -> Answer("आप ${a.hi} हैं। रेखा आपकी उँगली से नीचे है।", "You are ${a.en}. The line is below your finger.", Pt(fx, y))
+        }
+    }
+
+    private fun guidePeak(scene: Scene, fx: Float?, fy: Float?): Answer {
+        val p = extremePoint(scene, highest = true)
+            ?: return Answer("इस ग्राफ़ में कोई रेखा नहीं मिली।", "No line was found on this graph.")
+        if (fx == null || fy == null) return extreme(scene, highest = true)
+        val dx = p.x - fx; val dy = p.y - fy
+        if (abs(dx) <= NEAR && abs(dy) <= NEAR) {
+            return Answer("आप सबसे ऊँचे बिंदु पर हैं।", "You are at the highest point.", p)
+        }
+        val hi = ArrayList<String>(); val en = ArrayList<String>()
+        if (dx > NEAR) { hi += "दाएँ"; en += "to your right" } else if (dx < -NEAR) { hi += "बाएँ"; en += "to your left" }
+        if (dy > NEAR) { hi += "ऊपर"; en += "above" } else if (dy < -NEAR) { hi += "नीचे"; en += "below" }
+        return Answer(
+            "सबसे ऊँचा बिंदु आपके ${hi.joinToString(" और ")} है।",
+            "The highest point is ${en.joinToString(" and ")}.", p)
+    }
+}

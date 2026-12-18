@@ -1,0 +1,381 @@
+package app.sparsh.graph.visiontest
+
+import app.sparsh.graph.core.extract.ExtractParams
+import app.sparsh.graph.core.scene.FrameMath
+import app.sparsh.graph.core.scene.PointRole
+import app.sparsh.graph.core.scene.Scene
+import app.sparsh.graph.core.scene.SceneInvariants
+import app.sparsh.graph.core.scene.SceneState
+import app.sparsh.graph.vision.pipeline.CurvePipeline
+import app.sparsh.graph.vision.pipeline.PipelineFailure
+import app.sparsh.graph.vision.pipeline.PipelineHint
+import app.sparsh.graph.vision.pipeline.PipelineResult
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import org.opencv.core.Mat
+import org.opencv.core.MatOfPoint
+import org.opencv.core.Point
+import org.opencv.core.Scalar
+import org.opencv.imgcodecs.Imgcodecs
+import org.opencv.imgproc.Imgproc
+import sparsh.curve.CurveMath
+import sparsh.curve.Pt
+
+/**
+ * Runs the real extraction on drawn test photos, on the laptop, with desktop OpenCV.
+ * These are drawings, not photographs: passing here means the code runs and the geometry is right,
+ * not that the starting values suit real paper, real light or a real phone camera.
+ */
+class CurvePipelineLaptopTest {
+
+    companion object {
+        private val dir = File(System.getProperty("debugDir") ?: "build/vision-debug")
+        private val results = File(dir, "results.txt")
+        val params: ExtractParams = overrides(ExtractParams())
+
+        @BeforeClass @JvmStatic
+        fun load() {
+            nu.pattern.OpenCV.loadLocally()
+            dir.mkdirs()
+        }
+
+        /** -Dparams=minPieceAreaFrac=0.002,threshC=15 lets one value be tried over the whole set. */
+        private fun overrides(base: ExtractParams): ExtractParams {
+            var p = base
+            for (kv in (System.getProperty("params") ?: "").split(',').filter { it.contains('=') }) {
+                val (k, v) = kv.split('=')
+                p = when (k) {
+                    "minPieceAreaFrac" -> p.copy(minPieceAreaFrac = v.toDouble())
+                    "threshC" -> p.copy(threshC = v.toDouble())
+                    "threshBlock" -> p.copy(threshBlock = v.toInt())
+                    "axisWobble" -> p.copy(axisWobble = v.toInt())
+                    "axisKernelFrac" -> p.copy(axisKernelFrac = v.toDouble())
+                    "chainGapFrac" -> p.copy(chainGapFrac = v.toDouble())
+                    "chainDyFrac" -> p.copy(chainDyFrac = v.toDouble())
+                    "houghThetaDeg" -> p.copy(houghThetaDeg = v.toDouble())
+                    "sgWindow" -> p.copy(sgWindow = v.toInt())
+                    "bgKernel" -> p.copy(bgKernel = v.toInt())
+                    "useMinRgb" -> p.copy(useMinRgb = v.toBoolean())
+                    "lineSlack" -> p.copy(lineSlack = v.toInt())
+                    "openSize" -> p.copy(openSize = v.toInt())
+                    "bridgeClose" -> p.copy(bridgeClose = v.toInt())
+                    else -> error("unknown override $k")
+                }
+            }
+            return p
+        }
+    }
+
+    private class Measured(val meanErr: Float, val maxErr: Float, val coverage: Float)
+
+    private fun measure(scene: Scene, truth: List<Pt>): Measured {
+        val f = scene.frame
+        val gt = truth.map { Pt(FrameMath.xN(f, it.x * f.workScale), FrameMath.yN(f, it.y * f.workScale)) }
+        val got = scene.curvePoints
+        var sum = 0f
+        var worst = 0f
+        var n = 0
+        for (p in got) {
+            if (p.x < gt.first().x || p.x > gt.last().x) continue
+            val e = abs(p.y - CurveMath.yAt(gt, p.x))
+            sum += e
+            worst = max(worst, e)
+            n++
+        }
+        val overlap = min(got.last().x, gt.last().x) - max(got.first().x, gt.first().x)
+        return Measured(if (n == 0) 1f else sum / n, worst, overlap / (gt.last().x - gt.first().x))
+    }
+
+    private fun save(name: String, photo: Mat, r: PipelineResult) {
+        Imgcodecs.imwrite(File(dir, "${name}_photo.png").path, photo)
+        r.debug?.let {
+            Imgcodecs.imwrite(File(dir, "${name}_binary.png").path, it.binary)
+            Imgcodecs.imwrite(File(dir, "${name}_axes.png").path, it.axes)
+            Imgcodecs.imwrite(File(dir, "${name}_ink.png").path, it.ink)
+            Imgcodecs.imwrite(File(dir, "${name}_chosen.png").path, it.chosen)
+        }
+        val scene = r.scene ?: return
+        // overlay on the photo the app would show: the turned one when the pipeline deskewed
+        val shown = Mat()
+        if (r.deskewDeg != 0.0) CurvePipeline.rotate(photo, shown, r.deskewDeg) else photo.copyTo(shown)
+        val f = scene.frame
+        fun px(p: Pt) = Point(FrameMath.photoX(f, FrameMath.col(f, p.x)).toDouble(), FrameMath.photoY(f, FrameMath.row(f, p.y)).toDouble())
+        Imgproc.rectangle(shown, px(Pt(0f, 1f)), px(Pt(1f, 0f)), Scalar(0.0, 170.0, 0.0), 2)
+        f.xAxisYN?.let { Imgproc.line(shown, px(Pt(0f, it)), px(Pt(1f, it)), Scalar(255.0, 160.0, 0.0), 2) }
+        f.yAxisXN?.let { Imgproc.line(shown, px(Pt(it, 0f)), px(Pt(it, 1f)), Scalar(255.0, 160.0, 0.0), 2) }
+        for (c in scene.curves) {
+            val mp = MatOfPoint()
+            mp.fromList(c.points.map { px(it) })
+            Imgproc.polylines(shown, listOf(mp), false, Scalar(0.0, 0.0, 255.0), 2, Imgproc.LINE_AA)
+            mp.release()
+        }
+        for (k in scene.landmarks) {
+            val colour = when (k.role) {
+                PointRole.PEAK -> Scalar(0.0, 200.0, 255.0)
+                PointRole.TROUGH -> Scalar(255.0, 0.0, 255.0)
+                else -> Scalar(0.0, 255.0, 0.0)
+            }
+            Imgproc.circle(shown, px(k.at), 12, colour, 3)
+        }
+        Imgcodecs.imwrite(File(dir, "${name}_overlay.png").path, shown)
+        shown.release()
+    }
+
+    private fun log(line: String) {
+        println(line)
+        results.appendText(line + "\n")
+    }
+
+    /** Runs one Ok case and checks shape error and landmark counts. */
+    private fun expectCurve(
+        name: String, photo: Mat, truth: List<Pt>, peaks: Int, troughs: Int, crossings: Int?,
+        hint: PipelineHint? = null, maxMeanErr: Float = 0.03f, expectDeskew: Boolean = false) {
+        val r = CurvePipeline.run(photo, hint, params, keepDebug = true)
+        try {
+            save(name, photo, r)
+            val scene = r.scene
+            if (scene == null) {
+                log("CASE $name: FAIL got ${r.failure} ${r.note ?: ""} ms=${r.stageMillis}")
+            }
+            assertNotNull("$name: expected a curve, got ${r.failure} ${r.note}", scene)
+            scene!!
+            val m = measure(scene, truth)
+            val lm = scene.landmarks
+            val pk = lm.count { it.role == PointRole.PEAK }
+            val tr = lm.count { it.role == PointRole.TROUGH }
+            val cr = lm.count { it.role == PointRole.X_CROSSING }
+            val ok = m.meanErr < maxMeanErr && m.coverage > 0.9f && pk == peaks && tr == troughs &&
+                (crossings == null || cr == crossings) && SceneInvariants.validate(scene).isEmpty()
+            log("CASE $name: ${if (ok) "PASS" else "FAIL"} meanErr=%.4f maxErr=%.4f coverage=%.2f paths=%d peaks=%d/%d troughs=%d/%d crossings=%d/%s deskew=%.2f xAxisYN=%s yAxisXN=%s ms=%s"
+                .format(m.meanErr, m.maxErr, m.coverage, scene.curves.size, pk, peaks, tr, troughs, cr, crossings ?: "-",
+                    r.deskewDeg, scene.frame.xAxisYN, scene.frame.yAxisXN, r.stageMillis))
+            assertEquals("$name invariants", emptyList<String>(), SceneInvariants.validate(scene))
+            assertEquals("$name state", SceneState.SHAPE_ONLY, scene.state)
+            assertNull("$name x calibration", scene.frame.xAxis)
+            assertNull("$name y calibration", scene.frame.yAxis)
+            assertEquals("$name imageW", photo.cols(), scene.frame.imageW)
+            assertEquals("$name imageH", photo.rows(), scene.frame.imageH)
+            assertTrue("$name mean error ${m.meanErr}", m.meanErr < maxMeanErr)
+            assertTrue("$name coverage ${m.coverage}", m.coverage > 0.9f)
+            assertEquals("$name peaks", peaks, pk)
+            assertEquals("$name troughs", troughs, tr)
+            if (crossings != null) assertEquals("$name crossings", crossings, cr)
+            if (expectDeskew) assertTrue("$name should have been deskewed", r.deskewDeg != 0.0)
+        } finally {
+            r.debug?.release()
+            photo.release()
+        }
+    }
+
+    private fun expectFailure(name: String, photo: Mat, why: PipelineFailure, hint: PipelineHint? = null) {
+        val r = CurvePipeline.run(photo, hint, params, keepDebug = true)
+        try {
+            save(name, photo, r)
+            log("CASE $name: ${if (r.failure == why) "PASS" else "FAIL"} expected $why got ${r.failure ?: "a curve"} ${r.note ?: ""} ms=${r.stageMillis}")
+            assertEquals(name, why, r.failure)
+            assertNull(name, r.scene)
+        } finally {
+            r.debug?.release()
+            photo.release()
+        }
+    }
+
+    // ---- shared drawings ----
+
+    // Sine about a mid-height x axis: 3 peaks, 2 troughs, 5 crossings.
+    private fun sine(s: Sketch, thickness: Int = 8, xAxisRow: Double = 600.0): List<Pt> {
+        s.axes(200.0, xAxisRow, 1480.0, 140.0, 1060.0)
+        return s.curve(240.0, 240.0 + 2.5 * 460.0, thickness) { x -> xAxisRow - 300.0 * Sketch.wave(x, 240.0, 460.0, 0.6) }
+    }
+
+    // Two unequal bumps above the x axis: 2 peaks, 1 trough, no crossing.
+    private fun bumps(s: Sketch): List<Pt> {
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        return s.curve(260.0, 1420.0) { x -> 1020.0 - (90.0 + 620.0 * Sketch.bump(x, 560.0, 110.0) + 400.0 * Sketch.bump(x, 1050.0, 100.0)) }
+    }
+
+    @Test fun a01_sineCrossingTheAxis() {
+        val s = Sketch(seed = 1)
+        val truth = sine(s)
+        expectCurve("01_sine", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a02_twoUnequalBumps() {
+        val s = Sketch(seed = 2)
+        val truth = bumps(s)
+        expectCurve("02_bumps", s.photo(), truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+
+    @Test fun a03_titleAboveThePlot() {
+        val s = Sketch(seed = 3)
+        s.title("Speed of the ball", 420.0, 110.0, 1250.0)
+        s.axes(200.0, 1020.0, 1480.0, 240.0)
+        val truth = s.curve(260.0, 1400.0) { x -> 1020.0 - (60.0 + 560.0 * Sketch.bump(x, 820.0, 230.0)) }
+        expectCurve("03_title", s.photo(), truth, peaks = 1, troughs = 0, crossings = 0)
+    }
+
+    @Test fun a04_graphPaper() {
+        val s = Sketch(seed = 4)
+        s.grid()
+        val truth = sine(s)
+        expectCurve("04_grid", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a05_ruledPaper() {
+        val s = Sketch(seed = 5)
+        s.ruled()
+        val truth = bumps(s)
+        expectCurve("05_ruled", s.photo(), truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+
+    @Test fun a06_chalkOnADarkBoard() {
+        val s = Sketch(board = true, seed = 6)
+        val truth = sine(s, thickness = 10)
+        expectCurve("06_board", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a07_pageTurnedFiveDegrees() {
+        val s = Sketch(seed = 7)
+        val truth = sine(s)
+        // truth stays in page coordinates: the pipeline is expected to turn the photo back
+        expectCurve("07_rotated", s.photo(rotateDeg = 5.0), truth, peaks = 3, troughs = 2, crossings = 5, expectDeskew = true)
+    }
+
+    @Test fun a08_twoStackedCurves() {
+        val s = Sketch(seed = 8)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        s.curve(260.0, 1420.0) { x -> 420.0 - 140.0 * Sketch.wave(x, 260.0, 600.0, 0.0) }
+        s.curve(280.0, 1400.0) { x -> 800.0 - 120.0 * Sketch.wave(x, 260.0, 520.0, 1.0) }
+        expectFailure("08_two_curves", s.photo(), PipelineFailure.TWO_SIMILAR_CURVES)
+    }
+
+    @Test fun a09_axesOnly() {
+        val s = Sketch(seed = 9)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        expectFailure("09_blank", s.photo(), PipelineFailure.NO_CURVE_WIDE_ENOUGH)
+    }
+
+    @Test fun a10_fixAxesHintMidAxis() {
+        val s = Sketch(seed = 10)
+        val truth = sine(s)
+        // taps: origin, right end of the x axis, top end of the y axis
+        val hint = PipelineHint(200f, 600f, 1480f, 600f, 200f, 140f)
+        expectCurve("10_hint_sine", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5, hint = hint)
+    }
+
+    @Test fun a11_fixAxesHintOnATiltedPage() {
+        val s = Sketch(seed = 11)
+        val truth = bumps(s)
+        // page turned 3 degrees and never deskewed, taps a few pixels off the true ends
+        val photo = s.photo(rotateDeg = 3.0)
+        fun turn(x: Double, y: Double): Pair<Float, Float> {
+            val a = Math.toRadians(3.0)
+            val cx = (1600 - 1) / 2.0
+            val cy = (1200 - 1) / 2.0
+            val dx = x - cx
+            val dy = y - cy
+            return Pair((cx + dx * Math.cos(a) + dy * Math.sin(a)).toFloat(), (cy - dx * Math.sin(a) + dy * Math.cos(a)).toFloat())
+        }
+        val o = turn(200.0, 1020.0)
+        val xe = turn(1480.0, 1020.0)
+        val ye = turn(200.0, 140.0)
+        val hint = PipelineHint(o.first + 6, o.second - 5, xe.first - 8, xe.second + 6, ye.first + 5, ye.second + 7)
+        val turnedTruth = truth.map { val t = turn(it.x.toDouble(), it.y.toDouble()); Pt(t.first, t.second) }
+        expectCurve("11_hint_tilted", photo, turnedTruth, peaks = 2, troughs = 1, crossings = null, hint = hint, maxMeanErr = 0.03f)
+    }
+
+    @Test fun a12_tooDark() {
+        val s = Sketch(board = true, seed = 12)
+        val photo = s.photo()
+        val dim = Mat()
+        photo.convertTo(dim, -1, 0.25, 0.0)
+        photo.release()
+        expectFailure("12_too_dark", dim, PipelineFailure.TOO_DARK)
+    }
+
+    @Test fun a13_thinPenOnGraphPaper() {
+        val s = Sketch(seed = 13)
+        s.grid()
+        val truth = bumpsThin(s)
+        expectCurve("13_thin_pen_grid", s.photo(), truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+
+    private fun bumpsThin(s: Sketch): List<Pt> {
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        return s.curve(260.0, 1420.0, thickness = 4) { x -> 1020.0 - (90.0 + 620.0 * Sketch.bump(x, 560.0, 110.0) + 400.0 * Sketch.bump(x, 1050.0, 100.0)) }
+    }
+
+    @Test fun a15_curveDrawnWithTheSamePenAsTheAxes() {
+        // nothing tells curve from axis by thickness here, so the curve is cut at every crossing and must be chained
+        val s = Sketch(seed = 15)
+        val truth = sine(s, thickness = 5)
+        expectCurve("15_same_pen", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a16_veryWobblyAxes() {
+        val s = Sketch(seed = 16)
+        s.axes(200.0, 600.0, 1480.0, 140.0, 1060.0, amp = 6.0)
+        val truth = s.curve(240.0, 240.0 + 2.5 * 460.0) { x -> 600.0 - 300.0 * Sketch.wave(x, 240.0, 460.0, 0.6) }
+        expectCurve("16_wobbly_axes", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a17_ruledPaperTurnedTheOtherWay() {
+        val s = Sketch(seed = 17)
+        s.ruled()
+        val truth = sine(s)
+        expectCurve("17_ruled_rotated", s.photo(rotateDeg = -4.0), truth, peaks = 3, troughs = 2, crossings = 5, expectDeskew = true)
+    }
+
+    @Test fun a18_shadowAcrossThePage() {
+        val s = Sketch(seed = 18)
+        val truth = bumps(s)
+        s.castShadow()
+        expectCurve("18_shadow", s.photo(), truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+
+    @Test fun a19_thinPenOnRuledPaper() {
+        val s = Sketch(seed = 19)
+        s.ruled()
+        s.axes(200.0, 600.0, 1480.0, 140.0, 1060.0)
+        val truth = s.curve(240.0, 240.0 + 2.5 * 460.0, thickness = 4) { x -> 600.0 - 300.0 * Sketch.wave(x, 240.0, 460.0, 0.6) }
+        expectCurve("19_thin_pen_ruled", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    @Test fun a20_smallPhotoIsNotScaledUp() {
+        val s = Sketch(w = 1000, h = 750, seed = 20)
+        s.axes(120.0, 640.0, 930.0, 80.0)
+        val truth = s.curve(160.0, 880.0, thickness = 6) { x -> 640.0 - (50.0 + 420.0 * Sketch.bump(x, 520.0, 150.0)) }
+        expectCurve("20_small", s.photo(), truth, peaks = 1, troughs = 0, crossings = 0)
+    }
+
+    @Test fun a21_curveDrawnInFourStrokes() {
+        // the pen is lifted three times, leaving breaks too wide for the closing step: the pieces must be chained
+        val s = Sketch(seed = 21)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1420.0, liftsAt = listOf(480.0, 800.0, 1130.0), liftPx = 34.0) { x ->
+            1020.0 - (90.0 + 620.0 * Sketch.bump(x, 560.0, 110.0) + 400.0 * Sketch.bump(x, 1050.0, 100.0))
+        }
+        expectCurve("21_pen_lifts", s.photo(), truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+
+    @Test fun a14_greyAndRgbaInputsAgree() {
+        val s = Sketch(seed = 14)
+        val truth = bumps(s)
+        val bgr = s.photo()
+        val rgba = Mat()
+        Imgproc.cvtColor(bgr, rgba, Imgproc.COLOR_BGR2RGBA)
+        val grey = Mat()
+        Imgproc.cvtColor(bgr, grey, Imgproc.COLOR_BGR2GRAY)
+        bgr.release()
+        expectCurve("14_rgba", rgba, truth, peaks = 2, troughs = 1, crossings = 0)
+        expectCurve("14_grey", grey, truth, peaks = 2, troughs = 1, crossings = 0)
+    }
+}

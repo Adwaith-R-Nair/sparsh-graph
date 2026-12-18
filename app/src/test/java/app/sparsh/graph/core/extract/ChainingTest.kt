@@ -1,0 +1,97 @@
+package app.sparsh.graph.core.extract
+
+import app.sparsh.graph.core.scene.RectPx
+import kotlin.math.PI
+import kotlin.math.sin
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChainingTest {
+    private val w = 1200
+    private val h = 900
+    private val p = ExtractParams()
+    private val axesBox = RectPx(150f, 100f, 1100f, 800f)
+
+    private fun sineRow(x: Int, mid: Int = 450, amp: Int = 250) = (mid - amp * sin(2 * PI * (x - 180) / 450.0)).toFloat()
+
+    /** A stretch of a 6 px thick stroke from x0 to x1 following row(x). */
+    private fun piece(id: Int, x0: Int, x1: Int, row: (Int) -> Float): Piece {
+        val rows = (x0..x1).map(row)
+        return Piece(id, x0, rows.min().toInt() - 3, x1, rows.max().toInt() + 3, 6 * (x1 - x0 + 1) + 600, row(x0), row(x1))
+    }
+
+    @Test
+    fun aSineCutIntoFourPiecesChainsIntoOne() {
+        // the dilated x axis removes about 10 px at each of the three crossings
+        val cuts = listOf(180 to 400, 410 to 625, 635 to 850, 860 to 1050)
+        val pieces = cuts.mapIndexed { i, c -> piece(i + 1, c.first, c.second) { sineRow(it) } }.shuffled(java.util.Random(3))
+        val out = Chaining.pick(pieces, w, h, axesBox, p)
+        assertTrue(out is ChainOutcome.Curve)
+        out as ChainOutcome.Curve
+        assertEquals(listOf(1, 2, 3, 4), out.pieces.map { it.id })
+        assertEquals(180, out.left)
+        assertEquals(1050, out.right)
+    }
+
+    @Test
+    fun twoStackedCurvesGiveTheTwoCurveResult() {
+        val upper = piece(1, 200, 1050) { 300f + 60f * sin(it / 90.0).toFloat() }
+        val lower = piece(2, 220, 1040) { 600f + 60f * sin(it / 70.0).toFloat() }
+        assertEquals(ChainOutcome.TwoSimilarCurves, Chaining.pick(listOf(upper, lower), w, h, axesBox, p))
+    }
+
+    @Test
+    fun aShortSecondStrokeDoesNotBlockTheCurve() {
+        val curve = piece(1, 200, 1050) { 300f + 60f * sin(it / 90.0).toFloat() }
+        val scribble = piece(2, 500, 800) { 650f }
+        val out = Chaining.pick(listOf(curve, scribble), w, h, axesBox, p)
+        assertTrue(out is ChainOutcome.Curve)
+        assertEquals(listOf(1), (out as ChainOutcome.Curve).pieces.map { it.id })
+    }
+
+    @Test
+    fun aTitleAboveTheBoxIsIgnored() {
+        // the title's underline is wider than the curve but its centre is above the axes box
+        val title = piece(1, 150, 1150) { 40f }
+        val curve = piece(2, 250, 1000) { sineRow(it) }
+        val out = Chaining.pick(listOf(title, curve), w, h, axesBox, p)
+        assertTrue(out is ChainOutcome.Curve)
+        assertEquals(listOf(2), (out as ChainOutcome.Curve).pieces.map { it.id })
+        // with no axes found the title is a candidate too, and being wider it would win: the box is what stops it
+        val noBox = Chaining.pick(listOf(title, curve), w, h, null, p)
+        assertEquals(listOf(1), (noBox as ChainOutcome.Curve).pieces.map { it.id })
+    }
+
+    @Test
+    fun aBreakInASteepStrokeChainsWhenTheSlopeIsKnown() {
+        // rising 3 rows per column, broken for 25 columns: the end rows are 75 px apart
+        val a = Piece(1, 200, 300, 500, 700, 4000, 700f, 400f, leftSlope = -1f, rightSlope = -3f)
+        val b = Piece(2, 525, 100, 900, 325, 4000, 325f, 100f, leftSlope = -3f, rightSlope = 0f)
+        assertEquals(1, Chaining.chains(listOf(a, b), w, h, p).size)
+        // without slopes the same two pieces stay apart
+        assertEquals(2, Chaining.chains(listOf(a.copy(rightSlope = 0f), b.copy(leftSlope = 0f)), w, h, p).size)
+        // and a blob that is simply somewhere else is not pulled in by a slope
+        val stray = Piece(3, 525, 600, 900, 640, 4000, 620f, 620f)
+        assertEquals(2, Chaining.chains(listOf(a, stray), w, h, p).size)
+    }
+
+    @Test
+    fun smallBlobsAndNarrowChainsAreNotACurve() {
+        val digit = Piece(1, 300, 820, 318, 850, 150, 830f, 835f)                 // under the minimum area
+        val stub = piece(2, 300, 500) { 400f }                                    // 200 px wide, under 40 percent
+        assertEquals(ChainOutcome.NoCurveWideEnough, Chaining.pick(listOf(digit), w, h, axesBox, p))
+        assertEquals(ChainOutcome.NoCurveWideEnough, Chaining.pick(listOf(digit, stub), w, h, axesBox, p))
+        assertEquals(ChainOutcome.NoCurveWideEnough, Chaining.pick(emptyList(), w, h, axesBox, p))
+    }
+
+    @Test
+    fun piecesFarApartInHeightOrInXDoNotChain() {
+        val a = piece(1, 200, 500) { 300f }
+        val jump = piece(2, 510, 800) { 300f + 0.2f * h }                         // end rows 180 px apart
+        val far = piece(3, 500 + (0.1 * w).toInt(), 900) { 300f }                 // gap of 10 percent of the width
+        assertEquals(2, Chaining.chains(listOf(a, jump), w, h, p).size)
+        assertEquals(2, Chaining.chains(listOf(a, far), w, h, p).size)
+        assertEquals(1, Chaining.chains(listOf(a, piece(4, 512, 800) { 310f }), w, h, p).size)
+    }
+}

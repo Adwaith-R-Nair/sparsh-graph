@@ -1,0 +1,117 @@
+package app.sparsh.graph.speech
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
+import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+interface SpeechOut {
+    /** True when a Hindi voice that needs no network was found on this phone. */
+    val hindiOffline: Boolean
+    val speaking: StateFlow<Boolean>
+    fun speak(hi: String, en: String, interrupt: Boolean = true)
+    fun stop()
+}
+
+/** Voice input. Not shipped in the prototype round: buttons are the guaranteed path. */
+interface SpeechIn {
+    val available: Boolean
+    fun listen(onText: (String) -> Unit, onFail: () -> Unit)
+    fun stop()
+}
+
+class NoSpeechIn : SpeechIn {
+    override val available = false
+    override fun listen(onText: (String) -> Unit, onFail: () -> Unit) = onFail()
+    override fun stop() {}
+}
+
+/**
+ * The phone's own text to speech. Speaks Hindi when an installed, offline Hindi voice exists,
+ * otherwise the English sentence, so the app never needs the network to talk.
+ */
+class TtsSpeechOut(context: Context) : SpeechOut {
+    private val _speaking = MutableStateFlow(false)
+    override val speaking: StateFlow<Boolean> = _speaking
+    @Volatile override var hindiOffline: Boolean = false
+        private set
+
+    private val _problem = MutableStateFlow<String?>(null)
+    /** Set when the phone cannot speak at all, so a screen can say so in text. */
+    val problem: StateFlow<String?> = _problem
+
+    @Volatile private var ready = false
+    private var hindiVoice: Voice? = null
+    private var englishVoice: Voice? = null
+    private var pending: Pair<String, String>? = null
+    private var counter = 0
+    @Volatile private var lastId = ""
+    private val lines = ArrayList<String>()
+
+    /** One line per finding, for the Diagnostics screen. */
+    val report: List<String> get() = synchronized(lines) { lines.toList() }
+
+    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> onInit(status) }
+
+    private fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) {
+            note("Text to speech failed to start (status $status)")
+            _problem.value = "Speech is not available on this phone. Install a text to speech engine."
+            return
+        }
+        tts.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        val voices: Set<Voice> = try { tts.voices ?: emptySet() } catch (e: Exception) { emptySet() }
+        fun installed(v: Voice) = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+        fun best(lang: String): Voice? = voices
+            .filter { it.locale.language == lang && installed(it) && !it.isNetworkConnectionRequired }
+            .maxWithOrNull(compareBy<Voice> { if (it.locale.country == "IN") 1 else 0 }.thenBy { it.quality })
+        hindiVoice = best("hi")
+        englishVoice = best("en")
+        hindiOffline = hindiVoice != null
+        val hiAll = voices.count { it.locale.language == "hi" }
+        note("TTS engine: ${tts.defaultEngine}; voices: ${voices.size}; Hindi voices: $hiAll")
+        note(if (hindiOffline) "Offline Hindi voice: ${hindiVoice?.name}" else "No offline Hindi voice: speaking English")
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) { _speaking.value = true }
+            override fun onDone(utteranceId: String?) { if (utteranceId == lastId) _speaking.value = false }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) { if (utteranceId == lastId) _speaking.value = false }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == lastId) _speaking.value = false }
+        })
+        ready = true
+        pending?.let { speak(it.first, it.second) }
+        pending = null
+    }
+
+    override fun speak(hi: String, en: String, interrupt: Boolean) {
+        if (!ready) { pending = hi to en; return }
+        val useHindi = hindiVoice != null && hi.isNotBlank()
+        val text = if (useHindi) hi else en
+        if (text.isBlank()) return
+        if (useHindi) tts.voice = hindiVoice
+        else if (englishVoice != null) tts.voice = englishVoice
+        else tts.language = Locale.US
+        val id = "u" + (++counter)
+        lastId = id
+        val ok = tts.speak(text, if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+        // True from now, not from the engine's later callback, so nothing else starts in the gap.
+        _speaking.value = ok == TextToSpeech.SUCCESS
+    }
+
+    override fun stop() {
+        pending = null
+        if (ready) tts.stop()
+        _speaking.value = false
+    }
+
+    fun shutdown() { ready = false; tts.shutdown() }
+
+    private fun note(s: String) { synchronized(lines) { lines += s } }
+}

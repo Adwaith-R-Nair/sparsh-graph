@@ -1,0 +1,35 @@
+// The contract between the trace surface (role T) and the app (role A).
+package app.sparsh.graph.trace
+
+import app.sparsh.graph.core.scene.PointRole
+
+interface ToneOut {
+    var freq: Float
+    var gain: Float
+    var pan: Float
+    /** 1 = normal. Set to TraceConfig.duckWhileSpeaking while the app speaks. Applied inside the audio loop. */
+    var duck: Float
+    /** True while the microphone is open. Output is forced to 0 inside the audio loop. */
+    var muted: Boolean
+    fun start()
+    fun stop()
+    fun blip(high: Boolean)
+}
+
+data class HapticCaps(val hasVibrator: Boolean, val hasAmplitude: Boolean, val hasTick: Boolean)
+
+interface HapticOut {
+    val caps: HapticCaps
+    /** May be called on every event; talks to the system only on a held change. */
+    fun setBand(band: Int, eventTimeMs: Long)
+    /** Plays the landmark cue, then re-issues the current band by itself. */
+    fun landmark()
+    /** Immediate cancel: finger up, onPause, before listening. */
+    fun stop()
+}
+
+enum class TraceMode { TRACE, DRAW, SWEEP, SUPPRESSED }
+
+data class PresenterState(
+    val xPx: Float, val yPx: Float, val active: Boolean, val band: Int,
+    val freqHz: Float, val pan: Float, val landmark: PointRole?, val mode: TraceMode)

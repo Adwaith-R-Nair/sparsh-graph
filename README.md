@@ -2,7 +2,7 @@
 
 **From the teacher's marker drawing to a blind student's fingertip in 20 seconds.**
 
-![Status: idea stage](https://img.shields.io/badge/status-idea%20stage-0b6e6e)
+![Status: prototype in progress](https://img.shields.io/badge/status-prototype%20in%20progress-0b6e6e)
 ![Platform: Android](https://img.shields.io/badge/platform-Android-3b3fa8)
 ![Runs offline](https://img.shields.io/badge/AI-on%20device%2C%20offline-0b6e6e)
 ![Track: Smart Education](https://img.shields.io/badge/iQOO%20Builders%20Cup-Smart%20Education-c77a0a)
@@ -11,10 +11,12 @@ The teacher photographs a hand-drawn graph. Seconds later, a blind student trace
 
 ![How Sparsh Graph works: photograph, convert on the phone, trace by touch](docs/assets/how-it-works.svg)
 
-> **Status:** idea stage. This repository holds our Round 1 idea and design documents for the iQOO Builders Cup, India Edition (track: Smart Education). There is no application code yet; the build starts in the prototype round. Timings such as "20 seconds" are design targets, not measurements.
+> **Status:** prototype in progress for the iQOO Builders Cup, India Edition (track: Smart Education). The Android app is in `app/` and builds into an APK; see [Prototype status](#prototype-status) for exactly what is built, what is tested and what is not. The design documents describe the full idea, which is wider than the prototype. Timings such as "20 seconds" are design targets, not measurements.
 
 ## Contents
 
+- [Prototype status](#prototype-status)
+- [Build and run](#build-and-run)
 - [The problem](#the-problem)
 - [What the app does](#what-the-app-does)
 - [What the student feels and hears](#what-the-student-feels-and-hears)
@@ -27,6 +29,44 @@ The teacher photographs a hand-drawn graph. Seconds later, a blind student trace
 - [Known limits](#known-limits)
 - [Documentation](#documentation)
 - [Repository layout](#repository-layout)
+
+## Prototype status
+
+What the prototype is built to do, in the order a user meets it. Which of these steps have been run on a real phone is tracked in the [build log](BUILD_LOG.md), not claimed here.
+
+1. **Photo in.** Take a photo with the phone's own camera app, pick one from the gallery, or open a bundled test drawing (computer made, labelled as such). Built-in practice shapes let the trace be tried with no photo at all.
+2. **Curve out.** Classical computer vision (OpenCV) finds the plot area and one hand-drawn curve. No generative model touches the shape.
+3. **Trace.** One finger on the screen: vibration gets stronger in bands as the finger nears the line, pitch follows the height of the line, stereo pan follows left and right.
+4. **Guidance.** If the finger is lost for a moment, the phone says one word: up, down, left or right. "Guide me" leads the finger to the start of the line.
+5. **Questions.** Buttons ask fixed questions (highest point, lowest point, crossings, how many peaks, rising or falling here, where am I). Answers are spoken in Hindi when the phone has an offline Hindi voice, otherwise in English.
+6. **Numbers only after a teacher confirms.** Axis numbers read from the photo are only a suggestion shown to the teacher. Until the teacher confirms both axes, the app refuses to speak any number and says why.
+7. **Draw it back.** The student draws the curve from memory and gets a similarity score.
+
+Different from the design documents, on purpose, to keep the prototype honest and small:
+
+- Questions are asked with buttons, not by voice. Speech recognition is not in the prototype.
+- Axis numbers are read by one text reader (ML Kit) and confirmed by a person. There is no vision-language model in the prototype.
+- Single-curve graphs only.
+
+What has and has not been checked is recorded in the [build log](BUILD_LOG.md). The logic that needs no phone (curve maths, trace mapping, guidance rules, question answers, the number gate, draw-back scoring) is covered by unit tests that run on a laptop. Behaviour that needs a real phone (vibration strength, audio delay, the camera hand-off, the Hindi voice) is listed there as checked only once someone has run it on a device.
+
+## Build and run
+
+Built with JDK 25 and the Android SDK (platform 37.1, build tools 36); other JDK versions have not been tried. Put the SDK path in `local.properties` as `sdk.dir=...` or set `ANDROID_HOME`.
+
+```
+./gradlew :app:testDebugUnitTest     # unit tests, no phone needed
+./gradlew :app:assembleDebug         # APK at app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The phone needs Android 12 or newer. The app asks for no permissions apart from vibration: it hands the photo step to the phone's own camera app. Images in `app/src/main/assets/samples/` appear on the home screen. The ones shipped today are computer-made test drawings, not real photos.
+
+The curve extraction can also be run on a laptop with no phone:
+
+```
+./gradlew -p tools/vision-check test   # result pictures in tools/vision-check/build/vision-debug
+```
 
 ## The problem
 
@@ -248,7 +288,17 @@ These are living documents and will be updated during the build.
 ```
 .
 ├── README.md
+├── BUILD_LOG.md              what was built and measured, with dates
 ├── CONTRIBUTING.md
+├── app/                      the Android app (Kotlin, Jetpack Compose)
+│   └── src/main/java/app/sparsh/graph/
+│       ├── core/             pure Kotlin, no Android imports, unit tested
+│       ├── vision/           photo to curve (OpenCV), axis numbers (ML Kit)
+│       ├── trace/            touch surface, tone, vibration
+│       ├── speech/           text to speech
+│       ├── capture/          photo loading
+│       └── ui/               screens
+├── tools/vision-check/       runs the curve extraction on a laptop against drawn test photos
 └── docs/
     ├── 01-problem-statement.md ... 14-prior-art-and-positioning.md
     ├── diagrams.md
@@ -257,11 +307,11 @@ These are living documents and will be updated during the build.
     └── Sparsh-Graph-Idea-Deck.pdf
 ```
 
-The Android app will live in `app/` once the prototype round begins.
+## Stack
 
-## Planned stack
+In the prototype: Android (Kotlin, Jetpack Compose), OpenCV for curve extraction, ML Kit text recognition for axis numbers, Android text to speech, Android vibration and low-latency audio APIs. Everything runs on the phone with no network.
 
-Android (Kotlin), CameraX, OpenCV, LiteRT with a Gemma vision-language model, ML Kit text recognition, sherpa-onnx with AI4Bharat IndicConformer, Android haptics and low-latency audio APIs.
+Planned beyond the prototype: CameraX for in-app capture, a Gemma vision-language model on LiteRT as a second axis reader, and offline Indic speech recognition (sherpa-onnx with AI4Bharat IndicConformer).
 
 ## Licence
 
