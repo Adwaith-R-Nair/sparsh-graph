@@ -13,34 +13,51 @@ object Phrases {
     /** A short guidance word, with an arrow glyph for the screen. */
     data class Word(val hi: String, val en: String, val arrow: String)
 
-    /** Button label for each intent: Hindi phrase and a short English label. */
+    /**
+     * Button name for each intent. Both languages are short names of the same kind, because the name is
+     * also what a blind student hears on the first tap of a button.
+     */
     fun label(intent: Intent): Said = when (intent) {
-        Intent.WHERE_PEAK -> Said("सबसे ऊँचा बिंदु कहाँ है", "Highest point")
-        Intent.WHERE_TROUGH -> Said("सबसे नीचा बिंदु कहाँ है", "Lowest point")
-        Intent.WHERE_CROSS_X -> Said("ग्राफ़ कहाँ काटता है", "Where it crosses")
-        Intent.HOW_MANY_PEAKS -> Said("कितने शिखर हैं", "How many peaks")
-        Intent.DESCRIBE -> Said("ग्राफ़ बताओ", "Describe graph")
-        Intent.SLOPE_HERE -> Said("रेखा ऊपर जा रही है या नीचे", "Up or down here")
-        Intent.VALUE_HERE -> Said("यहाँ मान क्या है", "Value here")
+        Intent.WHERE_PEAK -> Said("सबसे ऊँचा बिंदु", "Highest point")
+        Intent.WHERE_TROUGH -> Said("सबसे नीचा बिंदु", "Lowest point")
+        Intent.WHERE_CROSS_X -> Said("x अक्ष पर कटाव", "Crosses x axis")
+        Intent.HOW_MANY_PEAKS -> Said("कितने शिखर", "How many peaks")
+        Intent.DESCRIBE -> Said("ग्राफ़ का वर्णन", "Describe graph")
+        Intent.SLOPE_HERE -> Said("ऊपर या नीचे", "Up or down")
+        Intent.VALUE_HERE -> Said("उँगली पर मान", "Value at finger")
         Intent.WHERE_AM_I -> Said("मैं कहाँ हूँ", "Where am I")
-        Intent.PLAY_SWEEP -> Said("दोबारा सुनाओ", "Play sound")
-        Intent.GUIDE_PEAK -> Said("सबसे ऊँचे बिंदु तक ले चलो", "Guide to peak")
-        Intent.STOP -> Said("रुको", "Stop")
+        Intent.PLAY_SWEEP -> Said("ध्वनि सुनिए", "Play sound")
+        Intent.GUIDE_PEAK -> Said("शिखर किस ओर", "Way to the peak")
+        Intent.STOP -> Said("रुकिए", "Stop")
         Intent.DRAW_BACK -> Said("अब मेरी बारी", "My turn to draw")
     }
+
+    val guideMe = Said("रास्ता बताइए", "Guide me")
+    val more = Said("और प्रश्न", "More questions")
+    val firstPage = Said("पहले प्रश्न", "First questions")
+    val stopDrawing = Said("चित्र बनाना बंद", "Stop drawing")
+    val teacher = Said("शिक्षक", "Teacher")
+    val teacherHint = Said("शिक्षक मेन्यू। खोलने के लिए दबाकर रखिए।", "Teacher menu. Press and hold to open.")
+    val guideStart = Said("उँगली को रेखा के बाएँ सिरे तक ले चलिए।", "Move your finger to the left end of the line.")
+    /** Added to the opening hint when TalkBack is off: how the buttons work without sight. */
+    val buttonsHint = Said(
+        "बटन दाईं ओर हैं। एक बार छूने पर नाम सुनाई देगा, दोबारा छूने पर काम होगा।",
+        "Buttons are on the right. Tap once to hear a button, tap again to use it.")
+    /** Added to the opening hint when TalkBack is on: a fast swipe is taken as a TalkBack gesture. */
+    val slowHint = Said("धीरे चलाइए। तेज़ झटके से ग्राफ़ छूट जाता है।", "Move slowly. A fast swipe leaves the graph.")
 
     val refusal = Said(
         "इस ग्राफ़ की संख्याएँ पढ़ी नहीं जा सकीं। स्थान अंदाज़े से बताए जाएँगे।",
         "The numbers on this graph could not be read. Positions will be given approximately.")
-    val confirmed = Said("संख्याएँ जाँच ली गई हैं।", "The numbers have been checked.")
+    val confirmed = Said("शिक्षक ने संख्याएँ जाँच ली हैं।", "A teacher has checked the numbers.")
     val notHeard = Said("बात साफ़ नहीं सुनाई दी। कृपया दोबारा बोलें।", "That was not clear. Please say it again.")
     val placeFinger = Said("पहले ग्राफ़ पर उँगली रखिए।", "First place a finger on the graph.")
-    val noLineHere = Said("यहाँ रेखा नहीं है।", "There is no line here.")
+    val noLineHere = Said("आपकी उँगली के पास रेखा नहीं है।", "There is no line at your finger.")
     val noXAxis = Said("इस ग्राफ़ में x अक्ष नहीं मिला।", "No x axis was found on this graph.")
     val listen = Said("सुनिए।", "Listen.")
     val yourTurn = Said("अब आप रेखा खींचिए। एक बार में, बाएँ से दाएँ।", "Now you draw the line. One stroke, left to right.")
     val stopped = Said("", "")
-    val backAgain = Said("बाहर जाने के लिए दोबारा पीछे दबाएँ।", "Press back again to leave.")
+    val backAgain = Said("बाहर जाने के लिए एक बार और पीछे जाइए।", "Go back once more to leave.")
     val traceHint = Said(
         "ग्राफ़ तैयार है। एक उँगली धीरे धीरे चलाइए।",
         "The graph is ready. Slide one finger slowly.")

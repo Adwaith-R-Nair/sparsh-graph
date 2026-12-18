@@ -64,13 +64,13 @@ class ResolversTest {
         val s = FakeScenes.lineThroughZero()
         assertEquals(Phrases.placeFinger.en, Resolvers.answer(Intent.SLOPE_HERE, s, null).en)
         assertEquals(Phrases.placeFinger.en, Resolvers.answer(Intent.SLOPE_HERE, s, Float.NaN).en)
-        assertEquals("The line is going up here.", Resolvers.answer(Intent.SLOPE_HERE, s, 0.5f).en)
+        assertEquals("At your finger, moving right, the line goes up.", Resolvers.answer(Intent.SLOPE_HERE, s, 0.5f).en)
         val on = Resolvers.answer(Intent.WHERE_AM_I, s, 0.5f, Resolvers.curveYAt(s, 0.5f))
-        assertTrue(on.en, on.en.startsWith("You are on the line"))
+        assertTrue(on.en, on.en.startsWith("Your finger is on the line"))
         val below = Resolvers.answer(Intent.WHERE_AM_I, s, 0.5f, 0.05f)
         assertTrue(below.en, "above your finger" in below.en)
         val guide = Resolvers.answer(Intent.GUIDE_PEAK, FakeScenes.twoBumps(), 0.8f, 0.2f)
-        assertTrue(guide.en, "to your left" in guide.en && "above" in guide.en)
+        assertEquals("The highest point is up and to the left of your finger.", guide.en)
     }
 
     @Test

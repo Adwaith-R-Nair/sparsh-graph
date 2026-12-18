@@ -3,17 +3,17 @@ package app.sparsh.graph.core.qa
 /** Maps recognised Hindi text to an intent by keyword. Most specific keyword first. */
 object IntentMatcher {
     private val rules: List<Pair<List<String>, Intent>> = listOf(
-        listOf("ले चलो") to Intent.GUIDE_PEAK,
+        listOf("ले चलो", "किस ओर") to Intent.GUIDE_PEAK,
         listOf("कितने") to Intent.HOW_MANY_PEAKS,
-        listOf("काट") to Intent.WHERE_CROSS_X,
+        listOf("काट", "कटाव") to Intent.WHERE_CROSS_X,
         listOf("मान") to Intent.VALUE_HERE,
         listOf("मैं") to Intent.WHERE_AM_I,
-        listOf("जा रही") to Intent.SLOPE_HERE,
-        listOf("दोबारा", "सुनाओ") to Intent.PLAY_SWEEP,
-        listOf("बताओ") to Intent.DESCRIBE,
+        listOf("जा रही", "ऊपर या") to Intent.SLOPE_HERE,
+        listOf("दोबारा", "सुनाओ", "ध्वनि", "सुनिए") to Intent.PLAY_SWEEP,
+        listOf("बताओ", "वर्णन") to Intent.DESCRIBE,
         listOf("नीचा", "निचला") to Intent.WHERE_TROUGH,
         listOf("ऊँचा", "ऊंचा") to Intent.WHERE_PEAK,
-        listOf("रुको") to Intent.STOP,
+        listOf("रुको", "रुकिए") to Intent.STOP,
         listOf("बारी") to Intent.DRAW_BACK)
 
     /** Chandrabindu becomes anusvara and the nukta is dropped, so spelling variants match. */

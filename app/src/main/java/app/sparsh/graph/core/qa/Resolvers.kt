@@ -114,9 +114,10 @@ object Resolvers {
         val h = 0.02f
         val dy = CurveMath.yAt(c.points, fx + h) - CurveMath.yAt(c.points, fx - h)
         return when {
-            dy > 0.012f -> Answer("रेखा यहाँ ऊपर जा रही है।", "The line is going up here.")
-            dy < -0.012f -> Answer("रेखा यहाँ नीचे जा रही है।", "The line is going down here.")
-            else -> Answer("रेखा यहाँ लगभग समतल है।", "The line is about level here.")
+            // "Here" means nothing to a listener: say whose position, and which way the line is read.
+            dy > 0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा ऊपर जाती है।", "At your finger, moving right, the line goes up.")
+            dy < -0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा नीचे जाती है।", "At your finger, moving right, the line goes down.")
+            else -> Answer("आपकी उँगली के पास रेखा लगभग समतल है।", "At your finger the line is about level.")
         }
     }
 
@@ -126,24 +127,24 @@ object Resolvers {
         val p = Pt(fx, y)
         if (numbersAllowed(scene)) {
             val w = where(scene, p)
-            return Answer("यहाँ रेखा ${w.hi} है।", "Here the line is ${w.en}.", p)
+            return Answer("आपकी उँगली के पास रेखा ${w.hi} है।", "At your finger the line is ${w.en}.", p)
         }
         val u = Phrases.up(y)
         return Answer(
-            "${Phrases.refusal.hi} यहाँ रेखा ${u.hi} है।",
-            "${Phrases.refusal.en} Here the line is ${u.en}.", p)
+            "${Phrases.refusal.hi} आपकी उँगली के पास रेखा ${u.hi} है।",
+            "${Phrases.refusal.en} At your finger the line is ${u.en}.", p)
     }
 
     private fun whereAmI(scene: Scene, fx: Float?, fy: Float?): Answer {
         if (fx == null) return Phrases.placeFinger.toAnswer()
         val a = Phrases.across(fx)
         val y = curveYAt(scene, fx)
-        if (y == null || fy == null) return Answer("आप ${a.hi} हैं।", "You are ${a.en}.")
+        if (y == null || fy == null) return Answer("आपकी उँगली ${a.hi} है।", "Your finger is ${a.en}.")
         val d = y - fy
         return when {
-            abs(d) <= NEAR -> Answer("आप रेखा पर हैं, ${a.hi}।", "You are on the line, ${a.en}.", Pt(fx, y))
-            d > 0 -> Answer("आप ${a.hi} हैं। रेखा आपकी उँगली से ऊपर है।", "You are ${a.en}. The line is above your finger.", Pt(fx, y))
-            else -> Answer("आप ${a.hi} हैं। रेखा आपकी उँगली से नीचे है।", "You are ${a.en}. The line is below your finger.", Pt(fx, y))
+            abs(d) <= NEAR -> Answer("आपकी उँगली रेखा पर है, ${a.hi}।", "Your finger is on the line, ${a.en}.", Pt(fx, y))
+            d > 0 -> Answer("आपकी उँगली ${a.hi} है। रेखा आपकी उँगली से ऊपर है।", "Your finger is ${a.en}. The line is above your finger.", Pt(fx, y))
+            else -> Answer("आपकी उँगली ${a.hi} है। रेखा आपकी उँगली से नीचे है।", "Your finger is ${a.en}. The line is below your finger.", Pt(fx, y))
         }
     }
 
@@ -153,13 +154,13 @@ object Resolvers {
         if (fx == null || fy == null) return extreme(scene, highest = true)
         val dx = p.x - fx; val dy = p.y - fy
         if (abs(dx) <= NEAR && abs(dy) <= NEAR) {
-            return Answer("आप सबसे ऊँचे बिंदु पर हैं।", "You are at the highest point.", p)
+            return Answer("आपकी उँगली सबसे ऊँचे बिंदु पर है।", "Your finger is at the highest point.", p)
         }
         val hi = ArrayList<String>(); val en = ArrayList<String>()
-        if (dx > NEAR) { hi += "दाएँ"; en += "to your right" } else if (dx < -NEAR) { hi += "बाएँ"; en += "to your left" }
-        if (dy > NEAR) { hi += "ऊपर"; en += "above" } else if (dy < -NEAR) { hi += "नीचे"; en += "below" }
+        if (dy > NEAR) { hi += "ऊपर"; en += "up" } else if (dy < -NEAR) { hi += "नीचे"; en += "down" }
+        if (dx > NEAR) { hi += "दाएँ"; en += "to the right" } else if (dx < -NEAR) { hi += "बाएँ"; en += "to the left" }
         return Answer(
-            "सबसे ऊँचा बिंदु आपके ${hi.joinToString(" और ")} है।",
-            "The highest point is ${en.joinToString(" and ")}.", p)
+            "सबसे ऊँचा बिंदु आपकी उँगली से ${hi.joinToString(" और ")} है।",
+            "The highest point is ${en.joinToString(" and ")} of your finger.", p)
     }
 }
