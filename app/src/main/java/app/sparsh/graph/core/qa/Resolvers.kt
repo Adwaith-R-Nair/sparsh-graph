@@ -4,6 +4,7 @@ import app.sparsh.graph.core.scene.FrameMath
 import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
+import app.sparsh.graph.core.scene.Source
 import kotlin.math.abs
 import sparsh.curve.CurveMath
 import sparsh.curve.Pt
@@ -35,7 +36,9 @@ object Resolvers {
     }
 
     /** True when axis numbers may be spoken for this scene. */
-    fun numbersAllowed(scene: Scene): Boolean = scene.state == SceneState.VERIFIED
+    fun numbersAllowed(scene: Scene): Boolean =
+        scene.state == SceneState.VERIFIED &&
+            scene.frame.xAxis?.confirmedBy == Source.TEACHER && scene.frame.yAxis?.confirmedBy == Source.TEACHER
 
     /** The highest peak (or lowest trough); falls back to the highest or lowest curve point. */
     fun extremePoint(scene: Scene, highest: Boolean): Pt? {

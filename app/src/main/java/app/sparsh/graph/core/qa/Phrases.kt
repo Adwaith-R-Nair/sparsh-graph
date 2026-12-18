@@ -47,8 +47,8 @@ object Phrases {
     val slowHint = Said("धीरे चलाइए। तेज़ झटके से ग्राफ़ छूट जाता है।", "Move slowly. A fast swipe leaves the graph.")
 
     val refusal = Said(
-        "इस ग्राफ़ की संख्याएँ पढ़ी नहीं जा सकीं। स्थान अंदाज़े से बताए जाएँगे।",
-        "The numbers on this graph could not be read. Positions will be given approximately.")
+        "शिक्षक ने इस ग्राफ़ की संख्याएँ अभी नहीं जाँची हैं। स्थान अंदाज़े से बताए जाएँगे।",
+        "A teacher has not checked the numbers on this graph yet. Positions will be given approximately.")
     val confirmed = Said("शिक्षक ने संख्याएँ जाँच ली हैं।", "A teacher has checked the numbers.")
     val notHeard = Said("बात साफ़ नहीं सुनाई दी। कृपया दोबारा बोलें।", "That was not clear. Please say it again.")
     val placeFinger = Said("पहले ग्राफ़ पर उँगली रखिए।", "First place a finger on the graph.")
