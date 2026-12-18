@@ -269,6 +269,17 @@ class TraceView(context: Context) : View(context) {
         return true
     }
 
+    // A TalkBack gesture or the notification shade can take the window away in the middle of a trace.
+    // Hover has no cancel event, so end the trace here or the tone and vibration would keep running.
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus && (pointerId >= 0 || hovering)) {
+            pointerId = -1
+            hovering = false
+            emit(lastX, lastY, traceLastMs, false)
+        }
+    }
+
     override fun onDetachedFromWindow() {
         // Never leave a tone or a vibration running for a surface that is gone.
         if (pointerId >= 0 || hovering) {
