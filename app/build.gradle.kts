@@ -16,7 +16,11 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += "arm64-v8a" }   // one copy of OpenCV, not four
+        ndk {
+            abiFilters += "arm64-v8a"   // one copy of OpenCV, not four
+            // An emulator on a laptop is x86_64. Add it only when asked: ./gradlew -Pemulator ...
+            if (providers.gradleProperty("emulator").isPresent) abiFilters += "x86_64"
+        }
     }
 
     buildTypes {
@@ -55,5 +59,8 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
