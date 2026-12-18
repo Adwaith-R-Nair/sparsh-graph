@@ -73,6 +73,10 @@ class TraceView(context: Context) : View(context) {
         isFocusable = true
         isSoundEffectsEnabled = false
         isHapticFeedbackEnabled = false
+        // Speech and tone do not count as activity, so without this the phone sleeps while the student
+        // listens or thinks, and a blind student cannot tell why everything went silent. The view only
+        // exists while the trace screen is shown, so the screen is kept on for exactly that long.
+        keepScreenOn = true
     }
 
     fun setScene(scene: Scene?) {
