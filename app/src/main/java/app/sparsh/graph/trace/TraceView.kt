@@ -17,7 +17,7 @@ import sparsh.curve.Pt
  * The trace surface: one finger moving, nothing else. Touch events and (under TalkBack) hover events
  * both end up in the same callback. It draws the curve for a sighted helper; the student never needs to see it.
  */
-class TraceView(context: Context) : View(context) {
+class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(context) {
 
     /** Same callback as onFinger without boxing the arguments. Use this one on the hot path if both are possible. */
     fun interface FingerListener {
@@ -30,8 +30,11 @@ class TraceView(context: Context) : View(context) {
     /** Called from onSizeChanged so the screen can call engine.attach. */
     var onSized: ((w: Int, h: Int) -> Unit)? = null
 
-    /** Must be the same config the engine was given, or the drawing and the feedback will not line up. */
-    var config: TraceConfig = TraceConfig()
+    /**
+     * Must be the same config the engine was given (AppGraph.cfg), or the drawing and the feedback will
+     * not line up. Pass it to the constructor; the setter is for a config that changes later.
+     */
+    var config: TraceConfig = config
         set(value) { field = value; rebuild(); invalidate() }
 
     /** false hides the target curve while the student draws. */
