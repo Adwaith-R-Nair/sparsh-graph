@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. Not exercised by the 0.1.0 prototype. The prototype loads no vision-language model, no speech recognition model and no language model. Its only models are the two small ML Kit text recognisers (Latin and Devanagari), which are created when the teacher opens the numbers screen and closed after each read (`vision/TickReader.kt`). This decision matters again when a larger model is added.
 
 ## Context
 

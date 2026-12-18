@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. The 0.1.0 prototype follows the core of this decision: fixed rules in `core/qa/Resolvers.kt` compute every answer, and fixed sentence templates phrase it. The prototype goes further than the plan in one way and less far in another. There is no language model anywhere in the app, so the model fallback for intent and the model phrasing step below do not exist. And questions are asked with buttons, not by voice. See [ADR 0011](0011-buttons-instead-of-voice-input.md).
 
 ## Context
 

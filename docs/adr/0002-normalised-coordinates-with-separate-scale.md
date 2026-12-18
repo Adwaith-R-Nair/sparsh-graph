@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. The 0.1.0 prototype follows this decision. Curve points are stored in 0 to 1 plot coordinates with y up (`Pt` in `core/curve/CurveMath.kt`, used by `core/scene/Scene.kt`), and the scale is a separate `AxisCal` on each axis that can be attached later without touching the curve. Three details differ from the text below. The status is one value for the whole graph (`SceneState`: `VERIFIED`, `SHAPE_ONLY`, `RETAKE`), not one per axis. The scale stores the axis values at the two edges of the plot and who confirmed them, with no label and no unit. And when no axes are found, the plot rectangle is the bounding box of the curve, and the teacher's numbers screen can still be opened for that graph. Whether confirmation should be blocked in that case is an open item. See [ADR 0008](0008-numbers-only-after-teacher-confirmation.md) and the [prototype architecture](../15-prototype-architecture.md).
 
 ## Context
 

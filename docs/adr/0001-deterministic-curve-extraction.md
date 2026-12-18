@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. The 0.1.0 prototype follows this decision: classical computer vision with OpenCV extracts the curve, and no model touches the shape. It has been tested on computer-made drawings on a laptop only, not on real photos and not on a phone. One step of the method changed during the build: lines are removed with a row and column eraser, not by mask subtraction. See [ADR 0012](0012-row-and-column-line-eraser.md). Perspective correction is not built: only rotation is corrected.
 
 ## Context
 

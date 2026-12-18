@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed
+Proposed. Not built. Amended by [ADR 0008](0008-numbers-only-after-teacher-confirmation.md).
+
+The 0.1.0 prototype has one reader (ML Kit text recognition) and no vision-language model, so the two-reader route below does not exist in the code. In the prototype an axis value is spoken only after a teacher confirms both axes. The state names are also different: the code has `VERIFIED` (teacher confirmed), `SHAPE_ONLY` and `RETAKE`, and decides once for the whole graph, not per axis. The text below is kept as the plan for a second, automatic route. It would need its error rate measured on real photos before it is built.
 
 ## Context
 

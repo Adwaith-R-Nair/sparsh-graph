@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. The 0.1.0 prototype follows this decision for everything it contains: nothing in the app uses a network. The line "release builds will not request the network permission, if that proves feasible" is now firm for all builds. See [ADR 0009](0009-no-internet-permission-in-the-apk.md). Running the whole flow in airplane mode on a phone has not been done yet. The prototype has no speech recognition, no saved library and no model files, so the points below about those are still plans.
 
 ## Context
 
@@ -40,4 +40,4 @@ Every component will run on the phone: capture, curve extraction, tick reading, 
 - Memory and heat become design constraints. [ADR 0007](0007-load-models-on-demand.md) addresses them.
 - No remote crash reports or usage data. Problems in the field will only be known if someone reports them.
 - Sharing a graph from a teacher's phone to a student's phone needs a local transfer method. This is an open item in the low-level design.
-- A publisher conversion service after the Cup may run elsewhere. That would be a separate product decision and would need its own record.
+- Any paid service around the app may need parts that run elsewhere. The team's current business hypothesis is a yearly fee per school, paid by CSR programmes and foundations (see the [FAQ](../12-faq.md)). If that ever needs a server, it would be a separate product decision with its own record. The student app itself stays offline.

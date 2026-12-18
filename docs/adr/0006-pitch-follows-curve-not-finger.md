@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Proposed. The 0.1.0 prototype follows this decision: pitch is taken from the curve's height at the finger's x position (`core/trace/TraceMapper.kt`), and the unit test `TraceMapperTest.pitchFollowsTheCurveHeightNotTheFinger` checks it. Two details differ from the text below. Vibration comes in four bands by distance in millimetres, not as a smooth strength. And there are no guide pulses: a finger that has lost the line gets one spoken word ("up", "down", "left" or "right"). In draw-back mode the rule is reversed on purpose: pitch follows the finger's own height, so the tone does not give the answer away. None of this has been felt on a phone yet.
 
 ## Context
 
