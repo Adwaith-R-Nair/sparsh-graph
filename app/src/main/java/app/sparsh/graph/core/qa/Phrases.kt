@@ -1,6 +1,8 @@
 package app.sparsh.graph.core.qa
 
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.log10
 
 /** A phrase in Hindi and English. */
 data class Said(val hi: String, val en: String)
@@ -100,17 +102,31 @@ object Phrases {
     fun countHi(n: Int): String = if (n in countHi.indices) countHi[n] else n.toString()
     fun countEn(n: Int): String = if (n in countEn.indices) countEn[n] else n.toString()
 
-    /** A number for speech, rounded to suit the size of the axis range. Never more than 2 decimals. */
+    /**
+     * A number for speech, rounded to suit the size of the axis range: no decimals for a range of 20 or more,
+     * one for a range of 2 or more. A smaller range gets as many decimals as it needs, see [decimalsFor].
+     */
     fun number(value: Double, range: Double): String {
-        val r = abs(range)
-        val decimals = when {
-            r >= 20.0 -> 0
-            r >= 2.0 -> 1
-            else -> 2
-        }
-        var s = String.format(java.util.Locale.US, "%.${decimals}f", value)
+        var s = String.format(java.util.Locale.US, "%.${decimalsFor(range)}f", value)
         if ('.' in s) s = s.trimEnd('0').trimEnd('.')
         if (s == "-0") s = "0"
         return s
     }
+
+    /**
+     * How many decimals a spoken value needs on an axis of this range. The rule keeps between 20 and 200
+     * speakable steps across the axis at every size: two decimals down to a range of 0.2, three down to
+     * 0.02, four down to 0.002 and so on. Without the last branch a small range collapsed to "0".
+     */
+    fun decimalsFor(range: Double): Int {
+        val r = abs(range)
+        return when {
+            r >= 20.0 -> 0
+            r >= 2.0 -> 1
+            r > 0.0 -> (1 + ceil(log10(2.0 / r) - 1e-9).toInt()).coerceIn(2, MAX_DECIMALS)
+            else -> 2
+        }
+    }
+
+    private const val MAX_DECIMALS = 12
 }
