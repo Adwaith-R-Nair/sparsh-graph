@@ -12,7 +12,12 @@ import app.sparsh.graph.core.trace.TraceConfig
 
 /**
  * Banded vibration. All calls are for the main thread. The system vibrator is touched only from the
- * two runnables below and from stop(), never once per touch event.
+ * runnables below and from stop(), never once per touch event.
+ *
+ * The band patterns are long but NOT repeating. Android refuses a one-shot effect while a repeating
+ * one of the same usage is running (the vibrator log calls it "ignored_for_ongoing"), which silently
+ * swallowed every landmark cue. A finite pattern is simply replaced by the next effect, on every
+ * Android version, and is renewed by a timer while the finger stays in one band.
  */
 class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : HapticOut, EdgeCue {
 
@@ -34,14 +39,28 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
         if (Build.VERSION.SDK_INT >= 33) VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
         else null
 
+    /** How long one band pattern runs before it must be renewed, per band. */
+    private val bandMs = LongArray(bandCount + 1)
+
     private val bandEffects: Array<VibrationEffect?> = Array(bandCount + 1) { band ->
-        when {
-            band == 0 || vib == null -> null
-            caps.hasAmplitude -> VibrationEffect.createWaveform(
-                longArrayOf(30L, 30L), intArrayOf(amplitudeFor(band), 0), 0)
-            else -> VibrationEffect.createWaveform(
-                longArrayOf(20L, offMsFor(band)), intArrayOf(VibrationEffect.DEFAULT_AMPLITUDE, 0), 0)
+        if (band == 0 || vib == null) null
+        else {
+            val on = if (caps.hasAmplitude) 30L else 20L
+            val off = if (caps.hasAmplitude) 30L else offMsFor(band)
+            val amp = if (caps.hasAmplitude) amplitudeFor(band) else VibrationEffect.DEFAULT_AMPLITUDE
+            val pulses = (PATTERN_MS / (on + off)).toInt().coerceAtLeast(1)
+            bandMs[band] = pulses * (on + off)
+            VibrationEffect.createWaveform(
+                LongArray(pulses * 2) { if (it % 2 == 0) on else off },
+                IntArray(pulses * 2) { if (it % 2 == 0) amp else 0 },
+                -1)
         }
+    }
+
+    /** Time to leave a cue alone before the band pattern comes back, so the pattern does not cut the cue short. */
+    private val landmarkMs: Long = run {
+        val tick = if (caps.hasTick) vib?.getPrimitiveDurations(VibrationEffect.Composition.PRIMITIVE_TICK)?.firstOrNull() ?: 20 else 0
+        if (caps.hasTick) (2L * tick + 60L + 30L).coerceIn(120L, 320L) else 220L
     }
 
     private val landmarkEffect: VibrationEffect? = when {
@@ -62,6 +81,9 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
 
     private val holdRunnable = Runnable { if (pending != issued) play(pending) }
 
+    /** The finger stayed in one band for the whole pattern: start it again just before it runs out. */
+    private val renewRunnable = Runnable { if (!cueRunning && issued > 0 && issued == pending) play(issued) }
+
     private val reissueRunnable = Runnable {
         cueRunning = false
         if (pending == 0) issued = 0 else play(pending)   // a one-shot cue ends by itself, no cancel needed
@@ -77,34 +99,41 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
         handler.postDelayed(holdRunnable, holdMs)
     }
 
-    override fun landmark() = cue(landmarkEffect)
+    override fun landmark() = cue(landmarkEffect, landmarkMs)
 
-    override fun edge() = cue(edgeEffect)
+    override fun edge() = cue(edgeEffect, EDGE_MS)
 
     override fun stop() {
         handler.removeCallbacks(holdRunnable)
         handler.removeCallbacks(reissueRunnable)
+        handler.removeCallbacks(renewRunnable)
         cueRunning = false
         pending = 0
         issued = 0
         vib?.cancel()
     }
 
-    private fun cue(effect: VibrationEffect?) {
+    private fun cue(effect: VibrationEffect?, leaveAloneMs: Long) {
         if (vib == null || effect == null) return
         handler.removeCallbacks(holdRunnable)
         handler.removeCallbacks(reissueRunnable)
+        handler.removeCallbacks(renewRunnable)
         vibrate(effect)
         issued = UNKNOWN
         cueRunning = true
-        handler.postDelayed(reissueRunnable, REISSUE_MS)
+        handler.postDelayed(reissueRunnable, leaveAloneMs)
     }
 
     private fun play(band: Int) {
         issued = band
+        handler.removeCallbacks(renewRunnable)
         val v = vib ?: return
         val effect = bandEffects[band]
-        if (effect == null) v.cancel() else vibrate(effect)
+        if (effect == null) v.cancel()
+        else {
+            vibrate(effect)
+            handler.postDelayed(renewRunnable, (bandMs[band] - RENEW_EARLY_MS).coerceAtLeast(200L))
+        }
     }
 
     private fun vibrate(effect: VibrationEffect) {
@@ -127,7 +156,9 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
 
     private companion object {
         const val UNKNOWN = -1
-        const val REISSUE_MS = 90L
+        const val PATTERN_MS = 8000L
+        const val RENEW_EARLY_MS = 120L
+        const val EDGE_MS = 70L
         val AMPLITUDES = intArrayOf(60, 110, 170, 255)
         val OFF_MS = longArrayOf(240L, 140L, 80L, 40L)
     }
