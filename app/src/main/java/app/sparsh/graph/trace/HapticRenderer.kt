@@ -9,6 +9,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.trace.HapticPatterns
 import app.sparsh.graph.core.trace.HapticSequencer
 import app.sparsh.graph.core.trace.TraceConfig
@@ -89,6 +90,13 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
 
     /** The general cue (two pulses). Also used by the screen as a second channel beside speech. */
     override fun landmark() = cue(HapticPatterns.CUE_LANDMARK)
+
+    /** A peak is two pulses, a dip three, an x axis crossing one long buzz. */
+    override fun landmark(role: PointRole) = cue(when (role) {
+        PointRole.TROUGH -> HapticPatterns.CUE_DIP
+        PointRole.X_CROSSING -> HapticPatterns.CUE_AXIS
+        else -> HapticPatterns.CUE_LANDMARK
+    })
 
     /** Leaving the plot: one pulse. */
     override fun edge() = cue(HapticPatterns.CUE_EDGE)

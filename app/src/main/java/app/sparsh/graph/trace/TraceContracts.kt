@@ -24,6 +24,8 @@ interface HapticOut {
     fun setBand(band: Int, eventTimeMs: Long)
     /** Plays the general cue (two pulses), then re-issues the current band by itself. */
     fun landmark()
+    /** The cue for one kind of landmark, so a peak, a dip and an x axis crossing can be told apart by touch. */
+    fun landmark(role: PointRole) = landmark()
     /** Immediate cancel: finger up, onPause, before listening. */
     fun stop()
 }

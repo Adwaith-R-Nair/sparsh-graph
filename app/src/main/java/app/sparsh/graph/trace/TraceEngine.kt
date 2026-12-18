@@ -240,8 +240,8 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
             landmark = lm
             forced = true
             if (lm >= 0) {
-                haptic.landmark()
                 val role = p.lmRole[lm]
+                haptic.landmark(role)
                 if (role == PointRole.PEAK) tone.blip(true)
                 else if (role == PointRole.TROUGH) tone.blip(false)
             }

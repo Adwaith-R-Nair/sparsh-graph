@@ -34,8 +34,10 @@ class TraceEngineTest {
         var band = 0
         var landmarks = 0
         var stops = 0
+        val roles = ArrayList<PointRole>()
         override fun setBand(band: Int, eventTimeMs: Long) { this.band = band }
         override fun landmark() { landmarks++ }
+        override fun landmark(role: PointRole) { roles += role; landmark() }
         override fun stop() { stops++; band = 0 }
     }
 
@@ -264,6 +266,25 @@ class TraceEngineTest {
         assertEquals(listOf(true), t.blips)
         e.onFinger(x + 1f, y, 20L, true)
         assertEquals(1, t.blips.size)
+    }
+
+    @Test fun eachKindOfLandmarkAsksForItsOwnCue() {
+        val k = peak()
+        val dip = p.lmRole.indices.first { p.lmRole[it] == PointRole.TROUGH }
+        touch(p.lmX[k], p.lmY[k], 0L)
+        touch(p.lmX[dip], p.lmY[dip], 500L)
+        assertEquals(listOf(PointRole.PEAK, PointRole.TROUGH), haptic.roles)
+        assertEquals(listOf(true, false), tone.blips)      // the blips stay: high for a peak, low for a dip
+
+        val t = FakeTone()
+        val h = FakeHaptic()
+        val e = TraceEngine(t, h)
+        e.attach(FakeScenes.sine(), 2000, 1000, 400f, 400f, 400, 2.5f)
+        val q = e.prepared!!
+        val cross = q.lmRole.indices.first { q.lmRole[it] == PointRole.X_CROSSING }
+        e.onFinger(q.lmX[cross], q.lmY[cross], 0L, true)
+        assertEquals(listOf(PointRole.X_CROSSING), h.roles)
+        assertTrue("a crossing has no blip, so its vibration cue must be its own", t.blips.isEmpty())
     }
 
     // ---- The answer position (answerXN, answerYN) ----
