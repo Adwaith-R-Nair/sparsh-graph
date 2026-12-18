@@ -19,6 +19,7 @@ import app.sparsh.graph.vision.AxesHint
 import app.sparsh.graph.vision.AxisProposal
 import app.sparsh.graph.vision.ExtractResult
 import app.sparsh.graph.vision.RetakeReason
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile var stageMillis: Map<String, Long> = emptyMap()
         private set
 
+    /**
+     * Student buttons speak their name on the first tap and act on the second, for a student who cannot
+     * see them and has no screen reader running. A sighted presenter can switch it off on the home screen.
+     */
+    val tapToHear = MutableStateFlow(true)
+
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
 
@@ -85,6 +92,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 val bmp = withContext(Dispatchers.IO) { decode() }
                 log("user", "loaded $what", "${bmp.width} x ${bmp.height}")
                 extract(bmp, null)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _notice.value = "That image could not be opened."
             } catch (e: OutOfMemoryError) {
@@ -103,7 +112,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             _busy.value = true
             try {
                 extract(bmp, hint)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                clearGraph()
                 _retake.value = RetakeReason.INTERNAL_ERROR
                 _screen.value = Screen.RETAKE
             } finally {
@@ -114,6 +126,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun extract(bmp: Bitmap, hint: AxesHint?) {
         if (!SparshApp.openCvLoaded) {
+            clearGraph()
             _photo.value = bmp
             _retake.value = RetakeReason.INTERNAL_ERROR
             _screen.value = Screen.RETAKE
@@ -133,12 +146,20 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 _screen.value = Screen.TRACE
             }
             is ExtractResult.Retake -> {
+                clearGraph()
                 _photo.value = r.displayPhoto ?: bmp
                 _retake.value = r.reason
                 log("vision", "asked for a retake", r.reason.name)
                 _screen.value = Screen.RETAKE
             }
         }
+    }
+
+    /** The previous graph must never stay traceable behind a photo that could not be read. */
+    private fun clearGraph() {
+        _scene.value = null
+        _proposal.value = null
+        _spoken.value = null
     }
 
     /** Reads the axis numbers as a proposal for the teacher. Nothing is spoken from a proposal. */
@@ -149,7 +170,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _busy.value = true
             try {
-                val p = AppGraph.ticks.propose(bmp, s.frame)
+                val p = withContext(Dispatchers.Default) { AppGraph.ticks.propose(bmp, s.frame) }
                 _proposal.value = p
                 _gateReason.value = when {
                     p.x == null || p.y == null -> GateReason.TOO_FEW_TICKS
@@ -157,6 +178,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     else -> GateReason.NOT_CONFIRMED
                 }
                 log("vision", "read axis numbers as a proposal", "x ticks ${p.x?.ticks?.size ?: 0}, y ticks ${p.y?.ticks?.size ?: 0}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _proposal.value = AxisProposal(null, null)
                 _gateReason.value = GateReason.TOO_FEW_TICKS
