@@ -99,8 +99,15 @@ object Phrases {
 
     private val countHi = arrayOf("शून्य", "एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस")
     private val countEn = arrayOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
-    fun countHi(n: Int): String = if (n in countHi.indices) countHi[n] else n.toString()
-    fun countEn(n: Int): String = if (n in countEn.indices) countEn[n] else n.toString()
+    /** The largest count that has its own word. */
+    const val MAX_COUNT = 10
+
+    /**
+     * A count in words. Above ten it is "more than ten": a count is never spoken as digits, so a graph
+     * without confirmed numbers never has a digit in any answer.
+     */
+    fun countHi(n: Int): String = if (n > MAX_COUNT) "दस से अधिक" else countHi[n.coerceAtLeast(0)]
+    fun countEn(n: Int): String = if (n > MAX_COUNT) "more than ten" else countEn[n.coerceAtLeast(0)]
 
     /**
      * A number for speech, rounded to suit the size of the axis range: no decimals for a range of 20 or more,

@@ -6,6 +6,8 @@ import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import sparsh.curve.CurveMath
 import sparsh.curve.Pt
 
@@ -123,12 +125,18 @@ object Resolvers {
         if (fx == null) return Phrases.placeFinger.toAnswer()
         val c = scene.curves.firstOrNull { fx >= it.points.first().x - 0.005f && fx <= it.points.last().x + 0.005f }
             ?: return Phrases.noLineHere.toAnswer()
-        val h = 0.02f
-        val dy = CurveMath.yAt(c.points, fx + h) - CurveMath.yAt(c.points, fx - h)
-        return when {
+        // The piece of line under the finger: Describe.SLOPE_WINDOW wide, moved inwards at an end of the
+        // line, or the whole line when it is shorter than that. Describe.trend then gives the direction,
+        // the same rule the overview uses, so "Up or down" and "Describe graph" agree on a straight stretch.
+        val start = c.points.first().x
+        val end = c.points.last().x
+        val w = min(Describe.SLOPE_WINDOW, end - start)
+        val x0 = (fx - w / 2).coerceIn(start, max(start, end - w))
+        val dy = CurveMath.yAt(c.points, x0 + w) - CurveMath.yAt(c.points, x0)
+        return when (Describe.trend(dy, w)) {
             // "Here" means nothing to a listener: say whose position, and which way the line is read.
-            dy > 0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा ऊपर जाती है।", "At your finger, moving right, the line goes up.")
-            dy < -0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा नीचे जाती है।", "At your finger, moving right, the line goes down.")
+            1 -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा ऊपर जाती है।", "At your finger, moving right, the line goes up.")
+            -1 -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा नीचे जाती है।", "At your finger, moving right, the line goes down.")
             else -> Answer("आपकी उँगली के पास रेखा लगभग समतल है।", "At your finger the line is about level.")
         }
     }
