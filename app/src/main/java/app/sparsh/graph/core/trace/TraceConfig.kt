@@ -11,6 +11,15 @@ class TraceConfig(
     val gainBase: Float = 0.25f, val gainSpan: Float = 0.5f,
     val duckWhileSpeaking: Float = 0.15f,
 
+    // Vibration. See HapticPatterns for the design. These three are listed for band 1 (far) up to the
+    // band on the line, the opposite order to radiiMm.
+    /** Length of one band pulse. A cheap spinning motor needs 40 to 60 ms to be felt at all. */
+    val hapticPulseMs: Long = 50,
+    /** Silence after each pulse: shorter (faster) nearer the line. */
+    val hapticGapMs: LongArray = longArrayOf(300, 180, 100, 50),
+    /** Strength of the pulse, 1 to 255: stronger nearer the line. Ignored by motors without amplitude control. */
+    val hapticAmplitude: IntArray = intArrayOf(100, 150, 200, 255),
+
     /**
      * Stereo pan at the plot edges, 0 to 1. With 0.6 the quieter channel stays at about a third of the
      * louder one, so one earbud or a weak second speaker never makes half the graph silent. 0 is mono.

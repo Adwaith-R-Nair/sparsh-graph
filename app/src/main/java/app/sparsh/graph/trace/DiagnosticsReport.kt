@@ -44,7 +44,8 @@ object DiagnosticsReport {
                 out += "Vibrator: none. Audio-only cues are used."
             } else {
                 val amp = vib.hasAmplitudeControl()
-                out += "Vibrator: present, amplitude control " + (if (amp) "yes (amplitude bands)" else "no (pulse-rate bands)")
+                out += "Vibrator: present, amplitude control " +
+                    (if (amp) "yes (bands differ in strength and pulse rate)" else "no (bands differ in pulse rate only)")
                 val supported = vib.arePrimitivesSupported(*PRIMITIVES)
                 val durations = vib.getPrimitiveDurations(*PRIMITIVES)
                 val sb = StringBuilder("Haptic primitives:")

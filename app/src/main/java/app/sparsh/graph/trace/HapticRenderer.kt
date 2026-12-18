@@ -8,6 +8,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import app.sparsh.graph.core.trace.HapticPatterns
 import app.sparsh.graph.core.trace.TraceConfig
 
 /**
@@ -18,6 +19,8 @@ import app.sparsh.graph.core.trace.TraceConfig
  * one of the same usage is running (the vibrator log calls it "ignored_for_ongoing"), which silently
  * swallowed every landmark cue. A finite pattern is simply replaced by the next effect, on every
  * Android version, and is renewed by a timer while the finger stays in one band.
+ *
+ * What a band feels like (pulse length, gaps, strength) is in HapticPatterns, the same on every phone.
  */
 class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : HapticOut, EdgeCue {
 
@@ -45,15 +48,13 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
     private val bandEffects: Array<VibrationEffect?> = Array(bandCount + 1) { band ->
         if (band == 0 || vib == null) null
         else {
-            val on = if (caps.hasAmplitude) 30L else 20L
-            val off = if (caps.hasAmplitude) 30L else offMsFor(band)
-            val amp = if (caps.hasAmplitude) amplitudeFor(band) else VibrationEffect.DEFAULT_AMPLITUDE
-            val pulses = (PATTERN_MS / (on + off)).toInt().coerceAtLeast(1)
-            bandMs[band] = pulses * (on + off)
-            VibrationEffect.createWaveform(
-                LongArray(pulses * 2) { if (it % 2 == 0) on else off },
-                IntArray(pulses * 2) { if (it % 2 == 0) amp else 0 },
-                -1)
+            bandMs[band] = HapticPatterns.trainMs(band, cfg)
+            val amplitudes = HapticPatterns.bandAmplitudes(band, cfg)
+            // A motor without amplitude control is simply on or off.
+            if (!caps.hasAmplitude) {
+                for (i in amplitudes.indices) if (amplitudes[i] > 0) amplitudes[i] = VibrationEffect.DEFAULT_AMPLITUDE
+            }
+            VibrationEffect.createWaveform(HapticPatterns.bandTimings(band, cfg), amplitudes, -1)
         }
     }
 
@@ -142,24 +143,9 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
         if (Build.VERSION.SDK_INT >= 33 && a != null) v.vibrate(effect, a) else v.vibrate(effect)
     }
 
-    private fun amplitudeFor(band: Int): Int {
-        // 60, 110, 170, 255 for bands 1 to 4; spread evenly if the band count is ever changed.
-        if (bandCount == 4) return AMPLITUDES[band - 1]
-        return (60 + (255 - 60) * (band - 1) / maxOf(1, bandCount - 1)).coerceIn(1, 255)
-    }
-
-    private fun offMsFor(band: Int): Long {
-        // 240, 140, 80, 40 ms of silence after each 20 ms pulse for bands 1 to 4.
-        if (bandCount == 4) return OFF_MS[band - 1]
-        return (240L - 200L * (band - 1) / maxOf(1, bandCount - 1)).coerceAtLeast(40L)
-    }
-
     private companion object {
         const val UNKNOWN = -1
-        const val PATTERN_MS = 8000L
         const val RENEW_EARLY_MS = 120L
         const val EDGE_MS = 70L
-        val AMPLITUDES = intArrayOf(60, 110, 170, 255)
-        val OFF_MS = longArrayOf(240L, 140L, 80L, 40L)
     }
 }
