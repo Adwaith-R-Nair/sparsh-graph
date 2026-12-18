@@ -5,10 +5,13 @@ import android.media.AudioAttributes
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.accessibility.AccessibilityManager
 import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.trace.HapticPatterns
 import app.sparsh.graph.core.trace.HapticSequencer
@@ -84,6 +87,21 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
 
     private val timers: Array<Runnable> = Array(HapticSequencer.TIMER_COUNT) { t -> Runnable { seq.onTimer(t) } }
 
+    private var suppressedCheckedMs = Long.MIN_VALUE / 2
+    private var suppressedCached = false
+
+    /** Battery saver with no accessibility service running: checked at most once a second, so it is cheap to read. */
+    override val likelySuppressed: Boolean
+        get() {
+            if (vib == null) return false
+            val now = SystemClock.uptimeMillis()
+            if (now - suppressedCheckedMs >= 1000L) {
+                suppressedCheckedMs = now
+                suppressedCached = vibrationLikelySuppressed(app)
+            }
+            return suppressedCached
+        }
+
     override fun setBand(band: Int, eventTimeMs: Long) {
         if (vib != null) seq.setBand(band)
     }
@@ -124,6 +142,26 @@ class HapticRenderer(context: Context, cfg: TraceConfig = TraceConfig()) : Hapti
         else {
             @Suppress("DEPRECATION")   // the only overload on Android 12 that carries a usage
             v.vibrate(effect, audioAttrs)
+        }
+    }
+
+    companion object {
+        /**
+         * True when the system is probably dropping this app's vibration without telling it: battery
+         * saver is on and no accessibility service (TalkBack or any other) is running. Battery saver
+         * switches vibration off and Android exempts it only while an accessibility service is enabled.
+         * It is a guess from two public flags: phone makers change the battery saver rules, and a false
+         * "yes" only adds an audible tick, so it leans towards yes. Check on the phone that will be used.
+         */
+        fun vibrationLikelySuppressed(context: Context): Boolean {
+            return try {
+                val app = context.applicationContext
+                val saver = app.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+                val a11y = app.getSystemService(AccessibilityManager::class.java)?.isEnabled == true
+                saver && !a11y
+            } catch (e: RuntimeException) {
+                false
+            }
         }
     }
 }

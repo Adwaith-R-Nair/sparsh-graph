@@ -20,6 +20,12 @@ data class HapticCaps(val hasVibrator: Boolean, val hasAmplitude: Boolean, val h
 
 interface HapticOut {
     val caps: HapticCaps
+    /**
+     * True when the phone has a motor but the system is probably dropping the vibration right now
+     * (battery saver with no accessibility service running). Cheap to read. The engine then adds the
+     * audible cue it uses on phones with no motor; the screen can read it to tell the student.
+     */
+    val likelySuppressed: Boolean get() = false
     /** May be called on every event; talks to the system only when the band changes, and not more often than once a pulse. */
     fun setBand(band: Int, eventTimeMs: Long)
     /** Plays the general cue (two pulses), then re-issues the current band by itself. */

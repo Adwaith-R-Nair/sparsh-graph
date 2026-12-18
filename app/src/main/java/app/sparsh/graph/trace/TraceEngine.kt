@@ -222,8 +222,10 @@ class TraceEngine(private val tone: ToneOut, private val haptic: HapticOut,
         tone.gain = if (inside) frame.gain else 0f
 
         val band = frame.band
-        // Audio-only phones get a soft tick on reaching the line instead of a vibration.
-        if (band == maxBand && lastBand < maxBand && !haptic.caps.hasVibrator) tone.blip(true)
+        // Audio-only phones get a soft tick on reaching the line instead of a vibration. So does a phone
+        // whose vibration the system is probably dropping (battery saver with no accessibility service).
+        if (band == maxBand && lastBand < maxBand &&
+            (!haptic.caps.hasVibrator || haptic.likelySuppressed)) tone.blip(true)
         haptic.setBand(band, eventTimeMs)
         lastBand = band
 

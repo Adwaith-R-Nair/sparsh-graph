@@ -31,6 +31,7 @@ class TraceEngineTest {
 
     private class FakeHaptic(vibrator: Boolean = true) : HapticOut {
         override val caps = HapticCaps(vibrator, vibrator, vibrator)
+        override var likelySuppressed = false
         var band = 0
         var landmarks = 0
         var stops = 0
@@ -266,6 +267,28 @@ class TraceEngineTest {
         assertEquals(listOf(true), t.blips)
         e.onFinger(x + 1f, y, 20L, true)
         assertEquals(1, t.blips.size)
+    }
+
+    @Test fun aPhoneWhoseVibrationIsLikelySuppressedGetsTheSameTick() {
+        val t = FakeTone()
+        val h = FakeHaptic(vibrator = true)
+        val e = TraceEngine(t, h)
+        e.attach(FakeScenes.lineThroughZero(), 2000, 1000, 400f, 400f, 400, 2.5f)
+        val q = e.prepared!!
+        val x = q.xPx(0.5f)
+        val y = q.yPx(0.5f)
+        // Vibration works: reaching the line is felt, so no tick.
+        e.onFinger(x, y - 20f * q.pxPerMm, 0L, true)
+        e.onFinger(x, y, 10L, true)
+        assertTrue(t.blips.isEmpty())
+        e.onFinger(x, y, 20L, false)
+        // Battery saver came on: the motor is still there but the system drops the vibration.
+        h.likelySuppressed = true
+        e.onFinger(x, y - 20f * q.pxPerMm, 100L, true)
+        assertTrue(t.blips.isEmpty())
+        e.onFinger(x, y, 110L, true)
+        assertEquals(listOf(true), t.blips)
+        assertEquals(4, h.band)   // the band is still sent, in case the guess is wrong
     }
 
     @Test fun eachKindOfLandmarkAsksForItsOwnCue() {

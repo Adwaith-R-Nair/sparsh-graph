@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.view.Display
@@ -57,6 +58,11 @@ object DiagnosticsReport {
                 out += "Cues: timed pulses on every phone (edge 1, peak 2, dip 3, x axis crossing one long buzz)"
                 out += "Vibration usage: " +
                     (if (Build.VERSION.SDK_INT >= 33) "accessibility" else "accessibility, sent as audio attributes (Android 12)")
+                val saver = app.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+                out += "Battery saver: " + yesNo(saver) + ". Vibration likely suppressed: " +
+                    (if (HapticRenderer.vibrationLikelySuppressed(app))
+                        "YES (battery saver is on and no accessibility service is running; an audible tick marks the line instead)"
+                     else "no")
             }
         }
 
