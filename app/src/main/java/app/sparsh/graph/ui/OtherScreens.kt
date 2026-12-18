@@ -77,7 +77,7 @@ fun DiagnosticsScreen(vm: SessionViewModel) {
         val extra = ArrayList<String>()
         extra += "OpenCV loaded: ${SparshApp.openCvLoaded}"
         extra += AppGraph.speech.report
-        extra += "Hindi offline voice: ${AppGraph.speech.hindiOffline}"
+        extra += "Hindi offline voice: ${AppGraph.speech.hindiOffline}; speaking Hindi now: ${AppGraph.speech.speaksHindi}"
         if (vm.stageMillis.isNotEmpty()) extra += "Last extraction (ms): " + vm.stageMillis.entries.joinToString { "${it.key} ${it.value}" }
         val steps = AppGraph.steps.lines()
         if (steps.isNotEmpty()) { extra += "Steps this session: ${steps.size}"; extra += steps.takeLast(40) }

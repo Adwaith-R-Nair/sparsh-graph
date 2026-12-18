@@ -49,6 +49,12 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     private var englishVoice: Voice? = null
     private var pending: Pair<String, String>? = null
     private var counter = 0
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Set by the home screen switch: speak English even when a Hindi voice exists. */
+    @Volatile var preferEnglish: Boolean = false
+    /** True when answers are spoken in Hindi right now. */
+    val speaksHindi: Boolean get() = hindiVoice != null && !preferEnglish
     @Volatile private var lastId = ""
     private val lines = ArrayList<String>()
 
@@ -92,7 +98,7 @@ class TtsSpeechOut(context: Context) : SpeechOut {
 
     override fun speak(hi: String, en: String, interrupt: Boolean) {
         if (!ready) { pending = hi to en; return }
-        val useHindi = hindiVoice != null && hi.isNotBlank()
+        val useHindi = hindiVoice != null && !preferEnglish && hi.isNotBlank()
         val text = if (useHindi) hi else en
         if (text.isBlank()) return
         if (useHindi) tts.voice = hindiVoice
@@ -100,9 +106,17 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         else tts.language = Locale.US
         val id = "u" + (++counter)
         lastId = id
-        val ok = tts.speak(text, if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
         // True from now, not from the engine's later callback, so nothing else starts in the gap.
-        _speaking.value = ok == TextToSpeech.SUCCESS
+        _speaking.value = true
+        val ok = tts.speak(text, if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+        if (ok != TextToSpeech.SUCCESS) {
+            _speaking.value = false
+            _problem.value = "Speech stopped working. Close and reopen the app."
+            return
+        }
+        if (_problem.value != null) _problem.value = null
+        // An engine that never calls back must not leave the tone ducked and the guidance muted for ever.
+        main.postDelayed({ if (lastId == id) _speaking.value = false }, 3000L + 110L * text.length)
     }
 
     override fun stop() {
