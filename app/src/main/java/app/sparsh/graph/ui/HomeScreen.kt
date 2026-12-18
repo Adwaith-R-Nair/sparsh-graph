@@ -1,6 +1,9 @@
 package app.sparsh.graph.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -42,6 +45,18 @@ import app.sparsh.graph.SessionViewModel
 import app.sparsh.graph.capture.PhotoLoader
 import app.sparsh.graph.core.scene.FakeScenes
 
+/**
+ * The camera app writes into a file of ours, so it needs permission for that one file. Android has granted
+ * it without being asked, and its documentation says that will stop; asking for it here works either way.
+ */
+private class TakePictureWithGrant : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent =
+        super.createIntent(context, input).apply {
+            clipData = ClipData.newRawUri("photo", input)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+}
+
 @Composable
 fun HomeScreen(vm: SessionViewModel) {
     val context = LocalContext.current
@@ -53,7 +68,7 @@ fun HomeScreen(vm: SessionViewModel) {
     // One launch at a time: a double tap must not open two cameras.
     var launching by rememberSaveable { mutableStateOf(false) }
     var englishSpeech by rememberSaveable { mutableStateOf(AppGraph.speech.preferEnglish) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+    val camera = rememberLauncherForActivityResult(TakePictureWithGrant()) { ok ->
         launching = false
         val u = cameraUri
         cameraUri = null

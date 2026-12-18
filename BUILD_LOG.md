@@ -50,10 +50,60 @@ Decisions taken while building:
 - Line removal uses a row and column eraser instead of the planned mask subtraction, because ruled
   paper failed with the planned step.
 
+## Sat 19 Dec 2026, 02:30: first runs on Android (an emulator), and review round 1
+
+Still no real phone. Everything in this entry ran on an Android 17 emulator on the laptop (x86_64,
+16 KB memory pages, software graphics, 2 GB of memory, no camera, no real motor, sound switched off).
+An emulator shows that the code runs on Android and what the app asks the system to do. It does not
+show how anything feels or sounds.
+
+What ran, and what was seen:
+
+- The app starts in about 4 seconds from cold and uses about 113 MB of memory.
+- All four bundled test drawings are read by the app's real OpenCV code on Android, with landmarks.
+- The axis number reader (ML Kit, both the Latin and the Devanagari model) loads from the APK and runs
+  with no network permission. First read about 20 seconds on this slow emulator. On the wave drawing
+  it read 5 of 9 x labels and 2 of the y labels, so it proposed x and refused y, which is the gate
+  working as designed.
+- Teacher flow: marks land on numbers the reader found; after typing the two y values and Confirm the
+  app says "The highest point is at x equals 10.3, y equals 19." Before Confirm the same question is
+  answered without any number.
+- The installed app requests one permission: VIBRATE. (The text reading library also asked for
+  ACCESS_NETWORK_STATE; it is now removed as well. The library logs one caught warning and carries on.)
+- A 5 second finger drag starts a low latency audio track and sends band vibrations at three strengths.
+- With the TalkBack screen reader on: the buttons are single, cleanly named items; a double tap acts at
+  once; a one finger drag on the graph arrives as hover events and gives tone, bands and landmark cues.
+  The app's vibrations are ranked above TalkBack's own by Android.
+- 35 on-device screen tests (`app/src/androidTest`) pass on the emulator in 158 seconds.
+- No crash in any run.
+
+Bugs found by running on Android, all fixed:
+
+- Landmark cues were never played. Android refuses a one-shot vibration while a repeating one from the
+  same app is running, and the band patterns were repeating. The vibration log showed every cue as
+  "ignored_for_ongoing". Band patterns are now finite and renewed; the log shows the cues as finished.
+- The status line was painted over by the graph view; the teacher menu was taller than the screen.
+- With a screen reader starting up, Android restarted the speech engine and one sentence was lost.
+  A sentence is now tried again up to three times.
+
+Review round 1: six independent reviewers read the code from different angles (safety of spoken
+numbers, lifecycle, privacy, every button path, vibration and audio, a judge's view) and a second
+reviewer tried to refute each finding. 57 findings, 50 survived. The ones that mattered most:
+
+- A blind student could open the teacher menu alone and confirm numbers nobody had checked. The menu
+  is now behind a sight check: one number to find among three, hidden from screen readers.
+- "Highest point" ignored the ends of the line, so it could name the wrong place and wrong numbers.
+- Questions about the finger used the place the finger left the graph, not where it had been tracing.
+- A failed second read (Fix axes) threw away a graph that was already working.
+- Camera photos of notebook pages stayed in the app's cache. They are now deleted once read.
+- An extra tap cut off an answer; changing page and stopping drawing were silent; Play sound with a
+  finger on the graph said "Listen" and played nothing.
+
 ## Not yet checked on a phone
 
-Nothing has run on a device. Each line below is an assumption until someone ticks it off here with
-the phone model and Android version.
+Nothing has run on a real phone. The emulator runs above cover "does it start, does it crash, what
+does it ask Android to do". Each line below is still an assumption until someone ticks it off here
+with the phone model and Android version.
 
 First run:
 
