@@ -77,6 +77,7 @@ fun axisTapsProblem(taps: List<Offset>, w: Int, h: Int): String? {
 fun FixAxesScreen(vm: SessionViewModel) {
     val photo by vm.photo.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val fixProblem by vm.fixProblem.collectAsStateWithLifecycle()
     val taps = remember { mutableStateListOf<Offset>() }
     val bmp = photo
     if (bmp == null) { LaunchedEffect(Unit) { vm.go(Screen.HOME) }; return }
@@ -115,8 +116,9 @@ fun FixAxesScreen(vm: SessionViewModel) {
                 vm.fixAxes(AxesHint(taps[0].x, taps[0].y, taps[1].x, taps[1].y, taps[2].x, taps[2].y))
             }
             TwoLineButton("Undo last tap", "", Modifier.fillMaxWidth(), enabled = taps.isNotEmpty() && !busy, tag = "fix_undo") { taps.removeAt(taps.lastIndex) }
+            fixProblem?.let { Text(it, color = Warn, fontSize = 14.sp, modifier = Modifier.testTag("fix_problem")) }
             TwoLineButton("Cancel", "", Modifier.fillMaxWidth(), enabled = !busy, tag = "fix_cancel") {
-                vm.go(if (vm.scene.value != null) Screen.TRACE else Screen.HOME)
+                vm.go(if (vm.scene.value != null) Screen.TRACE else if (vm.retake.value != null) Screen.RETAKE else Screen.HOME)
             }
         }
     }
@@ -160,7 +162,8 @@ fun NumbersScreen(vm: SessionViewModel) {
     val photo by vm.photo.collectAsStateWithLifecycle()
     val scene by vm.scene.collectAsStateWithLifecycle()
     val proposal by vm.proposal.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
+    // Reading the axis numbers does not lock the screen: the teacher can type, or leave, while it runs.
+    val busy by vm.readingTicks.collectAsStateWithLifecycle()
     val bmp = photo
     val s = scene
     if (bmp == null || s == null) { LaunchedEffect(Unit) { vm.go(Screen.HOME) }; return }
@@ -332,14 +335,14 @@ fun NumbersScreen(vm: SessionViewModel) {
             if (warn) Text(
                 "These values do not match what the app read on the paper. Check the marks and the values once more.",
                 fontSize = 13.sp, color = Warn, modifier = Modifier.testTag("numbers_warning"))
-            TwoLineButton("Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null && !busy,
+            TwoLineButton("Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null,
                 strong = true, tag = "numbers_confirm") {
                 vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1)
             }
-            TwoLineButton("Shape only, no numbers", "केवल आकार", Modifier.fillMaxWidth(), enabled = !busy, tag = "numbers_shape_only") { vm.keepShapeOnly() }
+            TwoLineButton("Shape only, no numbers", "केवल आकार", Modifier.fillMaxWidth(), tag = "numbers_shape_only") { vm.keepShapeOnly() }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.weight(1f), enabled = !busy, tag = "numbers_fix_axes") { vm.go(Screen.FIX_AXES) }
-                TwoLineButton("Back", "वापस", Modifier.weight(1f), enabled = !busy, tag = "numbers_back") { vm.go(Screen.TRACE) }
+                TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.weight(1f), tag = "numbers_fix_axes") { vm.go(Screen.FIX_AXES) }
+                TwoLineButton("Back", "वापस", Modifier.weight(1f), tag = "numbers_back") { vm.go(Screen.TRACE) }
             }
         }
     }

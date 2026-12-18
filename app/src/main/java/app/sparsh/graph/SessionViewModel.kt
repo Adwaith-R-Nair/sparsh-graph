@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS }
 
@@ -32,6 +33,11 @@ enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS }
 data class Spoken(val hi: String, val en: String)
 
 class SessionViewModel(app: Application) : AndroidViewModel(app) {
+    private companion object {
+        /** Reading axis numbers takes a second or two on a phone; the first run on a slow device took about 20 s. */
+        const val TICK_READ_LIMIT_MS = 40_000L
+    }
+
     private val _screen = MutableStateFlow(Screen.HOME)
     val screen: StateFlow<Screen> = _screen
     private val _scene = MutableStateFlow<Scene?>(null)
@@ -51,6 +57,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     val spoken: StateFlow<Spoken?> = _spoken
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice
+    /** True while the axis numbers are being read. Separate from [busy]: the teacher can type meanwhile. */
+    private val _readingTicks = MutableStateFlow(false)
+    val readingTicks: StateFlow<Boolean> = _readingTicks
+    /** Why the last Fix axes attempt changed nothing, shown on that screen. */
+    private val _fixProblem = MutableStateFlow<String?>(null)
+    val fixProblem: StateFlow<String?> = _fixProblem
 
     @Volatile var stageMillis: Map<String, Long> = emptyMap()
         private set
@@ -64,7 +76,15 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
 
-    fun go(s: Screen) { _screen.value = s }
+    /**
+     * Moves to another screen. Ignored while a photo is being read: the read ends by choosing the screen
+     * itself, and a screen change in between would let its result land under a student's finger.
+     */
+    fun go(s: Screen) {
+        if (_busy.value) return
+        if (s != Screen.FIX_AXES) _fixProblem.value = null
+        _screen.value = s
+    }
     fun notice(text: String?) { _notice.value = text }
 
     fun setScene(s: Scene) { _scene.value = s }
@@ -80,7 +100,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _screen.value = Screen.TRACE
     }
 
-    fun loadUri(uri: Uri) = loadWith("photo") { PhotoLoader.load(getApplication(), uri) }
+    /** Gallery photos are read in place. A camera photo is the app's own temporary file and is deleted once read. */
+    fun loadUri(uri: Uri, deleteAfter: Boolean = false) = loadWith("photo") {
+        try { PhotoLoader.load(getApplication(), uri) }
+        finally { if (deleteAfter) discard(uri) }
+    }
+
+    /** Removes a camera file the app made. A photo of a child's notebook page must not stay on the phone. */
+    fun discard(uri: Uri) {
+        try { getApplication<Application>().contentResolver.delete(uri, null, null) } catch (e: Exception) { }
+    }
     fun loadSample(name: String) = loadWith("sample $name") { PhotoLoader.loadAsset(getApplication(), "samples/$name") }
 
     private fun loadWith(what: String, decode: () -> Bitmap) {
@@ -125,6 +154,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun extract(bmp: Bitmap, hint: AxesHint?) {
+        _fixProblem.value = null
         if (!SparshApp.openCvLoaded) {
             clearGraph()
             _photo.value = bmp
@@ -146,6 +176,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 _screen.value = Screen.TRACE
             }
             is ExtractResult.Retake -> {
+                if (hint != null && _scene.value != null) {
+                    // Fix axes on a graph that already works: a failed second read must not throw the good graph away.
+                    _fixProblem.value = "With those three points the curve could not be read (${r.reason.name.lowercase().replace('_', ' ')}). The graph is unchanged. Try again or cancel."
+                    log("vision", "fix axes changed nothing", r.reason.name)
+                    return
+                }
                 clearGraph()
                 _photo.value = r.displayPhoto ?: bmp
                 _retake.value = r.reason
@@ -166,26 +202,31 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun proposeTicks() {
         val bmp = _photo.value ?: return
         val s = _scene.value ?: return
-        if (_busy.value) return
+        if (_readingTicks.value) return
         viewModelScope.launch {
-            _busy.value = true
+            _readingTicks.value = true
+            var p = AxisProposal(null, null)
             try {
-                val p = withContext(Dispatchers.Default) { AppGraph.ticks.propose(bmp, s.frame) }
-                _proposal.value = p
-                _gateReason.value = when {
-                    p.x == null || p.y == null -> GateReason.TOO_FEW_TICKS
-                    !p.x.candidate || !p.y.candidate -> GateReason.TICKS_INCONSISTENT
-                    else -> GateReason.NOT_CONFIRMED
-                }
-                log("vision", "read axis numbers as a proposal", "x ticks ${p.x?.ticks?.size ?: 0}, y ticks ${p.y?.ticks?.size ?: 0}")
+                // A reader that never answers must not hold the screen for ever.
+                p = withTimeoutOrNull(TICK_READ_LIMIT_MS) {
+                    withContext(Dispatchers.Default) { AppGraph.ticks.propose(bmp, s.frame) }
+                } ?: AxisProposal(null, null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _proposal.value = AxisProposal(null, null)
-                _gateReason.value = GateReason.TOO_FEW_TICKS
+                log("vision", "reading axis numbers failed", e.javaClass.simpleName)
             } finally {
-                _busy.value = false
+                _readingTicks.value = false
             }
+            // The graph may have been replaced while the reader ran: a proposal for another frame is dropped.
+            if (_photo.value !== bmp || _scene.value?.frame?.plotPx != s.frame.plotPx) return@launch
+            _proposal.value = p
+            if (_scene.value?.state != SceneState.VERIFIED) _gateReason.value = when {
+                p.x == null || p.y == null -> GateReason.TOO_FEW_TICKS
+                !p.x.candidate || !p.y.candidate -> GateReason.TICKS_INCONSISTENT
+                else -> GateReason.NOT_CONFIRMED
+            }
+            log("vision", "read axis numbers as a proposal", "x ticks ${p.x?.ticks?.size ?: 0}, y ticks ${p.y?.ticks?.size ?: 0}")
         }
     }
 
@@ -205,6 +246,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun keepShapeOnly() {
         val s = _scene.value ?: return
         _scene.value = s.copy(frame = s.frame.copy(xAxis = null, yAxis = null), state = SceneState.SHAPE_ONLY)
+        _spoken.value = null      // the last sentence may hold numbers that are no longer allowed
         if (_gateReason.value != GateReason.TOO_FEW_TICKS && _gateReason.value != GateReason.TICKS_INCONSISTENT) {
             _gateReason.value = GateReason.NOT_CONFIRMED
         }

@@ -29,6 +29,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
+        // Android may end the app in the background and bring it back with nothing loaded. A student who was
+        // tracing is then on the teacher's home screen without knowing it, so say so once.
+        if (savedInstanceState?.getBoolean(KEY_GRAPH_OPEN) == true && vm.scene.value == null) {
+            AppGraph.speech.speak("ग्राफ़ बंद हो गया है। फ़ोन अपने शिक्षक को दीजिए।", "The graph has closed. Please give the phone to your teacher.")
+        }
         setContent {
             SparshTheme {
                 val screen by vm.screen.collectAsStateWithLifecycle()
@@ -36,7 +41,10 @@ class MainActivity : ComponentActivity() {
                     when (screen) {
                         Screen.HOME -> HomeScreen(vm)
                         Screen.TRACE -> TraceScreen(vm)
-                        Screen.FIX_AXES -> { BackHandler { vm.go(if (vm.scene.value != null) Screen.TRACE else Screen.HOME) }; FixAxesScreen(vm) }
+                        Screen.FIX_AXES -> {
+                            BackHandler { vm.go(if (vm.scene.value != null) Screen.TRACE else if (vm.retake.value != null) Screen.RETAKE else Screen.HOME) }
+                            FixAxesScreen(vm)
+                        }
                         Screen.NUMBERS -> { BackHandler { vm.go(Screen.TRACE) }; NumbersScreen(vm) }
                         Screen.RETAKE -> { BackHandler { vm.go(Screen.HOME) }; RetakeScreen(vm) }
                         Screen.DIAGNOSTICS -> { BackHandler { vm.go(Screen.HOME) }; DiagnosticsScreen(vm) }
@@ -45,6 +53,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_GRAPH_OPEN, vm.scene.value != null && vm.screen.value == Screen.TRACE)
+    }
+
+    private companion object { const val KEY_GRAPH_OPEN = "graph_open" }
 
     override fun onDestroy() {
         if (isFinishing) AppGraph.speech.stop()
