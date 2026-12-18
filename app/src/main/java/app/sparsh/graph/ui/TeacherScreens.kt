@@ -46,6 +46,7 @@ import app.sparsh.graph.Screen
 import app.sparsh.graph.SessionViewModel
 import app.sparsh.graph.core.gate.ScaleGate
 import app.sparsh.graph.core.qa.Phrases
+import app.sparsh.graph.core.scene.AxisCal
 import app.sparsh.graph.core.scene.FrameMath
 import app.sparsh.graph.vision.AxesHint
 
@@ -122,133 +123,223 @@ fun FixAxesScreen(vm: SessionViewModel) {
 }
 
 /**
- * A typed axis value. A comma is taken as a decimal point only when it is the only separator; "1,000" and
- * "1,00,000" are refused instead of being read as 1.
+ * A typed axis value. A comma is taken as a decimal point only when it is the only separator. "1,000" and
+ * "1,00,000" are refused instead of being read as 1; "0,125" is a decimal because nothing can be thousands of 0.
  */
 fun parseAxisValue(text: String): Double? {
     var t = text.trim().replace('\u2212', '-')
     if (t.isEmpty()) return null
     if (',' in t) {
         if (t.count { it == ',' } != 1 || '.' in t) return null
+        val before = t.substringBefore(',').trimStart('-', '+')
         val after = t.substringAfter(',')
-        if (after.length == 3 && after.all { it.isDigit() }) return null   // looks like a thousands separator
+        val wholeIsZero = before.isEmpty() || before.all { it == '0' }
+        if (after.length == 3 && after.all { it.isDigit() } && !wholeIsZero) return null   // looks like thousands
         t = t.replace(',', '.')
     }
     return t.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
 
-/** The teacher checks or types the axis values. Only after Confirm are numbers ever spoken. */
+/** One mark on an axis: where it sits (working pixels along the axis) and the value typed for it. */
+private class Mark(pos: Float, text: String) {
+    var pos by mutableStateOf(pos)
+    var text by mutableStateOf(text)
+}
+
+/** A value shown in a field: short, but never rounded so far that it changes. */
+private fun fieldText(v: Float): String =
+    v.toBigDecimal().setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+
+/**
+ * The teacher gives the value of two marks on each axis. The marks start on numbers the app read on the
+ * paper, so the teacher types what is written there, not a value at some edge. Only after Confirm are
+ * numbers ever spoken.
+ */
 @Composable
 fun NumbersScreen(vm: SessionViewModel) {
     val photo by vm.photo.collectAsStateWithLifecycle()
     val scene by vm.scene.collectAsStateWithLifecycle()
     val proposal by vm.proposal.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val reason by vm.gateReason.collectAsStateWithLifecycle()
     val bmp = photo
     val s = scene
     if (bmp == null || s == null) { LaunchedEffect(Unit) { vm.go(Screen.HOME) }; return }
     val f = s.frame
-    // Show a value with the precision its own axis needs, so a prefilled 0.125 is not shown as 0.13.
-    fun show(v: Double, other: Double): String {
-        val span = kotlin.math.abs(other - v)
-        return if (span >= 2.0) Phrases.number(v, span) else v.toBigDecimal().setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-    }
-    var x0 by remember { mutableStateOf(f.xAxis?.let { show(it.valueAt0, it.valueAt1) } ?: "") }
-    var x1 by remember { mutableStateOf(f.xAxis?.let { show(it.valueAt1, it.valueAt0) } ?: "") }
-    var y0 by remember { mutableStateOf(f.yAxis?.let { show(it.valueAt0, it.valueAt1) } ?: "") }
-    var y1 by remember { mutableStateOf(f.yAxis?.let { show(it.valueAt1, it.valueAt0) } ?: "") }
+    val box = f.plotPx
+    val axesFound = f.xAxisYN != null && f.yAxisXN != null
+
+    // Marks start a fifth of the way in from each end of the plot; the tick reader moves them onto numbers it read.
+    val w = box.right - box.left
+    val h = box.bottom - box.top
+    val x1 = remember(box) { Mark(box.left + 0.2f * w, "") }
+    val x2 = remember(box) { Mark(box.right - 0.2f * w, "") }
+    val y1 = remember(box) { Mark(box.bottom - 0.2f * h, "") }      // y1 is the lower mark
+    val y2 = remember(box) { Mark(box.top + 0.2f * h, "") }
+    var moving by remember { mutableStateOf<String?>(null) }
+    var placedByReader by remember(box) { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { if (proposal == null) vm.proposeTicks() }
     LaunchedEffect(proposal) {
         val p = proposal ?: return@LaunchedEffect
-        p.x?.takeIf { it.candidate }?.let { fit ->
-            val cal = ScaleGate.propose(fit, f.plotPx, isX = true)
-            if (x0.isEmpty() && x1.isEmpty()) { x0 = show(cal.valueAt0, cal.valueAt1); x1 = show(cal.valueAt1, cal.valueAt0) }
+        if (placedByReader) return@LaunchedEffect
+        placedByReader = true
+        // A mark goes onto a number the reader found, because that is a place the teacher can read a value off.
+        // The value itself is prefilled only when the numbers on that axis agree with each other.
+        p.x?.takeIf { it.ticks.size >= 2 }?.let { fit ->
+            val a = fit.ticks.first(); val b = fit.ticks.last()
+            if (x1.text.isBlank() && x2.text.isBlank()) {
+                x1.pos = a.cx.coerceIn(box.left, box.right); x2.pos = b.cx.coerceIn(box.left, box.right)
+                if (fit.candidate) { x1.text = fieldText(a.value); x2.text = fieldText(b.value) }
+            }
         }
-        p.y?.takeIf { it.candidate }?.let { fit ->
-            val cal = ScaleGate.propose(fit, f.plotPx, isX = false)
-            if (y0.isEmpty() && y1.isEmpty()) { y0 = show(cal.valueAt0, cal.valueAt1); y1 = show(cal.valueAt1, cal.valueAt0) }
+        p.y?.takeIf { it.ticks.size >= 2 }?.let { fit ->
+            val low = fit.ticks.last(); val high = fit.ticks.first()       // ticks are sorted by row, top first
+            if (y1.text.isBlank() && y2.text.isBlank()) {
+                y1.pos = low.cy.coerceIn(box.top, box.bottom); y2.pos = high.cy.coerceIn(box.top, box.bottom)
+                if (fit.candidate) { y1.text = fieldText(low.value); y2.text = fieldText(high.value) }
+            }
         }
     }
-    val vx0 = parseAxisValue(x0); val vx1 = parseAxisValue(x1)
-    val vy0 = parseAxisValue(y0); val vy1 = parseAxisValue(y1)
+
+    val vx1 = parseAxisValue(x1.text); val vx2 = parseAxisValue(x2.text)
+    val vy1 = parseAxisValue(y1.text); val vy2 = parseAxisValue(y2.text)
+    val xCal = if (vx1 != null && vx2 != null) ScaleGate.fromMarks(x1.pos, vx1, x2.pos, vx2, box.left, box.right) else null
+    val yCal = if (vy1 != null && vy2 != null) ScaleGate.fromMarks(y1.pos, vy1, y2.pos, vy2, box.bottom, box.top) else null
     val problem = when {
-        listOf(x0, x1, y0, y1).any { it.isBlank() } -> "Fill in all four values, or choose Shape only."
-        vx0 == null || vx1 == null || vy0 == null || vy1 == null -> "The value marked in red is not a number."
-        vx0 == vx1 -> "The two x values must be different."
-        vy0 == vy1 -> "The two y values must be different."
+        !axesFound -> "No axes were found on this photo, so numbers cannot be set. Use Fix axes first, or keep the shape only."
+        listOf(x1, x2, y1, y2).any { it.text.isBlank() } -> "Type the number written at each of the four marks, or choose Shape only."
+        vx1 == null || vx2 == null || vy1 == null || vy2 == null -> "The value marked in red is not a number."
+        vx1 == vx2 -> "The two x marks need different values."
+        vy1 == vy2 -> "The two y marks need different values."
+        xCal == null -> "The two x marks are too close together. Move one of them."
+        yCal == null -> "The two y marks are too close together. Move one of them."
+        !ScaleGate.growsTheUsualWay(xCal) -> "x must grow to the right. Check which value belongs to which x mark."
+        !ScaleGate.growsTheUsualWay(yCal) -> "y must grow upwards. Check which value belongs to which y mark."
         else -> null
     }
+    // A second opinion: what the app read on the paper, when it read enough to form one.
+    fun disagrees(cal: AxisCal?, fit: app.sparsh.graph.core.gate.AxisFit?, isX: Boolean): Boolean {
+        if (cal == null || fit == null || !fit.candidate) return false
+        val read = ScaleGate.propose(fit, box, isX)
+        val span = kotlin.math.abs(cal.valueAt1 - cal.valueAt0)
+        return kotlin.math.abs(read.valueAt0 - cal.valueAt0) > 0.1 * span || kotlin.math.abs(read.valueAt1 - cal.valueAt1) > 0.1 * span
+    }
+    val warn = problem == null && (disagrees(xCal, proposal?.x, true) || disagrees(yCal, proposal?.y, false))
+
     val d = LocalDensity.current
     val line = with(d) { 2.dp.toPx() }
-    val mark = with(d) { 8.dp.toPx() }
+    val badge = with(d) { 11.dp.toPx() }
+    val measurer = rememberTextMeasurer()
+    val xAxisRow = f.xAxisYN?.let { FrameMath.row(f, it) } ?: box.bottom
+    val yAxisCol = f.yAxisXN?.let { FrameMath.col(f, it) } ?: box.left
 
     Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            PhotoCanvas(bmp) { fit ->
-                val l = fit.x(FrameMath.photoX(f, f.plotPx.left)); val r = fit.x(FrameMath.photoX(f, f.plotPx.right))
-                val t = fit.y(FrameMath.photoY(f, f.plotPx.top)); val b = fit.y(FrameMath.photoY(f, f.plotPx.bottom))
-                drawRect(Color.Black, Offset(l, t), Size(r - l, b - t), style = Stroke(line * 2.2f))
-                drawRect(Sun, Offset(l, t), Size(r - l, b - t), style = Stroke(line))
+        Box(Modifier.weight(1f).fillMaxHeight().testTag("numbers_canvas")) {
+            PhotoCanvas(bmp, onTap = { p ->
+                // A tap moves the chosen mark along its own axis. Photo pixels become working pixels.
+                when (moving) {
+                    "x1" -> x1.pos = (p.x * f.workScale).coerceIn(box.left, box.right)
+                    "x2" -> x2.pos = (p.x * f.workScale).coerceIn(box.left, box.right)
+                    "y1" -> y1.pos = (p.y * f.workScale).coerceIn(box.top, box.bottom)
+                    "y2" -> y2.pos = (p.y * f.workScale).coerceIn(box.top, box.bottom)
+                }
+                moving = null
+            }) { fit ->
+                fun sx(col: Float) = fit.x(FrameMath.photoX(f, col))
+                fun sy(row: Float) = fit.y(FrameMath.photoY(f, row))
+                drawRect(Color.Black, Offset(sx(box.left), sy(box.top)), Size(sx(box.right) - sx(box.left), sy(box.bottom) - sy(box.top)), style = Stroke(line * 2.2f))
+                drawRect(Sun, Offset(sx(box.left), sy(box.top)), Size(sx(box.right) - sx(box.left), sy(box.bottom) - sy(box.top)), style = Stroke(line))
+                // Numbers the reader found: a ring where they agree, a square on the one that does not fit.
                 val p = proposal
                 listOfNotNull(p?.x, p?.y).forEach { axis ->
                     axis.ticks.forEachIndexed { i, tick ->
-                        val c = Offset(fit.x(FrameMath.photoX(f, tick.cx)), fit.y(FrameMath.photoY(f, tick.cy)))
-                        val bad = !axis.candidate && i == axis.worstTick
-                        if (bad) {
-                            // A doubtful tick is a square, not only another colour.
-                            val box = Rect(c - Offset(mark, mark), c + Offset(mark, mark))
-                            drawRect(Color.Black, box.topLeft, box.size, style = Stroke(line * 2.2f))
-                            drawRect(Warn, box.topLeft, box.size, style = Stroke(line))
+                        val c = Offset(sx(tick.cx), sy(tick.cy))
+                        val r = badge * 0.8f
+                        if (!axis.candidate && i == axis.worstTick) {
+                            drawRect(Color.Black, c - Offset(r, r), Size(2 * r, 2 * r), style = Stroke(line * 2.2f))
+                            drawRect(Warn, c - Offset(r, r), Size(2 * r, 2 * r), style = Stroke(line))
                         } else {
-                            drawCircle(Color.Black, mark, c, style = Stroke(line * 2.2f))
-                            drawCircle(Sky, mark, c, style = Stroke(line))
+                            drawCircle(Color.Black, r, c, style = Stroke(line * 2.2f))
+                            drawCircle(Sky, r, c, style = Stroke(line))
                         }
                     }
+                }
+                fun mark(name: String, at: Offset, from: Offset, to: Offset) {
+                    val hot = moving == name
+                    edgedLine(if (hot) Warn else Sun, from, to, line * 1.5f)
+                    drawCircle(Color.Black, badge * 1.2f, at)
+                    drawCircle(if (hot) Warn else Sun, badge, at)
+                    val label = measurer.measure(name, TextStyle(color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                    drawText(label, topLeft = at - Offset(label.size.width / 2f, label.size.height / 2f))
+                }
+                val reach = badge * 2.6f
+                for ((name, m) in listOf("x1" to x1, "x2" to x2)) {
+                    val on = Offset(sx(m.pos), sy(xAxisRow))
+                    mark(name, on - Offset(0f, reach), on - Offset(0f, reach), on + Offset(0f, badge))
+                }
+                for ((name, m) in listOf("y1" to y1, "y2" to y2)) {
+                    val on = Offset(sx(yAxisCol), sy(m.pos))
+                    mark(name, on + Offset(reach, 0f), on + Offset(reach, 0f), on - Offset(badge, 0f))
                 }
             }
         }
         Column(
-            Modifier.width(310.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+            Modifier.width(320.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Check the numbers (teacher)", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("The yellow box is the plot. Type the axis value at each edge of the yellow box, not the first and last numbers written on the paper.", fontSize = 13.sp)
-            if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator(Modifier.size(22.dp)); Text("Reading the axis numbers...", fontSize = 13.sp)
-            } else if (proposal != null && (proposal?.x?.candidate != true || proposal?.y?.candidate != true)) {
-                Text("Not read reliably: ${reason.en}. Please type the values.", fontSize = 13.sp, color = Warn)
-            } else if (proposal != null) {
-                Text("These values were read from the photo by the app. Check them against the paper before confirming.", fontSize = 13.sp, color = Sun)
+            Text("Check the numbers (teacher)", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            when {
+                moving != null -> Text("Now tap the photo where mark $moving should be.", fontSize = 13.sp, color = Warn)
+                busy -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp)); Text("Reading the numbers on the paper...", fontSize = 13.sp)
+                }
+                else -> Text(
+                    "Type the number written on the paper at each yellow mark. If a mark is not on a number, " +
+                        "choose it under Move, then tap the right place on the photo.",
+                    fontSize = 13.sp)
             }
             @Composable
-            fun field(value: String, set: (String) -> Unit, label: String, tag: String, m: Modifier, last: Boolean = false) {
+            fun field(name: String, m: Mark, tag: String, mod: Modifier, last: Boolean = false) {
                 OutlinedTextField(
-                    value, set, m.testTag(tag), label = { Text(label) }, singleLine = true,
-                    isError = value.isNotBlank() && parseAxisValue(value) == null,
+                    m.text, { m.text = it }, mod.testTag(tag), singleLine = true,
+                    label = { Text("Value at $name") },
+                    isError = m.text.isNotBlank() && parseAxisValue(m.text) == null,
                     // Text, not a number pad: number pads on some phones have no minus key.
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = if (last) ImeAction.Done else ImeAction.Next))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                field(x0, { x0 = it }, "x at left edge", "field_x0", Modifier.weight(1f))
-                field(x1, { x1 = it }, "x at right edge", "field_x1", Modifier.weight(1f))
+                field("x1", x1, "field_x0", Modifier.weight(1f)); field("x2", x2, "field_x1", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                field(y0, { y0 = it }, "y at bottom edge", "field_y0", Modifier.weight(1f))
-                field(y1, { y1 = it }, "y at top edge", "field_y1", Modifier.weight(1f), last = true)
+                field("y1", y1, "field_y0", Modifier.weight(1f)); field("y2", y2, "field_y1", Modifier.weight(1f), last = true)
+            }
+            // Moving a mark is two deliberate steps, so a stray touch on the photo cannot change the scale.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Move:", fontSize = 13.sp)
+                for (name in listOf("x1", "x2", "y1", "y2")) {
+                    TwoLineButton(name, "", Modifier.weight(1f), enabled = !busy, armed = moving == name, tag = "move_$name") {
+                        moving = if (moving == name) null else name
+                    }
+                }
             }
             // One line that is always there, so the layout does not jump while typing.
-            Text(
-                problem ?: "The student will hear numbers on this scale: x from ${x0.trim()} to ${x1.trim()}, y from ${y0.trim()} to ${y1.trim()}.",
-                fontSize = 13.sp, color = if (problem != null) Warn else Color.White, modifier = Modifier.testTag("numbers_summary"))
+            val summary = problem ?: run {
+                val xs = xCal!!; val ys = yCal!!
+                val xr = xs.valueAt1 - xs.valueAt0; val yr = ys.valueAt1 - ys.valueAt0
+                "The student will hear numbers on this scale. Across the yellow box: x from ${Phrases.number(xs.valueAt0, xr)} to " +
+                    "${Phrases.number(xs.valueAt1, xr)}, y from ${Phrases.number(ys.valueAt0, yr)} to ${Phrases.number(ys.valueAt1, yr)}."
+            }
+            Text(summary, fontSize = 13.sp, color = if (problem != null) Warn else Color.White, modifier = Modifier.testTag("numbers_summary"))
+            if (warn) Text(
+                "These values do not match what the app read on the paper. Check the marks and the values once more.",
+                fontSize = 13.sp, color = Warn, modifier = Modifier.testTag("numbers_warning"))
             TwoLineButton("Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null && !busy,
                 strong = true, tag = "numbers_confirm") {
-                vm.confirmNumbers(vx0!!, vx1!!, vy0!!, vy1!!)
+                vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1)
             }
             TwoLineButton("Shape only, no numbers", "केवल आकार", Modifier.fillMaxWidth(), enabled = !busy, tag = "numbers_shape_only") { vm.keepShapeOnly() }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TwoLineButton("Fix axes", "", Modifier.weight(1f), enabled = !busy, tag = "numbers_fix_axes") { vm.go(Screen.FIX_AXES) }
-                TwoLineButton("Back", "", Modifier.weight(1f), enabled = !busy, tag = "numbers_back") { vm.go(Screen.TRACE) }
+                TwoLineButton("Fix axes", "अक्ष बताइए", Modifier.weight(1f), enabled = !busy, tag = "numbers_fix_axes") { vm.go(Screen.FIX_AXES) }
+                TwoLineButton("Back", "वापस", Modifier.weight(1f), enabled = !busy, tag = "numbers_back") { vm.go(Screen.TRACE) }
             }
         }
     }

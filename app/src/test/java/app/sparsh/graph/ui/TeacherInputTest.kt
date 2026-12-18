@@ -17,6 +17,8 @@ class TeacherInputTest {
     @Test fun aSingleCommaIsADecimalPoint() {
         assertEquals(2.5, parseAxisValue("2,5")!!, 0.0)
         assertEquals(0.25, parseAxisValue("0,25")!!, 0.0)
+        assertEquals("nothing can be thousands of zero", 0.125, parseAxisValue("0,125")!!, 0.0)
+        assertEquals(-0.125, parseAxisValue("-0,125")!!, 0.0)
     }
 
     @Test fun thousandsSeparatorsAreRefusedNotMisread() {

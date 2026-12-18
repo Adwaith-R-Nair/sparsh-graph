@@ -103,4 +103,40 @@ class ScaleGateTest {
         assertNull(TickText.parse("1,5"))
         assertNull(TickText.parse(""))
     }
+
+    // Two marks the teacher gave values to: x marks at columns 300 and 900 read 2 and 12, plot from 180 to 1020.
+    @Test fun twoMarksGiveTheScaleAtThePlotEdges() {
+        val cal = ScaleGate.fromMarks(300f, 2.0, 900f, 12.0, 180f, 1020f)!!
+        assertEquals(0.0, cal.valueAt0, 1e-9)
+        assertEquals(14.0, cal.valueAt1, 1e-9)
+        assertNull("a proposal is not a confirmation", cal.confirmedBy)
+        assertTrue(ScaleGate.growsTheUsualWay(cal))
+    }
+
+    @Test fun marksOnTheYAxisRunBottomToTop() {
+        // rows grow downwards: the lower mark (row 800) is 10, the upper mark (row 200) is 40; plot bottom 900, top 100
+        val cal = ScaleGate.fromMarks(800f, 10.0, 200f, 40.0, 900f, 100f)!!
+        assertEquals(5.0, cal.valueAt0, 1e-9)
+        assertEquals(45.0, cal.valueAt1, 1e-9)
+        assertTrue(ScaleGate.growsTheUsualWay(cal))
+    }
+
+    @Test fun theOrderOfTheTwoMarksDoesNotMatter() {
+        val a = ScaleGate.fromMarks(300f, 2.0, 900f, 12.0, 180f, 1020f)!!
+        val b = ScaleGate.fromMarks(900f, 12.0, 300f, 2.0, 180f, 1020f)!!
+        assertEquals(a.valueAt0, b.valueAt0, 1e-9)
+        assertEquals(a.valueAt1, b.valueAt1, 1e-9)
+    }
+
+    @Test fun marksTooCloseOrWithOneValueCarryNoScale() {
+        assertNull("marks 5 percent of the plot apart", ScaleGate.fromMarks(500f, 2.0, 542f, 4.0, 180f, 1020f))
+        assertNull("same value twice", ScaleGate.fromMarks(300f, 5.0, 900f, 5.0, 180f, 1020f))
+        assertNull(ScaleGate.fromMarks(300f, Double.NaN, 900f, 5.0, 180f, 1020f))
+        assertNull(ScaleGate.fromMarks(300f, 1.0, 900f, 5.0, 180f, 180f))
+    }
+
+    @Test fun swappedValuesAreSeenAsAReversedAxis() {
+        val cal = ScaleGate.fromMarks(300f, 12.0, 900f, 2.0, 180f, 1020f)!!
+        assertFalse(ScaleGate.growsTheUsualWay(cal))
+    }
 }

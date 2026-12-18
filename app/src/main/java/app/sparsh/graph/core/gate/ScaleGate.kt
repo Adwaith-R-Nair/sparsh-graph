@@ -11,6 +11,7 @@ import sparsh.curve.CurveMath
 object ScaleGate {
     private const val MIN_TICKS = 3
     private const val MAX_RMS_OF_STEP = 0.15
+    const val MIN_MARK_GAP = 0.1f
 
     /**
      * Straight-line fit value = a * pixel + b (pixel is cx for the x axis, cy for the y axis).
@@ -46,6 +47,24 @@ object ScaleGate {
     fun propose(fit: AxisFit, plotPx: RectPx, isX: Boolean): AxisCal =
         if (isX) AxisCal(fit.a * plotPx.left + fit.b, fit.a * plotPx.right + fit.b, null)
         else AxisCal(fit.a * plotPx.bottom + fit.b, fit.a * plotPx.top + fit.b, null)
+
+    /**
+     * The scale of one axis from two marks the teacher has given values to. Positions are working pixels
+     * along the axis (columns for x, rows for y); edge0 and edge1 are the plot edges that valueAt0 and
+     * valueAt1 belong to (left and right, or bottom and top). Returns null when the marks are too close
+     * together to carry a scale (under [MIN_MARK_GAP] of the plot), share a value, or are not finite.
+     * confirmedBy stays null: the caller records who confirmed.
+     */
+    fun fromMarks(p1: Float, v1: Double, p2: Float, v2: Double, edge0: Float, edge1: Float): AxisCal? {
+        val extent = abs(edge1 - edge0)
+        if (!(p1.isFinite() && p2.isFinite() && v1.isFinite() && v2.isFinite()) || extent <= 0f) return null
+        if (abs(p2 - p1) < MIN_MARK_GAP * extent || v1 == v2) return null
+        val perPx = (v2 - v1) / (p2 - p1)
+        return AxisCal(v1 + (edge0 - p1) * perPx, v1 + (edge1 - p1) * perPx, null)
+    }
+
+    /** True when values grow to the right (x) or upwards (y), as on every school graph. */
+    fun growsTheUsualWay(cal: AxisCal): Boolean = cal.valueAt1 > cal.valueAt0
 
     /** No curve: RETAKE. Both axes confirmed by the teacher: VERIFIED. Everything else: SHAPE_ONLY. */
     fun decide(curveFound: Boolean, x: AxisCal?, y: AxisCal?): SceneState = when {
