@@ -50,11 +50,17 @@ fun HomeScreen(vm: SessionViewModel) {
     val speechProblem by AppGraph.speech.problem.collectAsStateWithLifecycle()
     val tapToHear by vm.tapToHear.collectAsStateWithLifecycle()
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    // One launch at a time: a double tap must not open two cameras.
+    var launching by rememberSaveable { mutableStateOf(false) }
+    var englishSpeech by rememberSaveable { mutableStateOf(AppGraph.speech.preferEnglish) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        launching = false
         val u = cameraUri
-        if (ok && u != null) vm.loadUri(u)
+        cameraUri = null
+        if (u != null) { if (ok) vm.loadUri(u, deleteAfter = true) else vm.discard(u) }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        launching = false
         if (uri != null) vm.loadUri(uri)
     }
     val samples = remember { PhotoLoader.samples(context) }
@@ -66,15 +72,20 @@ fun HomeScreen(vm: SessionViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Sparsh Graph", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text("A teacher photographs a hand-drawn graph. A student traces it with one finger.", fontSize = 15.sp)
-            TwoLineButton("Take a photo", "फ़ोटो लीजिए", Modifier.fillMaxWidth(), enabled = !busy, strong = true, tag = "home_camera") {
+            TwoLineButton("Take a photo", "फ़ोटो लीजिए", Modifier.fillMaxWidth(), enabled = !busy && !launching, strong = true, tag = "home_camera") {
                 val u = PhotoLoader.newCameraUri(context)
                 cameraUri = u
+                launching = true
                 try { camera.launch(u) } catch (e: ActivityNotFoundException) {
+                    launching = false
+                    vm.discard(u)
                     vm.notice("No camera app was found. Use the gallery or a sample.")
                 }
             }
-            TwoLineButton("Choose from gallery", "गैलरी से चुनिए", Modifier.fillMaxWidth(), enabled = !busy, tag = "home_gallery") {
-                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            TwoLineButton("Choose from gallery", "गैलरी से चुनिए", Modifier.fillMaxWidth(), enabled = !busy && !launching, tag = "home_gallery") {
+                launching = true
+                try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                catch (e: ActivityNotFoundException) { launching = false; vm.notice("No photo picker was found on this phone.") }
             }
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -88,6 +99,14 @@ fun HomeScreen(vm: SessionViewModel) {
             TwoLineButton(
                 if (tapToHear) "Student buttons: tap once to hear, again to use" else "Student buttons: one tap (for a sighted presenter)",
                 "", Modifier.fillMaxWidth(), tag = "toggle_tap_to_hear") { vm.tapToHear.value = !tapToHear }
+            if (AppGraph.speech.hindiOffline) TwoLineButton(
+                if (englishSpeech) "Answers are spoken in English" else "Answers are spoken in Hindi",
+                if (englishSpeech) "हिंदी के लिए दबाइए" else "Press for English",
+                Modifier.fillMaxWidth(), tag = "toggle_speech_language") {
+                englishSpeech = !englishSpeech
+                AppGraph.speech.preferEnglish = englishSpeech
+                AppGraph.speech.speak("अब उत्तर हिंदी में बोले जाएँगे।", "Answers will now be spoken in English.")
+            }
             TextButton(onClick = { vm.go(Screen.DIAGNOSTICS) }, modifier = Modifier.testTag("home_diagnostics")) { Text("Diagnostics", color = Sky) }
         }
         Column(
