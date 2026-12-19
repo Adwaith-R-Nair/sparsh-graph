@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Sparsh Graph</string>
+    <string name="app_name">Sparsh</string>
     <string name="assistant_label">Sparsh Assistant</string>
     <string name="assistant_summary">Ask about any screen by voice, and hear scam warnings.</string>
     <string name="assistant_description">Sparsh Assistant reads what is on your screen when you press the accessibility button and ask a question or give a request, and carries it out one step at a time, saying each step aloud. It never presses buttons that pay, send money, enter a PIN or delete. It also warns you aloud when a notification looks like a scam, and reads the amount on UPI payment screens. What it reads is sent to the AI service only when you ask a question and the online AI is switched on; scam warnings work on the phone alone.</string>

@@ -138,6 +138,7 @@ fun SettingsScreen(vm: SessionViewModel) {
                 on = shieldOn, tag = "toggle_shield") { shieldOn = !shieldOn; prefs.edit().putBoolean(SparshAssistantService.KEY_SHIELD, shieldOn).apply() }
 
             Section(L("For teachers", "शिक्षकों के लिए"), "")
+            row(L("Progress report", "प्रगति रिपोर्ट"), "settings_progress") { vm.go(Screen.PROGRESS) }
             row(L("Diagnostics", "जाँच"), "home_diagnostics") { vm.go(Screen.DIAGNOSTICS) }
         }
     }

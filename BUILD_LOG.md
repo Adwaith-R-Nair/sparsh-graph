@@ -213,9 +213,26 @@ Measured after the fixes:
 - The benchmark of 635 photos gives the same result as before, photo for photo: 580 correct, 54 retakes, 1 wrong.
 - 226 unit tests pass. 41 on-device tests pass on the emulator in 241 seconds.
 
+## Sat 19 to Sun 20 Dec 2026: first runs on a real phone, redesign and new features
+
+Phone: OnePlus CPH2447 (Snapdragon 8 Gen 2, 8 GB), Android 16. Built on Windows with JDK 21.
+
+Measured on the phone:
+
+- The app installs and opens; it holds vibration, microphone and network, nothing else. No crash in any run.
+- All on-device screen tests pass on the phone (41 of 41 before the last redesign; the suite is re-run after each change).
+- Graph voice questions through the AI: "where is the highest point" chose the app's own answer; "why does the line go down" was explained; "and the lowest?" was understood as a follow-up; a Hindi question worked; an off-topic question was declined.
+- Lens: a medicine strip (computer-made) was read, and after a fix the expiry was judged against the phone's date (before the fix the AI said "not expired" for March 2026). A scam SMS picture was warned about.
+- Diagram mode: the built-in animal cell spoke each part under the finger, guided the finger to the mitochondria, and the AI explained the Golgi body. A leaf diagram from a photo had its labels read on the phone and was named and explained by the AI.
+- Speech recognition: the phone's default recogniser had no Hindi pack (error 13); the app now falls back to Google's voice window and asks for the pack.
+- AI replies were being cut off by hidden reasoning tokens; limits raised and reasoning set to low (replies about 2 to 4 seconds).
+- This phone has no AICore, so Gemini Nano is not available here; the app falls back to the cloud and to rules. Not yet tried on a phone that has Gemini Nano.
+
+Not yet checked: TalkBack on (the speech now goes through TalkBack when it is on, untested), the phone assistant and finger guide in other apps, Scam Shield notifications, Share to Sparsh from WhatsApp, the first-launch tour, quizzes on the phone. No blind user has tried the app.
+
 ## Not yet checked on a phone
 
-Nothing has run on a real phone. The emulator runs above cover "does it start, does it crash, what
+The list below dates from before the first phone run (see the entry above for what has since been run on a phone). The emulator runs above cover "does it start, does it crash, what
 does it ask Android to do". Each line below is still an assumption until someone ticks it off here
 with the phone model and Android version.
 

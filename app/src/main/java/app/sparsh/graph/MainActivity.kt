@@ -26,6 +26,9 @@ import app.sparsh.graph.ui.SparshTheme
 import app.sparsh.graph.ui.SettingsScreen
 import app.sparsh.graph.ui.LensScreen
 import app.sparsh.graph.ui.DiagramScreen
+import app.sparsh.graph.ui.PracticeScreen
+import app.sparsh.graph.ui.ProgressScreen
+import app.sparsh.graph.ui.WelcomeScreen
 import app.sparsh.graph.ui.TraceScreen
 
 class MainActivity : ComponentActivity() {
@@ -40,6 +43,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState?.getBoolean(KEY_GRAPH_OPEN) == true && vm.scene.value == null) {
             AppGraph.speech.speak(ScreenPhrases.graphClosed.hi, ScreenPhrases.graphClosed.en)
         }
+        // "Share to Sparsh": a homework photo shared from WhatsApp or the gallery opens as a graph or a diagram.
+        if (savedInstanceState == null) handleShare(intent)
         setContent {
             SparshTheme {
                 val screen by vm.screen.collectAsStateWithLifecycle()
@@ -66,10 +71,28 @@ class MainActivity : ComponentActivity() {
                         Screen.SETTINGS -> { BackHandler { vm.go(Screen.HOME) }; SettingsScreen(vm) }
                         Screen.LENS -> { BackHandler { vm.go(Screen.HOME) }; LensScreen(vm) }
                         Screen.DIAGRAM -> { BackHandler { vm.go(Screen.HOME) }; DiagramScreen(vm) }
+                        Screen.PRACTICE -> { BackHandler { vm.go(Screen.HOME) }; PracticeScreen(vm) }
+                        Screen.PROGRESS -> { BackHandler { vm.go(Screen.SETTINGS) }; ProgressScreen(vm) }
+                        Screen.WELCOME -> WelcomeScreen(vm)
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleShare(intent)
+    }
+
+    private fun handleShare(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_SEND || intent.type?.startsWith("image/") != true) return
+        val uri = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM, android.net.Uri::class.java)
+                  else @Suppress("DEPRECATION") intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM)
+        if (uri == null) return
+        vm.log("user", "picture shared to Sparsh")
+        if (vm.screen.value == Screen.WELCOME) vm.finishWelcome()
+        vm.loadUri(uri, autoDiagram = true)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

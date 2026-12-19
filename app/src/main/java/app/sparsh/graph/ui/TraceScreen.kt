@@ -613,6 +613,11 @@ fun TraceScreen(vm: SessionViewModel) {
     }
     BackHandler { backPress() }
     var moreOpen by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf<QuizTask?>(null) }
+    var quizTries by remember { mutableStateOf(0) }
+    var quizStart by remember { mutableStateOf(0L) }
+    var quizDone by remember { mutableStateOf(0) }
+    var quizRight by remember { mutableStateOf(0) }
 
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
@@ -765,8 +770,57 @@ fun TraceScreen(vm: SessionViewModel) {
             press("btn_guide_me", l, immediate = false) { vm.log("user", "pressed: Guide me"); guideMe() }
         }
     }
+    // ---- Quiz me: practice and assessment on this graph, checked by the app's own rules, logged for the teacher. ----
+    fun quizTasks(): List<QuizTask> = listOfNotNull(
+        Resolvers.extremePoint(s, highest = true)?.let { QuizTask("highest point", "सबसे ऊँचा बिंदु", it) },
+        Resolvers.extremePoint(s, highest = false)?.let { QuizTask("lowest point", "सबसे नीचा बिंदु", it) })
+
+    fun askQuiz(t: QuizTask) {
+        quiz = t; quizTries = 0; quizStart = SystemClock.elapsedRealtime()
+        vm.say(Answer("${t.hi} ढूँढिए। उँगली से रेखा पर चलिए, वहाँ रुकिए, फिर यही है दबाइए।",
+            "Find the ${t.en}. Trace the line, rest your finger there, then press This is it."), "quiz: ${t.en}")
+    }
+
+    fun startQuiz() {
+        quizDone = 0; quizRight = 0
+        quizTasks().firstOrNull()?.let { askQuiz(it) } ?: vm.say(Answer("इस ग्राफ़ पर क्विज़ नहीं बन सका।", "No quiz for this graph."), "quiz: none")
+    }
+
+    fun answerQuiz() {
+        val t = quiz ?: return
+        val x = engine.answerXN
+        if (x.isNaN()) { vm.say(Answer("पहले उँगली रेखा पर रखिए।", "First rest your finger on the line."), "quiz: no finger"); return }
+        quizTries++
+        val secs = ((SystemClock.elapsedRealtime() - quizStart) / 1000).toInt()
+        val right = kotlin.math.abs(x - t.at.x) <= 0.07f
+        val title = s.title?.text ?: "Graph from a photo"
+        if (right || quizTries >= 3) {
+            app.sparsh.graph.ProgressStore.add(title, t.en, right, secs, quizTries)
+            vm.log("quiz", "${t.en}: ${if (right) "found" else "not found"}", "tries $quizTries, $secs s")
+            quizDone++; if (right) quizRight++
+            if (right) app.sparsh.graph.trace.HapticWords.correct(context.getSystemService(android.os.Vibrator::class.java))
+            val next = quizTasks().getOrNull(quizDone)
+            val lead = if (right) Answer("सही! यही ${t.hi} है। $secs सेकंड।", "Right! That is the ${t.en}. $secs seconds.")
+                       else Answer("${t.hi} ${if (t.at.x > x) "दाईं" else "बाईं"} ओर था।", "The ${t.en} was further to the ${if (t.at.x > x) "right" else "left"}.")
+            if (next != null) { vm.say(lead, "quiz: next"); scope.launch { delay(2500); askQuiz(next) } }
+            else {
+                quiz = null
+                vm.say(Answer("${lead.hi} क्विज़ पूरा: ${quizDone} में से ${quizRight} सही।", "${lead.en} Quiz done: $quizRight of $quizDone right."), "quiz: done")
+            }
+        } else {
+            val dir = if (t.at.x > x) Answer("थोड़ा दाएँ। फिर कोशिश कीजिए।", "Not yet. Try further right.") else Answer("थोड़ा बाएँ। फिर कोशिश कीजिए।", "Not yet. Try further left.")
+            vm.say(dir, "quiz: try again")
+        }
+    }
+
     @Composable
     fun describeOrStopDrawing(m: Modifier) {
+        if (quiz != null && !drawMode) {
+            TwoLineButton("This is it", "यही है", m, strong = true, armed = armed == "btn_quiz_answer", tag = "btn_quiz_answer", glyph = GlyphKind.GUIDE) {
+                press("btn_quiz_answer", Said("यही है", "This is it"), immediate = false) { answerQuiz() }
+            }
+            return
+        }
         if (drawMode) {
             // Always on the dock while drawing, so there is always a way out.
             val l = Phrases.stopDrawing
@@ -852,6 +906,11 @@ fun TraceScreen(vm: SessionViewModel) {
                 pair({ q(Intent.VALUE_HERE, it, closeSheet = true) }, { q(Intent.GUIDE_PEAK, it, closeSheet = true) })
                 Section(L("Practice", "अभ्यास"), "")
                 pair({ q(Intent.PLAY_SWEEP, it, GlyphKind.PLAY, closeSheet = true) }, { m -> if (drawMode) Spacer(m) else q(Intent.DRAW_BACK, m, closeSheet = true) })
+                pair({ m ->
+                    TwoLineButton("Quiz me", "क्विज़", m, strong = true, armed = armed == "btn_quiz", tag = "btn_quiz", glyph = GlyphKind.LEARN) {
+                        press("btn_quiz", Said("क्विज़", "Quiz me"), immediate = false) { moreOpen = false; startQuiz() }
+                    }
+                }, { m -> Spacer(m) })
             }
         }
     }
@@ -978,3 +1037,6 @@ private object LearnPhrases {
 private object MorePhrases {
     val opened = Said("और प्रश्न खुल गए। बंद करने के लिए पीछे जाइए।", "More questions are open. Go back to close them.")
 }
+
+/** One quiz task on a graph: a place to find, where it really is. */
+private data class QuizTask(val en: String, val hi: String, val at: Pt)

@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- The network, used only by the optional cloud AI assistant (ai/CloudBrain.kt), which the user can switch
-         off on the home screen. Photos never leave the phone. The text reader's usage-statistics library also
+         off in Settings. Graph photos never leave the phone; Lens and diagram photos are sent only to be read by the online AI. The text reader's usage-statistics library also
          asks to watch the network state, only to schedule an upload; that one stays removed. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
@@ -42,11 +42,18 @@
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="fullUser"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|uiMode|screenLayout|smallestScreenSize|fontScale"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Share to Sparsh: a picture shared from WhatsApp, the gallery or the camera opens to be felt. -->
+            <intent-filter android:label="Feel with Sparsh">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

@@ -294,7 +294,7 @@ class TraceSurfaceTest : SparshUiTest() {
             "The two Back presses were $gap ms apart, which is too slow to test the four second window.",
             gap < 3500)
         waitFor("the home screen after a second Back $gap ms after the first") { vm.screen.value == Screen.HOME }
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
         // A graph left by mistake is still there, with any numbers a teacher confirmed.
         val scene = vm.scene.value
         assertNotNull(scene)
@@ -371,7 +371,7 @@ class TraceSurfaceTest : SparshUiTest() {
         openTeacherDialog()
         clickTag("teacher_close")
         waitForScreen(Screen.HOME)
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
         assertFalse("The teacher dialog should be gone on the home screen.", tagExists("teacher_cancel"))
     }
 

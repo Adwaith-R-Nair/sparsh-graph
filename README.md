@@ -1,6 +1,6 @@
-# Sparsh Graph
+# Sparsh
 
-**From the teacher's marker drawing to a blind student's fingertip in 20 seconds.**
+**Feel what the class is looking at.** Sparsh turns whatever the teacher draws, shares or hands out (a graph, a biology diagram, a worksheet) into something a blind student can touch, hear and answer, on the phone the student already has.
 
 ![Status: prototype in progress](https://img.shields.io/badge/status-prototype%20in%20progress-0b6e6e)
 ![Platform: Android](https://img.shields.io/badge/platform-Android-3b3fa8)
@@ -66,7 +66,7 @@ Built with JDK 25 and the Android SDK (platform 37.1, build tools 36); other JDK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The phone needs Android 12 or newer. The installed app holds vibration, the microphone (asked for only when "Ask a question" is first pressed) and network access (used only by the optional cloud AI assistant, which can be switched off on the home screen; photos never leave the phone). The photo step is handed to the phone's own camera app.
+The phone needs Android 12 or newer. The installed app holds vibration, the microphone (asked for only when "Ask a question" is first pressed) and network access (used only by the online AI, which can be switched off in Settings). Graph photos are read on the phone and never sent. Lens and diagram photos are sent to the AI service to be read only when the online AI is on and the phone has no on-device model; the app does not keep them. The photo step is handed to the phone's own camera app.
 
 To switch the cloud AI assistant on, add to `local.properties` (git ignores this file) and rebuild:
 
@@ -156,9 +156,11 @@ Camera, touch surface and actuator in one device do the job of an embossing mach
 |---|---|
 | Curve extraction | Classical computer vision (OpenCV). Deterministic: no generative model touches the shape, so it cannot be invented. |
 | Axis and tick reading | In the prototype: an on-device text reader (ML Kit) proposes the numbers, and a teacher confirms them before any number is spoken; otherwise the trace runs on a relative scale. Planned: an on-device vision-language model (Gemma on LiteRT) as a second reader. |
-| Questions and answers | In the prototype: fixed questions on buttons, answers computed by rules from the extracted curve, spoken by the phone's text to speech. Planned: offline Indic speech recognition (sherpa-onnx with AI4Bharat models) so questions can be asked by voice. |
+| Questions and answers | Fixed questions on buttons, answered by rules from the extracted curve. Spoken questions: an AI chooses one of the app's own answers or explains from facts the app worked out; the app refuses any action it does not have and any number not in those facts. |
+| Language model | **Gemini Nano on the phone** (ML Kit GenAI with Android AICore) wherever the phone has it, for example recent flagships such as the iQOO 16; then the cloud model if the user allows it; then the app's own rules. Diagnostics shows which ones this phone has. |
+| Vision without network | ML Kit image labelling (a small model bundled in the APK), ML Kit text recognition in Latin and Devanagari, and OpenCV. Lens works offline: it reads the words, names what is in the photo, and checks medicine expiry and scam signs with tested rules. The expiry rule overrules any model. |
 
-No network is needed and no image leaves the phone.
+Tracing, built-in diagrams, quizzes, offline Lens and scam warnings need no network.
 
 ## Architecture
 
@@ -260,10 +262,10 @@ The full script, fallbacks and likely questions are in the [demo and pitch scrip
 ## Impact and sustainability
 
 - A blind student takes part in the same lesson, at the same moment, as the rest of the class.
-- It needs nothing beyond a phone the school or family may already have: no embosser, no special paper, no internet.
+- It needs nothing beyond a phone the school or family may already have: no embosser, no special paper, and no internet for the core.
 - It works on any textbook or exam-practice graph as well as live drawings.
 
-The student app stays free. Our hypothesis is a yearly fee per school, paid by CSR programmes and foundations, not by students or their families. The price we would test first is Rs 15,000 per school per year. This is a hypothesis only: no funder, NGO or school has been approached.
+The student app stays free. A school licence (hypothesis: Rs 15,000 per school per year, about one seventh of Samagra Shiksha's Rs 3,500 per-child allowance for aids) is paid by state inclusive-education cells, CSR programmes and NGOs. The AI costs under Rs 100 per student per year in the cloud and nothing on-device. Payers, sources, measured unit costs, outreach drafts and the 90-day pilot plan are in [docs/business](docs/business/README.md).
 
 ### What we will measure
 
@@ -280,7 +282,7 @@ The study design is in the [user research and validation plan](docs/05-user-rese
 - Photos of glossy whiteboards are mostly refused, and a strongly tilted camera can shift the axes.
 - The 20 second figure is a design target, not yet a measurement on a phone.
 - Nothing here has been tested with blind users yet. That testing is part of the prototype plan.
-- The business model is a hypothesis; no funder or school has been approached.
+- The business model is a hypothesis. Enquiries are logged in [docs/business/outreach/enquiry-log.csv](docs/business/outreach/enquiry-log.csv); no funder or school has agreed to anything yet.
 
 ## Documentation
 

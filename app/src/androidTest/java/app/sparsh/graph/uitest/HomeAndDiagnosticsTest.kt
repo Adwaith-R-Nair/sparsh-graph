@@ -20,13 +20,15 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
 
     @Test
     fun home_showsTitlePhotoButtonsTestDrawingsAndPracticeShapes() {
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
 
         show("home_camera").assertHasClickAction().assertIsEnabled()
         show("home_gallery").assertHasClickAction().assertIsEnabled()
         show("home_settings").assertHasClickAction()
         show("home_lens").assertHasClickAction()
         show("home_learn").assertHasClickAction()
+        show("home_practice").assertHasClickAction()
+        openPracticeList()
 
         val samples = bundledSampleNames()
         assertTrue("There are no bundled test drawings under assets/samples.", samples.isNotEmpty())
@@ -42,7 +44,7 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
                 "Practice shape button fake_$i should be labelled \"$title\" but shows \"$text\".",
                 text.contains(title))
         }
-        assertEquals("Looking at the home screen must not leave it.", Screen.HOME, vm.screen.value)
+        assertEquals("Looking at the practice list must not open anything.", Screen.PRACTICE, vm.screen.value)
     }
 
     @Test
@@ -65,7 +67,7 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
         openDiagnostics()
         clickTag("diag_back")
         waitForScreen(Screen.HOME)
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
     }
 
     @Test
@@ -73,7 +75,7 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
         openDiagnostics()
         Espresso.pressBackUnconditionally()
         waitForScreen(Screen.HOME)
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
     }
 
     private fun openDiagnostics() {

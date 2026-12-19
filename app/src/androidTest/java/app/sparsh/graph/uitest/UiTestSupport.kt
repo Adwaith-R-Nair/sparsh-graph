@@ -153,6 +153,7 @@ abstract class SparshUiTest {
 
     @Before
     fun startOnHomeWithTapToHearOff() {
+        if (vm.screen.value == Screen.WELCOME) composeRule.runOnUiThread { vm.finishWelcome() }
         waitFor("the home screen at the start of the test") { vm.screen.value == Screen.HOME }
         // With tap to hear on, the first tap on a student button only speaks its name.
         vm.tapToHear.value = false
@@ -329,7 +330,15 @@ abstract class SparshUiTest {
     // ---------------------------------------------------------------- opening a graph
 
     /** Opens a practice shape by its index in FakeScenes.all() and returns the ready trace surface. */
+    /** Practice graphs and test photos are on the Practice screen, one tap from home. */
+    protected fun openPracticeList() {
+        if (!tagExists("home_practice")) return
+        clickTag("home_practice")
+        waitForScreen(Screen.PRACTICE)
+    }
+
     protected fun openPracticeShape(index: Int): TraceSurface {
+        if (!tagExists("fake_$index")) openPracticeList()
         clickTag("fake_$index")
         return waitForTraceSurface()
     }
@@ -340,6 +349,7 @@ abstract class SparshUiTest {
      */
     protected fun openSample(assetName: String): Screen {
         val start = SystemClock.elapsedRealtime()
+        if (!tagExists("sample_$assetName")) openPracticeList()
         clickTag("sample_$assetName")
         waitFor("the extraction of $assetName to end (screen TRACE or RETAKE, or a notice, and busy false)", longWait) {
             val v = vm

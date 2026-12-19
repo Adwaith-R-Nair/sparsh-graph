@@ -77,8 +77,12 @@ object Diagrams {
      * A diagram from a photo. Labels are read on the phone; online, the AI names the diagram and says what each
      * part is for. Null when nothing readable was found.
      */
-    suspend fun fromPhoto(context: Context, uri: Uri, log: (String, String) -> Unit): Diagram? = withContext(Dispatchers.Default) {
-        val bmp = runCatching { PhotoLoader.load(context, uri) }.getOrNull() ?: return@withContext null
+    suspend fun fromPhoto(context: Context, uri: Uri, log: (String, String) -> Unit): Diagram? {
+        val bmp = withContext(Dispatchers.IO) { runCatching { PhotoLoader.load(context, uri) }.getOrNull() } ?: return null
+        return fromBitmap(context, bmp, log)
+    }
+
+    suspend fun fromBitmap(context: Context, bmp: Bitmap, log: (String, String) -> Unit): Diagram? = withContext(Dispatchers.Default) {
         val (dist, w, h) = lineDistance(bmp)
         val labels = readLabels(bmp)
         log("diagram", "labels read on the phone: ${labels.size}")

@@ -44,6 +44,7 @@ object AppGraph {
         extractor = HandCurveReader()
         ticks = TickReader()
         brain = CloudBrain(app)
+        ProgressStore.init(app)
         // Whether Gemini Nano is on this phone; checked once in the background, never blocking start-up.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             OnDeviceAI.refresh()

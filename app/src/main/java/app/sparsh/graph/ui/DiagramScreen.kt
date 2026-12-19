@@ -178,6 +178,12 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
     var partsOpen by remember { mutableStateOf(false) }
     var thinking by remember { mutableStateOf(false) }
     val jpeg = remember(d) { lazy { Diagrams.jpeg(d.bitmap) } }
+    var quizPart by remember { mutableStateOf(-1) }
+    var quizTries by remember { mutableStateOf(0) }
+    var quizStart by remember { mutableStateOf(0L) }
+    var quizOrder by remember { mutableStateOf(listOf<Int>()) }
+    var quizDone by remember { mutableStateOf(0) }
+    var quizRight by remember { mutableStateOf(0) }
 
     fun say(hi: String, en: String, why: String) { speech.speak(hi.ifBlank { en }, en); caption = en; vm.log("diagram", why, en) }
     fun explain(i: Int) {
@@ -190,6 +196,45 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
         view?.guideToPart(i)
         say("${p.labelHi.ifBlank { p.label }} ढूँढिए। उँगली चलाइए, पास आने पर कंपन तेज़ होगा।", "Find the ${p.label}. Move your finger; the vibration gets faster as you get closer.", "guide to ${p.label}")
     }
+    fun askQuiz(i: Int) {
+        quizPart = i; quizTries = 0; quizStart = android.os.SystemClock.elapsedRealtime()
+        val p = d.parts[i]
+        say("${p.labelHi.ifBlank { p.label }} ढूँढिए। मिल जाए तो दो बार छूइए।", "Find the ${p.label}. Double-tap when you are on it.", "quiz: ${p.label}")
+    }
+    fun startQuiz() {
+        quizOrder = d.parts.indices.shuffled().take(3); quizDone = 0; quizRight = 0
+        quizOrder.firstOrNull()?.let { askQuiz(it) }
+    }
+    /** A double-tap while a quiz is on: is the finger on the part that was asked for? */
+    fun answerQuiz(at: Int) {
+        val target = quizPart.takeIf { it >= 0 } ?: return
+        quizTries++
+        val secs = ((android.os.SystemClock.elapsedRealtime() - quizStart) / 1000).toInt()
+        val p = d.parts[target]
+        val right = at == target
+        if (right || quizTries >= 3) {
+            app.sparsh.graph.ProgressStore.add(d.title, p.label, right, secs, quizTries)
+            vm.log("quiz", "${p.label}: ${if (right) "found" else "not found"}", "tries $quizTries, $secs s")
+            quizDone++; if (right) quizRight++
+            if (right) app.sparsh.graph.trace.HapticWords.correct(view?.context?.getSystemService(android.os.Vibrator::class.java))
+            val next = quizOrder.getOrNull(quizDone)
+            val lead = if (right) "सही! यही ${p.labelHi.ifBlank { p.label }} है।" to "Right! That is the ${p.label}. $secs seconds."
+                       else "यह ${p.labelHi.ifBlank { p.label }} नहीं था। मैं रास्ता दिखाता हूँ।" to "Not quite. I will guide you to the ${p.label}."
+            if (!right) view?.guideToPart(target)
+            if (next != null) { say(lead.first, lead.second, "quiz: next"); scope.launch { kotlinx.coroutines.delay(if (right) 2500 else 6000); askQuiz(next) } }
+            else { quizPart = -1; say("${lead.first} क्विज़ पूरा: $quizDone में से $quizRight सही।", "${lead.second} Quiz done: $quizRight of $quizDone right.", "quiz: done") }
+        } else {
+            val here = d.parts.getOrNull(at)
+            val hint = if (here == null) "अभी किसी भाग पर नहीं हैं। उँगली चलाइए।" to "You are not on a part yet. Keep exploring."
+                else {
+                    val dx = p.x - here.x; val dy = p.y - here.y
+                    val (hi, en) = if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) (if (dx > 0) "दाएँ" to "right" else "बाएँ" to "left") else (if (dy > 0) "नीचे" to "down" else "ऊपर" to "up")
+                    "यह ${here.labelHi.ifBlank { here.label }} है। थोड़ा $hi जाइए।" to "That is the ${here.label}. Try further $en."
+                }
+            say(hint.first, hint.second, "quiz: try again")
+        }
+    }
+
     fun ask(q: String) {
         vm.log("voice", "diagram question", q)
         val named = DiagramRules.partNamed(d.parts, q)
@@ -238,7 +283,7 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
                         when (kind) {
                             "part" -> { current = part; val p = d.parts[part]; speech.speak(p.labelHi.ifBlank { p.label }, p.label); caption = p.label }
                             "left" -> current = -1
-                            "double" -> explain(part)
+                            "double" -> if (quizPart >= 0) answerQuiz(part) else explain(part)
                             "arrived" -> explain(part)
                             "word" -> if (!speech.speaking.value) when (word) {
                                 FingerGuide.Dir.UP -> speech.speak("ऊपर", "up"); FingerGuide.Dir.DOWN -> speech.speak("नीचे", "down")
@@ -301,7 +346,10 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
             containerColor = Ink, contentColor = Chalk) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Section("Find a part", "Choose one; the vibration leads your finger to it.")
+                Row(Modifier.fillMaxWidth().height(76.dp)) {
+                    TwoLineButton("Quiz me", "क्विज़", Modifier.weight(1f).fillMaxHeight(), strong = true, tag = "diagram_quiz", glyph = GlyphKind.LEARN) { partsOpen = false; startQuiz() }
+                }
+                Section(L("Find a part", "भाग ढूँढिए"), L("Choose one; the vibration leads your finger to it.", "एक चुनिए; कंपन उँगली को वहाँ ले जाएगा।"))
                 d.parts.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().height(76.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { p ->
