@@ -83,6 +83,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Volume-up twice: repeat; hold volume-down: stop. The phone assistant handles these itself when it is on.
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (app.sparsh.graph.assistant.SparshAssistantService.instance == null && app.sparsh.graph.speech.SpeechKeys.handle(event)) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handleShare(intent)

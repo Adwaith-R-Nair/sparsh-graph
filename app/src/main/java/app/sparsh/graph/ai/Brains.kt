@@ -12,10 +12,11 @@ object Brains {
 
     data class Reply(val text: String, val who: String)
 
-    suspend fun text(system: String, user: String): Reply? {
+    /** [allowCloud] false keeps the request on the phone: on-device model or nothing. */
+    suspend fun text(system: String, user: String, allowCloud: Boolean = true): Reply? {
         OnDeviceAI.ask(system, user)?.takeIf { it.isNotBlank() }?.let { return Reply(it, "on-device ${OnDeviceAI.nanoModelName.ifBlank { "gemini-nano" }}") }
         val brain = AppGraph.brain
-        if (!brain.active) return null
+        if (!brain.active || !allowCloud) return null
         return runCatching { brain.chatOnce(system, user) }.getOrNull()?.let { Reply(it, "cloud ${brain.model}") }
     }
 

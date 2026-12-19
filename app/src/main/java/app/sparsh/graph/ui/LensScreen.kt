@@ -94,14 +94,11 @@ fun LensScreen(vm: SessionViewModel) {
 
     fun say(hi: String, en: String, why: String) { speech.speak(hi, en); vm.log("lens", why, en) }
 
-    fun readPhoto(uri: Uri) {
+    fun readBitmap(bmp: Bitmap) {
         state = LensState.Reading
         talk.clear()
-        photoUri = uri
         say("पढ़ रहा हूँ…", "Reading...", "reading a photo")
         scope.launch {
-            val bmp = withContext(Dispatchers.IO) { runCatching { PhotoLoader.load(context, uri) }.getOrNull() }
-            if (bmp == null) { state = LensState.Failed("फ़ोटो खुल नहीं पाई। दोबारा लीजिए।", "The photo could not be opened. Please take it again."); return@launch }
             bitmap = bmp
             val small = withContext(Dispatchers.Default) { toJpegBase64(bmp, 1280) }
             jpeg = small
@@ -146,6 +143,20 @@ fun LensScreen(vm: SessionViewModel) {
         }
     }
 
+    fun readPhoto(uri: Uri) {
+        photoUri = uri
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) { runCatching { PhotoLoader.load(context, uri) }.getOrNull() }
+            if (bmp == null) { state = LensState.Failed("फ़ोटो खुल नहीं पाई। दोबारा लीजिए।", "The photo could not be opened. Please take it again."); return@launch }
+            readBitmap(bmp)
+        }
+    }
+
+    // A page taken with the live camera (spoken aiming) arrives here.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        vm.lensPhoto.value?.let { b -> vm.lensPhoto.value = null; photoUri = null; readBitmap(b) }
+    }
+
     fun askAbout(question: String) {
         val pic = jpeg ?: return
         val bmp = bitmap ?: return
@@ -185,6 +196,8 @@ fun LensScreen(vm: SessionViewModel) {
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) readPhoto(uri) }
     fun takePhoto() {
+        // The live camera tells the user how to aim at the page and takes it by itself.
+        if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) { vm.cameraFor = "read"; vm.go(Screen.CAMERA); return }
         cameraUri?.let { vm.discard(it) }
         val u = PhotoLoader.newCameraUri(context)
         cameraUri = u

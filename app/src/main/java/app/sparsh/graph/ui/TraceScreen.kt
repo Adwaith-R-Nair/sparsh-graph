@@ -502,8 +502,12 @@ fun TraceScreen(vm: SessionViewModel) {
         runCommand(c)
     }
 
+    // Filled in below, where the quiz is defined; a plain holder so the voice path can reach it.
+    val quizAloud = remember { arrayOf<(String) -> Boolean>({ false }) }
+
     fun handleHeard(heard: String) {
         vm.log("voice", "heard", heard)
+        if (quizAloud[0](heard)) { voiceState = VoiceState.Idle; return }
         voiceState = VoiceState.Thinking(heard)
         if (!app.sparsh.graph.ai.Brains.any) { voiceState = VoiceState.Idle; answerByRules(heard); return }
         scope.launch {
@@ -772,11 +776,18 @@ fun TraceScreen(vm: SessionViewModel) {
     }
     // ---- Quiz me: practice and assessment on this graph, checked by the app's own rules, logged for the teacher. ----
     fun quizTasks(): List<QuizTask> = listOfNotNull(
+        // First, answered aloud: counting makes the student feel the whole graph before finding single points.
+        QuizTask("number of peaks", "शिखरों की संख्या", Pt(0f, 0f), count = s.elements.count { it is app.sparsh.graph.core.scene.PointEl && it.role == app.sparsh.graph.core.scene.PointRole.PEAK }),
         Resolvers.extremePoint(s, highest = true)?.let { QuizTask("highest point", "सबसे ऊँचा बिंदु", it) },
         Resolvers.extremePoint(s, highest = false)?.let { QuizTask("lowest point", "सबसे नीचा बिंदु", it) })
 
     fun askQuiz(t: QuizTask) {
         quiz = t; quizTries = 0; quizStart = SystemClock.elapsedRealtime()
+        if (t.count != null) {
+            vm.say(Answer("इस ग्राफ़ में कितने शिखर हैं? पूरा छूकर देखिए, फिर सवाल पूछिए दबाकर संख्या बोलिए।",
+                "How many peaks does this graph have? Feel all of it, then press Ask a question and say the number."), "quiz: count peaks")
+            return
+        }
         vm.say(Answer("${t.hi} ढूँढिए। उँगली से रेखा पर चलिए, वहाँ रुकिए, फिर यही है दबाइए।",
             "Find the ${t.en}. Trace the line, rest your finger there, then press This is it."), "quiz: ${t.en}")
     }
@@ -786,8 +797,34 @@ fun TraceScreen(vm: SessionViewModel) {
         quizTasks().firstOrNull()?.let { askQuiz(it) } ?: vm.say(Answer("इस ग्राफ़ पर क्विज़ नहीं बन सका।", "No quiz for this graph."), "quiz: none")
     }
 
+    /** A spoken answer to a counting question. True when it was one. */
+    fun answerQuizAloud(heard: String): Boolean {
+        val t = quiz ?: return false
+        val want = t.count ?: return false
+        val said = app.sparsh.graph.core.qa.SpokenNumber.parse(heard)
+        if (said == null) { vm.say(Answer("संख्या बोलिए, जैसे दो।", "Say a number, like two."), "quiz: no number"); return true }
+        quizTries++
+        val secs = ((SystemClock.elapsedRealtime() - quizStart) / 1000).toInt()
+        val right = said == want
+        if (right || quizTries >= 3) {
+            app.sparsh.graph.ProgressStore.add(s.title?.text ?: "Graph from a photo", t.en, right, secs, quizTries)
+            vm.log("quiz", "${t.en}: ${if (right) "right" else "wrong"} (said $said, is $want)", "tries $quizTries, $secs s")
+            quizDone++; if (right) quizRight++
+            if (right) app.sparsh.graph.trace.HapticWords.correct(context.getSystemService(android.os.Vibrator::class.java))
+            quiz = null
+            val lead = if (right) Answer("सही! $want शिखर।", "Right! $want peaks.") else Answer("इसमें $want शिखर हैं।", "It has $want peaks.")
+            val next = quizTasks().getOrNull(quizDone)
+            if (next != null) { vm.say(lead, "quiz: next"); scope.launch { delay(2500); askQuiz(next) } }
+            else vm.say(Answer("${lead.hi} क्विज़ पूरा: $quizDone में से $quizRight सही।", "${lead.en} Quiz done: $quizRight of $quizDone right."), "quiz: done")
+        } else vm.say(Answer("फिर से गिनिए।", "Count again, from left to right."), "quiz: try again")
+        return true
+    }
+
+    quizAloud[0] = { answerQuizAloud(it) }
+
     fun answerQuiz() {
         val t = quiz ?: return
+        if (t.count != null) { vm.say(Answer("इसका जवाब बोलकर दीजिए: सवाल पूछिए दबाइए।", "Answer this one aloud: press Ask a question."), "quiz: answer aloud"); return }
         val x = engine.answerXN
         if (x.isNaN()) { vm.say(Answer("पहले उँगली रेखा पर रखिए।", "First rest your finger on the line."), "quiz: no finger"); return }
         quizTries++
@@ -1039,4 +1076,4 @@ private object MorePhrases {
 }
 
 /** One quiz task on a graph: a place to find, where it really is. */
-private data class QuizTask(val en: String, val hi: String, val at: Pt)
+private data class QuizTask(val en: String, val hi: String, val at: Pt, val count: Int? = null)

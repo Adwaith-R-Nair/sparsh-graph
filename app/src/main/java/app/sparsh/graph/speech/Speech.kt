@@ -103,7 +103,20 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         pending = null
     }
 
-    override fun speak(hi: String, en: String, interrupt: Boolean) = speakNow(hi, en, interrupt, attempt = 0)
+    @Volatile private var lastHi = ""
+    @Volatile private var lastEn = ""
+
+    override fun speak(hi: String, en: String, interrupt: Boolean) {
+        if (en.isNotBlank() || hi.isNotBlank()) { lastHi = hi; lastEn = en }
+        speakNow(hi, en, interrupt, attempt = 0)
+    }
+
+    /** Says the last sentence again: "what did it say?" is the question users ask most. */
+    fun repeatLast(): Boolean {
+        if (lastEn.isBlank() && lastHi.isBlank()) return false
+        speakNow(lastHi, lastEn, true, attempt = 0)
+        return true
+    }
 
     private fun speakNow(hi: String, en: String, interrupt: Boolean, attempt: Int) {
         val useHindiText = !preferEnglish && hi.isNotBlank() && (hindiVoice != null || !ready)

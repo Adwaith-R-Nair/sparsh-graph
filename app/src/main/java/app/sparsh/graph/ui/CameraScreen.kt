@@ -97,8 +97,8 @@ fun CameraScreen(vm: SessionViewModel) {
                 val bmp = image.toBitmap().let { b -> if (rot == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(rot.toFloat()) }, true) }
                 image.close()
                 vm.log("camera", "live camera took a photo", "${bmp.width} x ${bmp.height}")
-                vm.go(Screen.HOME)
-                vm.loadBitmap(bmp)
+                if (vm.cameraFor == "read") { vm.lensPhoto.value = bmp; vm.go(Screen.LENS) }
+                else { vm.go(Screen.HOME); vm.loadBitmap(bmp) }
             }
             override fun onError(e: ImageCaptureException) { taking = false; speech.speak("फ़ोटो नहीं ली जा सकी।", "The photo could not be taken. Try again.") }
         })
@@ -126,7 +126,7 @@ fun CameraScreen(vm: SessionViewModel) {
 
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconTile(GlyphKind.BACK, L("Back", "वापस"), tag = "camera_back") { speech.stop(); vm.go(Screen.HOME) }
+            IconTile(GlyphKind.BACK, L("Back", "वापस"), tag = "camera_back") { speech.stop(); vm.go(if (vm.cameraFor == "read") Screen.LENS else Screen.HOME) }
             Text(L("Live camera", "लाइव कैमरा"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Chalk)
         }
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)).border(1.dp, LineQuiet, RoundedCornerShape(16.dp)).testTag("camera_preview")

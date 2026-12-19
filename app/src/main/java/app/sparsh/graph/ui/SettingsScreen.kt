@@ -62,6 +62,7 @@ fun SettingsScreen(vm: SessionViewModel) {
     val prefs = remember { context.getSharedPreferences("ai", Context.MODE_PRIVATE) }
     var shieldOn by remember { mutableStateOf(prefs.getBoolean(SparshAssistantService.KEY_SHIELD, true)) }
     var guideOn by remember { mutableStateOf(prefs.getBoolean(SparshAssistantService.KEY_GUIDE, true)) }
+    var assistantCloud by remember { mutableStateOf(prefs.getBoolean(SparshAssistantService.KEY_CLOUD_OK, false)) }
     var assistantOn by remember { mutableStateOf(SparshAssistantService.instance != null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { assistantOn = SparshAssistantService.instance != null }
 
@@ -132,6 +133,11 @@ fun SettingsScreen(vm: SessionViewModel) {
                 title = L("Guide my finger", "मेरी उँगली को रास्ता दिखाइए"),
                 detail = if (guideOn) L("On: the assistant leads your finger to each button and you press it yourself", "चालू") else L("Off: the assistant presses buttons for you", "बंद"),
                 on = guideOn, tag = "toggle_guide") { guideOn = !guideOn; prefs.edit().putBoolean(SparshAssistantService.KEY_GUIDE, guideOn).apply() }
+            SettingRow(
+                title = L("Let the assistant use the online AI", "सहायक को ऑनलाइन AI इस्तेमाल करने दें"),
+                detail = if (assistantCloud) L("On: when you ask, the text on your screen is sent to the AI service to be understood. It may include messages.", "चालू: पूछने पर स्क्रीन का लिखा AI सेवा को भेजा जाता है।")
+                         else L("Off: the assistant uses only this phone. For a student under 18, a parent or guardian should decide.", "बंद: सहायक सिर्फ़ इसी फ़ोन का इस्तेमाल करता है। 18 से कम उम्र के विद्यार्थी के लिए माता-पिता तय करें।"),
+                on = assistantCloud, tag = "toggle_assistant_cloud") { assistantCloud = !assistantCloud; prefs.edit().putBoolean(SparshAssistantService.KEY_CLOUD_OK, assistantCloud).apply() }
             SettingRow(
                 title = L("Scam warnings", "धोखाधड़ी की चेतावनी"),
                 detail = if (shieldOn) L("On: messages that look like fraud are warned about aloud", "चालू") else L("Off", "बंद"),

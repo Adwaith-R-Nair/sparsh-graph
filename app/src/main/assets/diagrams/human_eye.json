@@ -1,0 +1,79 @@
+{
+ "name": "human_eye",
+ "title": "Human eye",
+ "title_hi": "मानव आँख",
+ "overview_en": "The eye seen from the side, light entering on the left. Light passes the cornea, the pupil and the lens, and falls on the retina at the back, on the right.",
+ "overview_hi": "बगल से देखी आँख, रोशनी बाईं ओर से आती है। रोशनी कॉर्निया, पुतली और लेंस से होकर पीछे दाईं ओर रेटिना पर पड़ती है।",
+ "parts": [
+  {
+   "label": "Cornea",
+   "label_hi": "कॉर्निया",
+   "x": 0.2233,
+   "y": 0.525,
+   "lx": 0.125,
+   "ly": 0.25,
+   "en": "The clear front window of the eye. It bends light in.",
+   "hi": "आँख की साफ़ सामने की खिड़की। यह रोशनी को मोड़ती है।"
+  },
+  {
+   "label": "Iris",
+   "label_hi": "परितारिका",
+   "x": 0.3417,
+   "y": 0.4625,
+   "lx": 0.2083,
+   "ly": 0.1667,
+   "en": "The coloured ring that controls how big the pupil is.",
+   "hi": "रंगीन घेरा जो पुतली का आकार बदलता है।"
+  },
+  {
+   "label": "Pupil",
+   "label_hi": "पुतली",
+   "x": 0.3417,
+   "y": 0.525,
+   "lx": 0.125,
+   "ly": 0.5333,
+   "en": "The hole in the iris where light enters.",
+   "hi": "परितारिका का छेद, जहाँ से रोशनी आती है।"
+  },
+  {
+   "label": "Lens",
+   "label_hi": "लेंस",
+   "x": 0.3958,
+   "y": 0.525,
+   "lx": 0.4,
+   "ly": 0.8833,
+   "en": "Focuses the light on the retina. It changes shape to see near and far.",
+   "hi": "रोशनी को रेटिना पर केंद्रित करता है। पास-दूर देखने के लिए आकार बदलता है।"
+  },
+  {
+   "label": "Retina",
+   "label_hi": "रेटिना",
+   "x": 0.725,
+   "y": 0.3917,
+   "lx": 0.85,
+   "ly": 0.25,
+   "en": "The screen at the back. It turns light into signals for the brain.",
+   "hi": "पीछे का पर्दा। यह रोशनी को दिमाग़ के संकेतों में बदलता है।"
+  },
+  {
+   "label": "Optic nerve",
+   "label_hi": "दृक् तंत्रिका",
+   "x": 0.9,
+   "y": 0.5333,
+   "lx": 0.8333,
+   "ly": 0.7167,
+   "en": "Carries the signals from the retina to the brain.",
+   "hi": "रेटिना से दिमाग़ तक संकेत ले जाती है।"
+  },
+  {
+   "label": "Vitreous humour",
+   "label_hi": "काचाभ द्रव",
+   "x": 0.5667,
+   "y": 0.6333,
+   "lx": 0.5833,
+   "ly": 0.9333,
+   "en": "The clear jelly that fills the eyeball and keeps its shape.",
+   "hi": "साफ़ जेली जो आँख को भरती है और आकार बनाए रखती है।"
+  }
+ ]
+}

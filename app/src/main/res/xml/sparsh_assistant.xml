@@ -4,9 +4,10 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeNotificationStateChanged|typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackSpoken"
-    android:accessibilityFlags="flagRequestAccessibilityButton|flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagRequestAccessibilityButton|flagRequestFilterKeyEvents|flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
+    android:canRequestFilterKeyEvents="true"
     android:notificationTimeout="200"
     android:description="@string/assistant_description"
     android:summary="@string/assistant_summary" />

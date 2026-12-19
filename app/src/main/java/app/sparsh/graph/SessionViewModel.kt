@@ -140,6 +140,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun discard(uri: Uri) {
         try { getApplication<Application>().contentResolver.delete(uri, null, null) } catch (e: Exception) { }
     }
+    /** What the live camera is taking a photo for: a graph or diagram ("feel"), or a page for Lens ("read"). */
+    var cameraFor = "feel"
+    /** A page photographed by the live camera for Lens, waiting to be read. */
+    val lensPhoto = kotlinx.coroutines.flow.MutableStateFlow<Bitmap?>(null)
+
     /** A photo taken by the live camera, already in memory. */
     fun loadBitmap(bmp: Bitmap, autoDiagram: Boolean = true) = loadWith("live camera photo", autoDiagram) { bmp }
     fun loadSample(name: String) = loadWith("sample $name") { PhotoLoader.loadAsset(getApplication(), "samples/$name") }

@@ -1,6 +1,7 @@
 package app.sparsh.graph.assistant
 
 import app.sparsh.graph.ai.Brains
+import app.sparsh.graph.ai.OnDeviceAI
 import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
@@ -60,6 +61,12 @@ class SparshAssistantService : AccessibilityService() {
 
     override fun onInterrupt() { stop() }
 
+    /** Volume-up twice: repeat the last sentence; hold volume-down: stop speech and any running guide. */
+    override fun onKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN && event.action == android.view.KeyEvent.ACTION_DOWN && event.isLongPress) stop()
+        return app.sparsh.graph.speech.SpeechKeys.handle(event)
+    }
+
     /** The button: stop whatever is running, or open the listening card. */
     fun openListener() {
         if (job?.isActive == true || overlay?.showing == true) { stop(); speak("रुक गया।", "Stopped."); return }
@@ -107,13 +114,16 @@ class SparshAssistantService : AccessibilityService() {
         log("voice", "assistant request", heard)
         job = scope.launch {
             delay(400)   // let the listening card close, so the screen read is the user's app
-            if (!Brains.any) { runOffline(heard); return@launch }
+            // Screen text can hold private messages. It goes to the cloud only after the user (or a parent) agreed in
+            // Settings; otherwise only an on-device model or the offline rules see it.
+            val cloudOk = getSharedPreferences("ai", MODE_PRIVATE).getBoolean(KEY_CLOUD_OK, false)
+            if (!OnDeviceAI.nanoReady && !(cloudOk && AppGraph.brain.active)) { runOffline(heard); return@launch }
             val done = ArrayList<PhoneAgent.Done>()
             for (stepNo in 1..PhoneAgent.MAX_STEPS) {
                 val screen = readScreen()
                 val app = rootInActiveWindow?.packageName?.toString() ?: "unknown"
                 val got = withTimeoutOrNull(15_000) {
-                    runCatching { Brains.text(PhoneAgent.systemPrompt(), PhoneAgent.userPrompt(heard, app, screen, done, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, h:mm a", java.util.Locale.ENGLISH)))) }
+                    runCatching { Brains.text(allowCloud = cloudOk, system = PhoneAgent.systemPrompt(), user = PhoneAgent.userPrompt(heard, app, screen, done, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, h:mm a", java.util.Locale.ENGLISH)))) }
                         .onFailure { log("agent", "failed", it.message ?: "") }.getOrNull()
                 }
                 val who = "agent:" + (got?.who ?: "ai")
@@ -300,6 +310,8 @@ class SparshAssistantService : AccessibilityService() {
     companion object {
         const val KEY_SHIELD = "shield_on"
         const val KEY_GUIDE = "guide_finger"
+        /** The user's (or a parent's) agreement that screen text may be sent to the online AI. Off until given. */
+        const val KEY_CLOUD_OK = "assistant_cloud_ok"
         /** The running service, when the user has switched it on. */
         @Volatile var instance: SparshAssistantService? = null
             private set

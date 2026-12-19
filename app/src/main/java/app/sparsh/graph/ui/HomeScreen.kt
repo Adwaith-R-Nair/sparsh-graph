@@ -153,7 +153,7 @@ fun HomeScreen(vm: SessionViewModel) {
             GlyphKind.CAMERA, "Photograph a graph or diagram", "ग्राफ़ या चित्र की फ़ोटो लीजिए", strong = true,
             // The live camera tells a blind user how to aim and takes the photo itself; the phone's camera app is the fallback.
             enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().height(124.dp)) {
-                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) vm.go(Screen.CAMERA) else takePhoto()
+                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) { vm.cameraFor = "feel"; vm.go(Screen.CAMERA) } else takePhoto()
             }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigAction(GlyphKind.PHOTO, "Open a picture", "तस्वीर खोलिए", enabled = !busy && !launching, tag = "home_gallery",

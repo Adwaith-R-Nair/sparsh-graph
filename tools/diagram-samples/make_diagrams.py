@@ -179,7 +179,77 @@ def heart():
            "फेफड़ों से ताज़ा रक्त हृदय तक लाती है।", "फुफ्फुस शिरा")
     f.save()
 
+def plant_cell():
+    f = Fig("plant_cell", "Plant cell", "पादप कोशिका",
+            "A plant cell is shaped like a box. A stiff cell wall is outside the membrane, a big vacuole fills the middle, and green chloroplasts lie around it.",
+            "पादप कोशिका एक डिब्बे जैसी होती है। झिल्ली के बाहर मज़बूत कोशिका भित्ति, बीच में बड़ी रिक्तिका, और चारों ओर हरे हरितलवक।")
+    d = f.d
+    d.rectangle([250, 260, 950, 1000], outline=INK, width=LW + 4)                 # cell wall
+    d.rectangle([275, 285, 925, 975], outline=INK, width=3)                       # membrane
+    d.rounded_rectangle([420, 420, 800, 840], radius=80, outline=INK, width=LW)   # vacuole
+    d.ellipse([300, 330, 410, 440], outline=INK, width=LW)                        # nucleus
+    d.ellipse([340, 370, 370, 400], fill=INK)
+    for (x, y) in [(860, 360), (860, 600), (330, 700), (600, 930), (860, 880)]:  # chloroplasts
+        d.ellipse([x - 45, y - 22, x + 45, y + 22], outline=INK, width=5)
+        for k in range(-2, 3): d.line([(x + k * 14, y - 12), (x + k * 14, y + 12)], fill=INK, width=3)
+    f.part("Cell wall", (950, 520), (1080, 220), "A stiff outer wall made of cellulose. It gives the plant cell its box shape.",
+           "सेल्यूलोज़ की मज़बूत बाहरी दीवार। इसी से कोशिका डिब्बे जैसी बनती है।", "कोशिका भित्ति")
+    f.part("Cell membrane", (925, 760), (990, 1110), "The thin layer just inside the wall that lets substances in and out.",
+           "भित्ति के ठीक अंदर पतली परत, जो पदार्थों को अंदर-बाहर जाने देती है।", "कोशिका झिल्ली")
+    f.part("Vacuole", (610, 630), (610, 1120), "A large sac full of cell sap. It keeps the cell firm.",
+           "कोशिका रस से भरी बड़ी थैली। यह कोशिका को कसा हुआ रखती है।", "रिक्तिका")
+    f.part("Nucleus", (355, 385), (150, 170), "The control centre of the cell.", "कोशिका का नियंत्रण केंद्र।", "केंद्रक")
+    f.part("Chloroplast", (860, 360), (1060, 140), "Green parts that make food from sunlight. This is photosynthesis.",
+           "हरे भाग जो धूप से भोजन बनाते हैं। इसे प्रकाश संश्लेषण कहते हैं।", "हरितलवक")
+    f.part("Cytoplasm", (330, 870), (170, 1100), "The jelly that fills the cell around the vacuole.", "रिक्तिका के चारों ओर भरा जेली जैसा पदार्थ।", "कोशिकाद्रव्य")
+    f.save()
+
+def eye():
+    f = Fig("human_eye", "Human eye", "मानव आँख",
+            "The eye seen from the side, light entering on the left. Light passes the cornea, the pupil and the lens, and falls on the retina at the back, on the right.",
+            "बगल से देखी आँख, रोशनी बाईं ओर से आती है। रोशनी कॉर्निया, पुतली और लेंस से होकर पीछे दाईं ओर रेटिना पर पड़ती है।")
+    d = f.d
+    d.ellipse([330, 330, 930, 930], outline=INK, width=LW)                        # eyeball
+    d.ellipse([350, 350, 910, 910], outline=INK, width=3)
+    d.arc([250, 430, 450, 830], 110, 250, fill=INK, width=LW)                     # cornea bulge
+    d.line([(410, 520), (410, 590)], fill=INK, width=LW); d.line([(410, 670), (410, 740)], fill=INK, width=LW)   # iris, pupil gap
+    d.ellipse([430, 540, 520, 720], outline=INK, width=LW)                        # lens
+    d.line([(470, 540), (420, 480)], fill=INK, width=4); d.line([(470, 720), (420, 780)], fill=INK, width=4)    # ciliary
+    d.arc([380, 380, 880, 880], 300, 60, fill=INK, width=8)                       # retina (back)
+    d.line([(915, 630), (1120, 600)], fill=INK, width=LW + 2); d.line([(915, 660), (1120, 690)], fill=INK, width=LW + 2)   # optic nerve
+    f.part("Cornea", (268, 630), (150, 300), "The clear front window of the eye. It bends light in.", "आँख की साफ़ सामने की खिड़की। यह रोशनी को मोड़ती है।", "कॉर्निया")
+    f.part("Iris", (410, 555), (250, 200), "The coloured ring that controls how big the pupil is.", "रंगीन घेरा जो पुतली का आकार बदलता है।", "परितारिका")
+    f.part("Pupil", (410, 630), (150, 640), "The hole in the iris where light enters.", "परितारिका का छेद, जहाँ से रोशनी आती है।", "पुतली")
+    f.part("Lens", (475, 630), (480, 1060), "Focuses the light on the retina. It changes shape to see near and far.", "रोशनी को रेटिना पर केंद्रित करता है। पास-दूर देखने के लिए आकार बदलता है।", "लेंस")
+    f.part("Retina", (870, 470), (1020, 300), "The screen at the back. It turns light into signals for the brain.", "पीछे का पर्दा। यह रोशनी को दिमाग़ के संकेतों में बदलता है।", "रेटिना")
+    f.part("Optic nerve", (1080, 640), (1000, 860), "Carries the signals from the retina to the brain.", "रेटिना से दिमाग़ तक संकेत ले जाती है।", "दृक् तंत्रिका")
+    f.part("Vitreous humour", (680, 760), (700, 1120), "The clear jelly that fills the eyeball and keeps its shape.", "साफ़ जेली जो आँख को भरती है और आकार बनाए रखती है।", "काचाभ द्रव")
+    f.save()
+
+def digestive():
+    f = Fig("digestive_system", "Human digestive system (simplified)", "मानव पाचन तंत्र (सरल)",
+            "Food goes from the mouth at the top, down the food pipe, into the stomach on the right, then through the coiled small intestine in the middle and the large intestine around it.",
+            "भोजन ऊपर मुँह से, भोजन नली से नीचे, दाईं ओर आमाशय में, फिर बीच में कुंडलित छोटी आंत और उसके चारों ओर बड़ी आंत से गुज़रता है।")
+    d = f.d
+    d.arc([520, 120, 680, 240], 0, 180, fill=INK, width=LW)                       # mouth
+    d.line([(590, 230), (590, 470)], fill=INK, width=LW); d.line([(620, 230), (620, 470)], fill=INK, width=LW)   # oesophagus
+    d.chord([600, 430, 860, 640], 200, 160, outline=INK, width=LW)                # stomach (bean)
+    d.polygon([(330, 470), (590, 470), (560, 600), (380, 620)], outline=INK, width=LW)   # liver
+    d.rounded_rectangle([340, 680, 900, 1060], radius=60, outline=INK, width=LW)  # large intestine frame
+    for k in range(5):                                                            # small intestine coils
+        y = 740 + k * 60
+        d.arc([420, y - 25, 820, y + 25], 0, 180 if k % 2 else 360, fill=INK, width=5)
+    d.line([(620, 1060), (620, 1150)], fill=INK, width=LW)                        # rectum
+    f.part("Mouth", (600, 180), (360, 150), "Teeth chew the food and saliva starts to digest it.", "दाँत भोजन चबाते हैं और लार पाचन शुरू करती है।", "मुँह")
+    f.part("Oesophagus", (605, 350), (330, 330), "The food pipe that carries food to the stomach.", "भोजन नली, जो भोजन को आमाशय तक ले जाती है।", "ग्रासनली")
+    f.part("Stomach", (760, 530), (1040, 430), "Churns food with acid and juices.", "भोजन को अम्ल और रसों के साथ मथता है।", "आमाशय")
+    f.part("Liver", (450, 540), (170, 560), "Makes bile, which helps digest fats.", "पित्त बनाता है, जो वसा पचाने में मदद करता है।", "यकृत")
+    f.part("Small intestine", (620, 860), (1050, 790), "Long and coiled. Food is digested here and taken into the blood.", "लंबी और कुंडलित। यहाँ भोजन पचता है और खून में जाता है।", "छोटी आंत")
+    f.part("Large intestine", (345, 900), (150, 940), "Takes water back from what is left.", "बचे हुए से पानी वापस सोखती है।", "बड़ी आंत")
+    f.part("Rectum", (620, 1110), (860, 1140), "Stores waste until it leaves the body.", "मल को शरीर से निकलने तक रखता है।", "मलाशय")
+    f.save()
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    animal_cell(); flower(); heart()
+    animal_cell(); flower(); heart(); plant_cell(); eye(); digestive()
     print("wrote", sorted(os.listdir(OUT)))
