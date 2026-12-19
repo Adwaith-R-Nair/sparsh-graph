@@ -14,17 +14,18 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 
 - Build: the Gradle property `-Pemulator` adds the x86_64 libraries, so the app can run on a laptop emulator. Without it the APK is still 64-bit ARM only.
 - Tests: screen tests that drive the real app on an emulator or a phone, and a benchmark of about 600 harder computer-made photos (`./gradlew -p tools/vision-check bench`).
-- Teacher: the teacher menu is behind a sight check, one number to find among three, so a student cannot confirm axis numbers alone by accident.
-- Teacher: a typed scale that disagrees with two or more numbers read from the paper is questioned before it is accepted.
+- Teacher: the teacher menu is behind a sight check, a number to find among three, twice in a row, so a student cannot confirm axis numbers alone by accident. After two failed checks the next one has to wait. The menu says when it opens and closes by itself when nobody uses it.
+- Teacher: a typed scale is questioned before it is accepted when it disagrees with two or more numbers read from the paper, or with the one number at a mark.
 - Trace: a peak, a dip and a crossing of the x axis each have their own vibration cue.
 - Trace: the app falls back to sound when battery saver is likely to be dropping vibration.
-- Home: a switch for the spoken language.
+- Home: a switch for the spoken language, which is remembered.
+- Home: "Back to the last graph", so a graph left by mistake does not need a new photo.
 - Photo: a sheet of paper on a table is separated from the table, and a leaning y axis is found in a photo taken at an angle.
 - Docs: the [prototype architecture](docs/15-prototype-architecture.md), a guide to [testing on a phone](docs/16-testing-on-a-phone.md), decision records 0008 to 0012, and this changelog.
 
 ### Changed
 
-- Photo: the app now refuses, instead of guessing, when no axis is found, when the two long lines do not meet like axes, when part of the curve seems to be missing, and when the three tapped points cannot be two axes.
+- Photo: the app now refuses, instead of guessing, when no axis is found, when the two long lines do not meet like axes, when part of the curve seems to be missing, when two lines cross or a shape is closed, and when the three tapped points cannot be two axes.
 - Privacy: a photo taken for the app is deleted from its cache once it has been read. The `ACCESS_NETWORK_STATE` permission is removed, so vibration is the only Android permission left.
 - Docs: each design document now has an "In the prototype" section that says what is built, what is different and what is deferred.
 - Docs: the business model is stated as a hypothesis (free for students, a yearly fee per school paid by CSR programmes and foundations). No customer has been approached.
@@ -39,6 +40,14 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 - "Value at finger" on an unconfirmed graph says at once that no value can be given.
 - A failed second read of a photo no longer throws away a graph that was already working.
 - A sentence is tried again when the speech engine is briefly unavailable.
+- "Up or down" near the top of a narrow wave could name the direction on the far side of the peak.
+- Guidance just past the right end of the line said "right" instead of "left", and said nothing to a finger held perfectly still.
+- "Fix axes" on a graph with its origin in the middle dropped the left half of the curve, and could erase a flat stretch of the curve as if it were the axis.
+- An arrowhead on the x axis could be joined to the curve.
+- A drawing of the right shape in the wrong place is now told so, instead of "a little low".
+- Marks on numbers written just outside the plot are used where they are, not moved to its edge.
+- Speech stops when the app goes to the background, and "Play sound" can no longer start late under another answer.
+- The graph surface has its TalkBack description in Hindi on a Hindi phone, and large system text no longer pushes the button names out of the panel.
 
 ## [0.1.0] - 2026-12-19
 

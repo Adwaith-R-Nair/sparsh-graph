@@ -101,8 +101,8 @@ Read this once before you start. It saves confusion.
 - **Trace screen.** The graph fills the left. A panel of buttons is on the right. "Stop" is always top left in the panel, and "Teacher" top right.
 - **Buttons speak first.** A tap on a student button only speaks its name. Tap the same button again within 4 seconds to use it. "Stop" acts on the first tap. This is for a student who cannot see the buttons. For faster testing you can switch it off on the home screen: tap "Student buttons: tap once to hear, again to use" so that it reads "Student buttons: one tap (for a sighted presenter)". Do check 19 with it on.
 - **Two pages of questions.** "More questions" shows the second page. "First questions" goes back.
-- **Teacher menu.** A tap on "Teacher" only speaks. Press and hold it to open the menu: "Check the numbers", "Fix axes", "Close this graph", "Cancel". The first two appear only for a photo, not for a practice shape.
-- **Leaving the trace screen.** Use the phone's back gesture or back button twice within 4 seconds, or the teacher menu and "Close this graph".
+- **Teacher menu.** A tap on "Teacher" only speaks. Press and hold it, then press the number the screen asks for, two times, to open the menu: "Check the numbers", "Fix axes", "Close this graph", "Cancel". The first two appear only for a photo, not for a practice shape.
+- **Leaving the trace screen.** Use the phone's back gesture or back button twice within 4 seconds, or the teacher menu and "Close this graph". "Back to the last graph" on the home screen opens it again.
 
 Two names in the build log are older than the buttons in the app. "Teacher: numbers" is now the teacher menu and "Check the numbers". "Value here" is now "Value at finger", on the second page.
 
@@ -231,7 +231,7 @@ These cover things that were built after the list in the build log was written.
 
 **Check 19. Buttons speak first.** On the home screen, make sure the switch reads "Student buttons: tap once to hear, again to use". Open a practice shape. Tap "Highest point" once: the app should speak only the button's name. Tap it again within 4 seconds: the app should answer. Tap a button once and wait 5 seconds, then tap again: it should speak the name again, not answer. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
 
-**Check 20. The teacher menu.** Tap "Teacher" once: the app says "Teacher menu. Press and hold to open." and nothing opens. Press and hold: the menu opens.
+**Check 20. The teacher menu.** Tap "Teacher" once: the app says "Teacher menu. Press and hold to open." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Then press wrong numbers on purpose, twice in a row: the menu stays closed, and the next press and hold asks you to wait.
 
 **Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
 

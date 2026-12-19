@@ -221,7 +221,7 @@ How the trace screen is laid out (`ui/TraceScreen.kt`):
 - The trace surface fills the left of the screen. Nothing is drawn over it. A thin status bar sits above it, and the last sentence the app spoke sits in a bar below it.
 - A panel of buttons, 284 dp wide, is on the right, after a 12 dp gap with nothing in it. The panel never scrolls. "Stop" is always in its top left corner and "Teacher" in its top right.
 - The other buttons are on two pages. The first page: "Play sound", "Describe graph", "Highest point", "Lowest point", "Where am I", "Guide me", "My turn to draw" and "More questions". The second page: "Crosses x axis", "How many peaks", "Up or down", "Value at finger", "Way to the peak" and "First questions".
-- A tap on "Teacher" only speaks "Teacher menu. Press and hold to open." A press and hold opens a menu with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". This keeps a student from opening the teacher's screens by accident.
+- A tap on "Teacher" only speaks "Teacher menu. Press and hold to open." A press and hold opens a sight check: find the number shown, among three, twice in a row. It does not say which round was wrong, its numbers are hidden from a screen reader, and after two failed checks the next one has to wait. Then a menu opens with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". It closes by itself after 45 seconds. This keeps a student from opening the teacher's screens by accident. It is a hurdle, not a lock: somebody who wants to get past it by luck can.
 
 Tap-to-hear is a setting on the home screen, on by default (`SessionViewModel.tapToHear`). It is for a student who cannot see the buttons and has no screen reader running. When TalkBack's touch exploration is on, the app does not add its own first tap, because TalkBack already speaks a button on touch and uses it on a double tap.
 
@@ -254,6 +254,7 @@ Where the rule is enforced:
 | `ScaleGate.propose` in `core/gate/ScaleGate.kt` | A proposal from text recognition has `confirmedBy = null` |
 | `SessionViewModel.confirmNumbers` | The only place in the app that writes `Source.TEACHER`. It is called only by the "Confirm these numbers" button |
 | `parseAxisValue` and the checks in `NumbersScreen`, in `ui/TeacherScreens.kt` | The button is enabled only when all four fields hold a number and the two values of each axis differ. "1,000" is refused, so it cannot be read as 1 |
+| `ScaleGate.mismatchedTicks` and `needsSecondLook` | A typed scale that disagrees with the numbers read from the paper needs a second, separate press |
 | `ScaleGate.decide` | Returns `VERIFIED` only when both axes have `confirmedBy == Source.TEACHER` |
 | `Resolvers.numbersAllowed` in `core/qa/Resolvers.kt` | True only when `scene.state == VERIFIED`. Every answer that could contain an axis value asks it first |
 | `SceneInvariants.validate` | Reports a `VERIFIED` scene that does not have two teacher-confirmed axes |
