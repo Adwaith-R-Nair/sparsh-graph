@@ -1,5 +1,6 @@
 package app.sparsh.graph.uitest
 
+import android.view.MotionEvent
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -140,6 +141,28 @@ class TraceSurfaceTest : SparshUiTest() {
         assertEquals("Sliding back onto the line should return to the top band.", topBand, t.bandDown)
         assertEquals("After lifting the finger the band must be 0.", 0, t.bandUp)
         assertFalse("After lifting, the presenter state must not show an active finger.", t.activeUp)
+    }
+
+    /** The phone is often held with a thumb on the glass. The tracing finger must work again after every lift. */
+    @Test
+    fun aRestingThumb_doesNotBlockTheFingerThatLandsAgain() {
+        openPracticeShape(0)
+        onStableSurface("lift and land again beside a resting thumb") { s ->
+            val on = s.curvePoint(0.6f)
+            val thumb = s.farPoint()
+            s.fingers(MotionEvent.ACTION_DOWN, 0, 0 to on)
+            assertEquals(topBand, engine.lastBand)
+            s.fingers(MotionEvent.ACTION_POINTER_DOWN, 1, 0 to on, 1 to thumb)
+            assertEquals("A second finger must not take the trace over.", topBand, engine.lastBand)
+            s.fingers(MotionEvent.ACTION_POINTER_UP, 0, 0 to on, 1 to thumb)
+            assertFalse(engine.presenter.value.active)
+            s.fingers(MotionEvent.ACTION_POINTER_DOWN, 0, 0 to on, 1 to thumb)
+            assertTrue("The finger that landed again must trace.", engine.presenter.value.active)
+            assertEquals(topBand, engine.lastBand)
+            s.fingers(MotionEvent.ACTION_POINTER_UP, 0, 0 to on, 1 to thumb)
+            s.fingers(MotionEvent.ACTION_UP, 0, 1 to thumb)
+            assertFalse(engine.presenter.value.active)
+        }
     }
 
     @Test

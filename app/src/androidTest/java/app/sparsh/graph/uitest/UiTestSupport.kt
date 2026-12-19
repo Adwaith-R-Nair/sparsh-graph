@@ -580,6 +580,16 @@ class TraceSurface internal constructor(
         send(MotionEvent.ACTION_UP, lastX, lastY)
     }
 
+    /** One event with several fingers on the surface. changed is the index of the finger the action is about. */
+    fun fingers(action: Int, changed: Int, vararg at: Pair<Int, PointF>) = test.onMain {
+        if (action == MotionEvent.ACTION_DOWN) { downTime = SystemClock.uptimeMillis(); eventTime = downTime } else eventTime += 10
+        val ids = Array(at.size) { i -> MotionEvent.PointerProperties().apply { id = at[i].first; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val places = Array(at.size) { i -> MotionEvent.PointerCoords().apply { x = at[i].second.x; y = at[i].second.y; pressure = 1f; size = 1f } }
+        val ev = MotionEvent.obtain(downTime, eventTime, action or (changed shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), at.size, ids, places,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        try { view.dispatchTouchEvent(ev) } finally { ev.recycle() }
+    }
+
     /** One stroke, down at the first point and up at the last, delivered in one go on the main thread. */
     fun stroke(points: List<PointF>) = test.onMain {
         require(points.isNotEmpty())

@@ -126,7 +126,6 @@ private fun yAtCurves(curves: List<PathEl>, x: Float): Float {
 
 /** Asks the guide about the last finger place. t is in the time base of touch events. Does not allocate. */
 private fun Live.askGuide(engine: TraceEngine, t: Long, active: Boolean) {
-    if (!active) quietUntilLift = false
     if (quietUntilLift) return
     val xn = engine.lastFingerXN
     val yn = engine.lastFingerYN
@@ -501,6 +500,7 @@ fun TraceScreen(vm: SessionViewModel) {
                             // A fun interface, not a lambda with boxed arguments: nothing is allocated per event.
                             fingerListener = TraceView.FingerListener { x, y, t, active ->
                                 live.fingerDown = active
+                                if (!active) live.quietUntilLift = false      // here, so a lift while drawing counts too
                                 if (active && live.sweep != null) live.cancelSweep()
                                 engine.onFinger(x, y, t, active)
                                 if (live.drawing) {

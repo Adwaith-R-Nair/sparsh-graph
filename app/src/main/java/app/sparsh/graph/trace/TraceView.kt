@@ -220,8 +220,20 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
                     emit(event.getX(idx), event.getY(idx), event.eventTime, true)
                 }
             }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // The tracing finger lifted while another one (a resting thumb) stayed, and a finger lands again: it
+                // traces now. The bounds check keeps out a finger that came down beside the surface.
+                val idx = event.actionIndex
+                val x = event.getX(idx)
+                val y = event.getY(idx)
+                if (pointerId < 0 && x >= 0f && y >= 0f && x <= width && y <= height) {
+                    pointerId = event.getPointerId(idx)
+                    beginRate(event.eventTime, false)
+                    emit(x, y, event.eventTime, true)
+                }
+            }
             MotionEvent.ACTION_POINTER_UP -> {
-                // Only the first finger traces. If it lifts while another stays, the trace ends.
+                // One finger traces at a time. If it lifts while another stays, the trace ends until a finger lands.
                 if (pointerId >= 0 && event.getPointerId(event.actionIndex) == pointerId) {
                     val idx = event.actionIndex
                     pointerId = -1
