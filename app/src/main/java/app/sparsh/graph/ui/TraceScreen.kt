@@ -190,7 +190,7 @@ private const val MENU_MS = 45_000L
 private const val GUIDE_TICK_MS = 120L
 
 /** The button panel never scrolls, so system text larger than this would push the Hindi names out of it. */
-private const val MAX_FONT_SCALE = 1.15f
+private const val MAX_FONT_SCALE = 1.05f
 
 /**
  * The student's screen. The trace surface fills the left; nothing is drawn over it, so no label can take a

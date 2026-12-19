@@ -76,6 +76,23 @@ class TraceSurfaceTest : SparshUiTest() {
         assertEquals("A finger $distanceMm mm from the line should be in band 0.", 0, t.bandDown)
     }
 
+    /** A finger at rest may send no touch events at all, and that is exactly the finger that needs help. */
+    @Test
+    fun aFingerHeldStillOffTheLine_isGuidedWithoutAnyMove() {
+        openPracticeShape(0)
+        val mark = lastStepNumber()
+        onStableSurface("a finger held still far from the curve") { s ->
+            val p = s.farPoint()
+            s.down(p.x, p.y)
+            try {
+                // The guide stays silent while the opening sentence is spoken, so allow for that first.
+                waitFor("a guidance word for a finger that does not move", 30_000) {
+                    stepsSince(mark).any { it.source == "guide" && it.action.startsWith("said:") }
+                }
+            } finally { s.up() }
+        }
+    }
+
     @Test
     fun liftingTheFinger_putsTheBandBackToZero() {
         openPracticeShape(0)
