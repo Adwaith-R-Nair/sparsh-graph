@@ -23,6 +23,10 @@ object Resolvers {
     /** This close to a peak or a dip, in plot widths, the line is turning: neither up nor down is true. */
     private const val TURN_ZONE = 0.012f
 
+    /** The ends of a level part are where the line leaves its usual height by more than this. */
+    private const val LEVEL_EDGE = 0.01f
+    private const val LEVEL_PART_MIN = 0.2f
+
     /** The plot's size on the glass, and how near to the line in mm still counts as on it: the strongest vibration band. */
     class Glass(val plotWmm: Float, val plotHmm: Float, val onLineMm: Float)
 
@@ -85,9 +89,46 @@ object Resolvers {
         return Said("${a.hi}, ${u.hi}", "${a.en}, ${u.en}")
     }
 
+    /** A level part of the line from x = from to x = to, at height y. */
+    private class LevelPart(val from: Float, val to: Float, val y: Float)
+
+    /** The level part that holds the highest (or lowest) point, or null when that point is a single place. */
+    private fun levelExtreme(scene: Scene, p: Pt): LevelPart? {
+        for (c in scene.curves) for (l in Describe.levelStretches(c.points)) {
+            if (p.x < l.from.x || p.x > l.to.x) continue
+            val inside = c.points.filter { it.x >= l.from.x && it.x <= l.to.x }
+            val y = inside.map { it.y }.sorted()[inside.size / 2]
+            if (abs(y - p.y) > EXTREME_SNAP) continue
+            val level = inside.filter { abs(it.y - y) <= LEVEL_EDGE }
+            if (level.last().x - level.first().x >= LEVEL_PART_MIN) return LevelPart(level.first().x, level.last().x, y)
+        }
+        return null
+    }
+
+    private fun levelExtremeAnswer(scene: Scene, part: LevelPart, highest: Boolean, p: Pt): Answer {
+        val f = scene.frame
+        val x0 = FrameMath.valueX(f, part.from); val x1 = FrameMath.valueX(f, part.to); val y = FrameMath.valueY(f, part.y)
+        val hi: String
+        val en: String
+        if (numbersAllowed(scene) && x0 != null && x1 != null && y != null) {
+            val xr = f.xAxis!!.valueAt1 - f.xAxis.valueAt0
+            val a = Phrases.number(x0, xr); val b = Phrases.number(x1, xr); val ys = Phrases.number(y, f.yAxis!!.valueAt1 - f.yAxis.valueAt0)
+            hi = "वह x बराबर $a पर शुरू होता है और x बराबर $b पर खत्म होता है, y बराबर $ys।"
+            en = "It starts at x equals $a and ends at x equals $b, y equals $ys."
+        } else {
+            val a = Phrases.across(part.from); val b = Phrases.across(part.to); val u = Phrases.up(part.y)
+            hi = "वह ${a.hi} शुरू होता है और ${b.hi} खत्म होता है, ${u.hi}।"
+            en = "It starts ${a.en} and ends ${b.en}, ${u.en}."
+        }
+        return Answer(
+            "रेखा का सबसे ${if (highest) "ऊँचा" else "नीचा"} हिस्सा समतल है। $hi",
+            "The ${if (highest) "highest" else "lowest"} part of the line is level. $en", p)
+    }
+
     private fun extreme(scene: Scene, highest: Boolean): Answer {
         val p = extremePoint(scene, highest)
             ?: return Answer("इस ग्राफ़ में कोई रेखा नहीं मिली।", "No line was found on this graph.")
+        levelExtreme(scene, p)?.let { return levelExtremeAnswer(scene, it, highest, p) }
         val w = where(scene, p)
         return if (highest) Answer("सबसे ऊँचा बिंदु ${w.hi} है।", "The highest point is ${w.en}.", p)
         else Answer("सबसे नीचा बिंदु ${w.hi} है।", "The lowest point is ${w.en}.", p)
@@ -210,9 +251,11 @@ object Resolvers {
     }
 
     private fun guidePeak(scene: Scene, fx: Float?, fy: Float?): Answer {
-        val p = extremePoint(scene, highest = true)
+        var p = extremePoint(scene, highest = true)
             ?: return Answer("इस ग्राफ़ में कोई रेखा नहीं मिली।", "No line was found on this graph.")
         if (fx == null || fy == null) return extreme(scene, highest = true)
+        // Every place on a level top is the highest point: lead to the nearest one.
+        levelExtreme(scene, p)?.let { p = Pt(fx.coerceIn(it.from, it.to), it.y) }
         val dx = p.x - fx; val dy = p.y - fy
         if (abs(dx) <= NEAR && abs(dy) <= NEAR) {
             return Answer("आपकी उँगली सबसे ऊँचे बिंदु पर है।", "Your finger is at the highest point.", p)

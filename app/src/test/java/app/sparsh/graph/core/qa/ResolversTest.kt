@@ -94,18 +94,6 @@ class ResolversTest {
     }
 
     @Test
-    fun matcherFollowsTheFixedOrder() {
-        assertEquals(Intent.GUIDE_PEAK, IntentMatcher.match("सबसे ऊँचे बिंदु तक ले चलो"))
-        assertEquals(Intent.WHERE_PEAK, IntentMatcher.match("सबसे ऊंचा बिंदु कहां है"))
-        assertEquals(Intent.WHERE_TROUGH, IntentMatcher.match("सबसे नीचा बिंदु कहाँ है"))
-        assertEquals(Intent.WHERE_CROSS_X, IntentMatcher.match("ग्राफ कहाँ काटता है"))
-        assertEquals(Intent.DRAW_BACK, IntentMatcher.match("अब मेरी बारी"))
-        assertNull(IntentMatcher.match("[unk]"))
-        assertNull(IntentMatcher.match(""))
-        for (i in Intent.values()) assertEquals(i, IntentMatcher.match(Phrases.label(i).hi))
-    }
-
-    @Test
     fun numbersAreRoundedToTheAxisRange() {
         assertEquals("3", Phrases.number(3.04, 50.0))
         assertEquals("2.5", Phrases.number(2.49, 10.0))

@@ -34,6 +34,9 @@ object Describe {
     /** A change in height smaller than this beside a level stretch is its rounded end, not a move of its own. */
     private const val SCRAP = 0.05f
 
+    /** A level part of the line: its two end points and the height halfway between its lowest and highest point. */
+    class Level(val from: Pt, val to: Pt, val height: Float)
+
     data class Summary(val moves: List<Int>, val peaks: Int, val troughs: Int, val crossings: Int, val gaps: Int)
 
     /**
@@ -59,38 +62,56 @@ object Describe {
         val troughs = scene.landmarks.filter { it.role == PointRole.TROUGH }.map { it.at }
         // A level stretch is not a turning point: a line that rises and then runs flat has no peak at all. So the
         // level stretches are found first, and the rest of the line is judged between them and the turning points.
-        val level = scene.curves.flatMap { c -> levelStretches(c.points) }.sortedBy { it.first.x }
-        val turns = (peaks + troughs).filter { t -> level.none { t.x >= it.first.x && t.x <= it.second.x } }.sortedBy { it.x }
-        val moves = ArrayList<Int>()
-        fun add(m: Int) { if (moves.isEmpty() || moves.last() != m) moves += m }
-        fun stretch(from: Pt, to: Pt, besideLevel: Boolean) {
-            val stops = listOf(from) + turns.filter { it.x > from.x && it.x < to.x } + to
-            for (i in 1 until stops.size) {
-                val dy = stops[i].y - stops[i - 1].y
-                val dx = stops[i].x - stops[i - 1].x
-                if (dx <= 0f || (besideLevel && abs(dy) < SCRAP)) continue
-                add(trend(dy, dx))
-            }
+        val level = scene.curves.flatMap { c -> levelStretches(c.points) }.sortedBy { it.from.x }
+        val turns = (peaks + troughs).sortedBy { it.x }
+        var moves = moves(pts, turns, level)
+        // One level part has swallowed the whole line, yet the line turns or ends at another height: say that instead.
+        if (moves == listOf(0) && (turns.isNotEmpty() || trend(pts.last().y - pts.first().y, pts.last().x - pts.first().x) != 0)) {
+            moves = moves(pts, turns, emptyList())
         }
-        var at = pts.first()
-        for (l in level) {
-            stretch(at, l.first, besideLevel = true)
-            add(0)
-            at = l.second
-        }
-        stretch(at, pts.last(), besideLevel = level.isNotEmpty())
         val crossings = scene.landmarks.count { it.role == PointRole.X_CROSSING }
         return Summary(moves, peaks.size, troughs.size, crossings, scene.curves.size - 1)
     }
 
-    /** The widest stretches of one unbroken line that stay level, each given by its two end points. */
-    private fun levelStretches(pts: List<Pt>): List<Pair<Pt, Pt>> {
-        val out = ArrayList<Pair<Pt, Pt>>()
+    private fun moves(pts: List<Pt>, allTurns: List<Pt>, level: List<Level>): List<Int> {
+        val turns = allTurns.filter { t -> level.none { t.x >= it.from.x && t.x <= it.to.x } }
+        val moves = ArrayList<Int>()
+        fun add(m: Int) { if (moves.isEmpty() || moves.last() != m) moves += m }
+        // fromHeight and toHeight: a level part takes in a little of the climb beside it, so its own height is compared.
+        fun stretch(from: Pt, to: Pt, fromHeight: Float, toHeight: Float, besideLevel: Boolean) {
+            val inner = turns.filter { it.x > from.x && it.x < to.x }
+            if (inner.isEmpty()) {
+                val dy = toHeight - fromHeight
+                if (!besideLevel && to.x <= from.x || besideLevel && abs(dy) < SCRAP) return
+                add(trend(dy, to.x - from.x))
+                return
+            }
+            val stops = listOf(from) + inner + to
+            for (i in 1 until stops.size) {
+                if (stops[i].x > stops[i - 1].x) add(trend(stops[i].y - stops[i - 1].y, stops[i].x - stops[i - 1].x))
+            }
+        }
+        var at = pts.first()
+        var height = at.y
+        for (l in level) {
+            stretch(at, l.from, height, l.height, besideLevel = true)
+            add(0)
+            at = l.to
+            height = l.height
+        }
+        stretch(at, pts.last(), height, pts.last().y, besideLevel = level.isNotEmpty())
+        return moves
+    }
+
+    /** The widest stretches of one unbroken line that stay level, left to right. */
+    fun levelStretches(pts: List<Pt>): List<Level> {
+        val out = ArrayList<Level>()
         fun search(lo: Int, hi: Int) {
             if (hi <= lo || pts[hi].x - pts[lo].x < LEVEL_MIN_WIDTH) return
             var bestFrom = -1
             var bestTo = -1
             var best = 0f
+            var height = 0f
             for (i in lo..hi) {
                 val widest = pts[hi].x - pts[i].x
                 if (widest < max(best, LEVEL_MIN_WIDTH)) break
@@ -101,12 +122,14 @@ object Describe {
                     high = max(high, pts[j].y)
                     if (high - low > LEVEL_RANGE * widest) break
                     val dx = pts[j].x - pts[i].x
-                    if (dx >= LEVEL_MIN_WIDTH && dx > best && high - low <= LEVEL_RANGE * dx) { best = dx; bestFrom = i; bestTo = j }
+                    if (dx >= LEVEL_MIN_WIDTH && dx > best && high - low <= LEVEL_RANGE * dx) {
+                        best = dx; bestFrom = i; bestTo = j; height = (low + high) / 2f
+                    }
                 }
             }
             if (bestFrom < 0) return
             search(lo, bestFrom)
-            out += pts[bestFrom] to pts[bestTo]
+            out += Level(pts[bestFrom], pts[bestTo], height)
             search(bestTo, hi)
         }
         search(0, pts.size - 1)
@@ -123,15 +146,19 @@ object Describe {
         if (s.moves.size > MAX_SEGMENTS && turning.size == 1) {
             hi.append(if (turning[0] > 0) "सीढ़ियों की तरह ऊपर जाती है" else "सीढ़ियों की तरह नीचे आती है")
             en.append(if (turning[0] > 0) "goes up in steps" else "comes down in steps")
-        } else if (s.moves.size > MAX_SEGMENTS) {
+        } else if (turning.size > MAX_SEGMENTS) {
             hi.append("कई बार ऊपर नीचे होती है")
             en.append("goes up and down several times")
         } else {
-            s.moves.forEachIndexed { i, m ->
+            val told = if (s.moves.size > MAX_SEGMENTS) turning else s.moves
+            told.forEachIndexed { i, m ->
                 if (i > 0) { hi.append(", फिर "); en.append(", then ") }
                 hi.append(when (m) { 1 -> "ऊपर जाती है"; -1 -> "नीचे आती है"; else -> "लगभग समतल रहती है" })
                 en.append(when (m) { 1 -> "goes up"; -1 -> "comes down"; else -> "stays about level" })
             }
+        }
+        if (s.moves.size > MAX_SEGMENTS && turning.size in 2..MAX_SEGMENTS) {
+            hi.append(", और बीच में समतल हिस्से हैं"); en.append(", with level parts in between")
         }
         hi.append("।"); en.append(".")
         if (s.peaks > Phrases.MAX_COUNT) {
