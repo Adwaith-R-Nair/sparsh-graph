@@ -12,6 +12,7 @@ import app.sparsh.graph.core.gate.ScaleGate
 import app.sparsh.graph.core.qa.Answer
 import app.sparsh.graph.core.qa.Phrases
 import app.sparsh.graph.core.scene.AxisCal
+import app.sparsh.graph.core.scene.RectPx
 import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
@@ -21,6 +22,7 @@ import app.sparsh.graph.vision.ExtractResult
 import app.sparsh.graph.vision.RetakeReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -198,13 +200,23 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _spoken.value = null
     }
 
+    private var tickJob: Job? = null
+    private var tickRun = 0
+    private var tickPhoto: Bitmap? = null
+    private var tickPlot: RectPx? = null
+
     /** Reads the axis numbers as a proposal for the teacher. Nothing is spoken from a proposal. */
     fun proposeTicks() {
         val bmp = _photo.value ?: return
         val s = _scene.value ?: return
-        if (_readingTicks.value) return
-        viewModelScope.launch {
-            _readingTicks.value = true
+        val plot = s.frame.plotPx
+        if (tickJob?.isActive == true && tickPhoto === bmp && tickPlot == plot) return      // already being read
+        // A read for an earlier graph, or for the axes before Fix axes, would only be thrown away at its end.
+        tickJob?.cancel()
+        tickPhoto = bmp; tickPlot = plot
+        val mine = ++tickRun
+        _readingTicks.value = true
+        tickJob = viewModelScope.launch {
             var p = AxisProposal(null, null)
             try {
                 // A reader that never answers must not hold the screen for ever.
@@ -216,7 +228,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 log("vision", "reading axis numbers failed", e.javaClass.simpleName)
             } finally {
-                _readingTicks.value = false
+                if (mine == tickRun) _readingTicks.value = false
             }
             // The graph may have been replaced while the reader ran: a proposal for another frame is dropped.
             if (_photo.value !== bmp || _scene.value?.frame?.plotPx != s.frame.plotPx) return@launch

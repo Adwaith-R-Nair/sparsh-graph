@@ -179,6 +179,10 @@ fun NumbersScreen(vm: SessionViewModel) {
     val x2 = remember(box) { Mark(box.right - 0.2f * w, "") }
     val y1 = remember(box) { Mark(box.bottom - 0.2f * h, "") }      // y1 is the lower mark
     val y2 = remember(box) { Mark(box.top + 0.2f * h, "") }
+    // A number written a little outside the yellow box is still a good place for a mark: the scale is carried
+    // on from there. So marks are kept inside the photo, not inside the box, which would shift the scale.
+    val maxCol = bmp.width * f.workScale
+    val maxRow = bmp.height * f.workScale
     var moving by remember { mutableStateOf<String?>(null) }
     var placedByReader by remember(box) { mutableStateOf(false) }
 
@@ -192,14 +196,14 @@ fun NumbersScreen(vm: SessionViewModel) {
         p.x?.takeIf { it.ticks.size >= 2 }?.let { fit ->
             val a = fit.ticks.first(); val b = fit.ticks.last()
             if (x1.text.isBlank() && x2.text.isBlank()) {
-                x1.pos = a.cx.coerceIn(box.left, box.right); x2.pos = b.cx.coerceIn(box.left, box.right)
+                x1.pos = a.cx.coerceIn(0f, maxCol); x2.pos = b.cx.coerceIn(0f, maxCol)
                 if (fit.candidate) { x1.text = fieldText(a.value); x2.text = fieldText(b.value) }
             }
         }
         p.y?.takeIf { it.ticks.size >= 2 }?.let { fit ->
             val low = fit.ticks.last(); val high = fit.ticks.first()       // ticks are sorted by row, top first
             if (y1.text.isBlank() && y2.text.isBlank()) {
-                y1.pos = low.cy.coerceIn(box.top, box.bottom); y2.pos = high.cy.coerceIn(box.top, box.bottom)
+                y1.pos = low.cy.coerceIn(0f, maxRow); y2.pos = high.cy.coerceIn(0f, maxRow)
                 if (fit.candidate) { y1.text = fieldText(low.value); y2.text = fieldText(high.value) }
             }
         }
@@ -224,10 +228,11 @@ fun NumbersScreen(vm: SessionViewModel) {
     // A second opinion: what the app read on the paper, when it read enough to form one.
     // Every number the app read is compared with what the typed scale says should be written there. This also
     // catches a scale that is not even (1, 10, 100) and a mark sitting on the wrong number.
-    val odd = if (problem != null || xCal == null || yCal == null) emptyList() else
-        ScaleGate.mismatchedTicks(xCal, proposal?.x?.ticks.orEmpty(), box, true) +
-            ScaleGate.mismatchedTicks(yCal, proposal?.y?.ticks.orEmpty(), box, false)
-    val warn = odd.size >= 2
+    val oddX = if (problem != null || xCal == null) emptyList() else ScaleGate.mismatchedTicks(xCal, proposal?.x?.ticks.orEmpty(), box, true)
+    val oddY = if (problem != null || yCal == null) emptyList() else ScaleGate.mismatchedTicks(yCal, proposal?.y?.ticks.orEmpty(), box, false)
+    val odd = oddX + oddY
+    val warn = odd.size >= 2 || ScaleGate.needsSecondLook(oddX, listOf(x1.pos, x2.pos), box, true) ||
+        ScaleGate.needsSecondLook(oddY, listOf(y1.pos, y2.pos), box, false)
     // A warned scale needs a second, separate press. Any change to the values or marks asks again.
     var pressedOnce by remember(xCal, yCal) { mutableStateOf(false) }
 
@@ -243,10 +248,10 @@ fun NumbersScreen(vm: SessionViewModel) {
             PhotoCanvas(bmp, onTap = { p ->
                 // A tap moves the chosen mark along its own axis. Photo pixels become working pixels.
                 when (moving) {
-                    "x1" -> x1.pos = (p.x * f.workScale).coerceIn(box.left, box.right)
-                    "x2" -> x2.pos = (p.x * f.workScale).coerceIn(box.left, box.right)
-                    "y1" -> y1.pos = (p.y * f.workScale).coerceIn(box.top, box.bottom)
-                    "y2" -> y2.pos = (p.y * f.workScale).coerceIn(box.top, box.bottom)
+                    "x1" -> x1.pos = (p.x * f.workScale).coerceIn(0f, maxCol)
+                    "x2" -> x2.pos = (p.x * f.workScale).coerceIn(0f, maxCol)
+                    "y1" -> y1.pos = (p.y * f.workScale).coerceIn(0f, maxRow)
+                    "y2" -> y2.pos = (p.y * f.workScale).coerceIn(0f, maxRow)
                 }
                 moving = null
             }) { fit ->
@@ -335,7 +340,7 @@ fun NumbersScreen(vm: SessionViewModel) {
             }
             Text(summary, fontSize = 13.sp, color = if (problem != null) Warn else Color.White, modifier = Modifier.testTag("numbers_summary"))
             if (warn) Text(
-                "This does not match numbers the app read on the paper: " +
+                "This does not match what the app read on the paper: " +
                     odd.take(4).joinToString(", ") { fieldText(it.value) } +
                     ". Check the marks and values. An axis with uneven steps cannot be used: choose Shape only.",
                 fontSize = 13.sp, color = Warn, modifier = Modifier.testTag("numbers_warning"))

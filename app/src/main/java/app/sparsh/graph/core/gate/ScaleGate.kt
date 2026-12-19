@@ -142,6 +142,19 @@ object ScaleGate {
         }
     }
 
+    /**
+     * Whether a typed scale needs a second look. [odd] is what [mismatchedTicks] returned for one axis and
+     * [marks] are the two mark positions on it. Two disagreeing numbers are enough. One is enough when it sits
+     * at a mark: the teacher typed a value for that very number, so it is a typing slip or a misread.
+     */
+    fun needsSecondLook(odd: List<Tick>, marks: List<Float>, plotPx: RectPx, isX: Boolean): Boolean {
+        if (odd.size >= 2) return true
+        val near = AT_MARK_FRAC * if (isX) plotPx.right - plotPx.left else plotPx.bottom - plotPx.top
+        return odd.any { t -> marks.any { abs((if (isX) t.cx else t.cy) - it) <= near } }
+    }
+
+    private const val AT_MARK_FRAC = 0.02f
+
     /** True when values grow to the right (x) or upwards (y), as on every school graph. */
     fun growsTheUsualWay(cal: AxisCal): Boolean = cal.valueAt1 > cal.valueAt0
 

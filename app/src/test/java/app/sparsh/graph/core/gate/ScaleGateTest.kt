@@ -293,4 +293,16 @@ class ScaleGateTest {
         val twice = listOf(Tick(2f, 300f, 860f), Tick(2f, 700f, 860f))
         assertEquals(listOf(twice[1]), ScaleGate.mismatchedTicks(x0to10, twice, plot, isX = true))
     }
+
+    @Test fun oneTypingSlipAtAMarkIsEnoughForASecondLook() {
+        // two y numbers were read, 10 and 20, and both marks sit on them; the teacher types 10 and 200
+        val read = listOf(Tick(10f, 60f, 600f), Tick(20f, 60f, 300f))
+        val typed = ScaleGate.fromMarks(600f, 10.0, 300f, 200.0, plot.bottom, plot.top)!!
+        val odd = ScaleGate.mismatchedTicks(typed, read, plot, isX = false)
+        assertEquals(listOf(20f), odd.map { it.value })
+        assertTrue(ScaleGate.needsSecondLook(odd, listOf(600f, 300f), plot, isX = false))
+        // a single misread number away from both marks is not worth stopping for
+        assertFalse(ScaleGate.needsSecondLook(odd, listOf(600f, 450f), plot, isX = false))
+        assertFalse(ScaleGate.needsSecondLook(emptyList(), listOf(600f, 300f), plot, isX = false))
+    }
 }
