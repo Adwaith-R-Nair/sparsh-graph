@@ -141,4 +141,16 @@ class DrawBackScorerTest {
         assertTrue(r.feedbackEn, r.complete)
         assertTrue("score was ${r.score}", r.score >= 60)
     }
+
+    /** The shape is judged apart from the place, so neither language may call a badly placed line a match. */
+    @Test fun theMuchTooHighSentenceNeverClaimsTheShapeIsRight() {
+        for (s in listOf(DrawBackScorer.HI_MUCH_HIGH, DrawBackScorer.HI_MUCH_LOW)) {
+            assertTrue(s, s.startsWith("यह मिलान केवल आकार का है।"))
+        }
+        val line = listOf(PathEl("c1", PathRole.CURVE, List(100) { Pt(it / 99f, 0.2f + 0.08f * sin(it / 8.0).toFloat()) }))
+        val other = List(100) { Pt(it / 99f, 0.95f - 0.4f * it / 99f) }
+        val r = DrawBackScorer.score(line, other)
+        assertTrue("score was ${r.score}", r.score < 60)
+        assertTrue(r.feedbackHi, r.feedbackHi.endsWith(DrawBackScorer.HI_MUCH_HIGH))
+    }
 }

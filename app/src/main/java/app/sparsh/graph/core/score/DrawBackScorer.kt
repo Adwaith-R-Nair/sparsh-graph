@@ -29,9 +29,9 @@ object DrawBackScorer {
     const val HI_LOW = "आपकी रेखा थोड़ी नीचे है।"
     const val EN_LOW = "Your line is a little low."
     // The score is for the shape alone, so a right shape in the wrong place has to be said in words.
-    const val HI_MUCH_HIGH = "आकार का मिलान है, पर आपकी रेखा बहुत ऊपर है।"
+    const val HI_MUCH_HIGH = "यह मिलान केवल आकार का है। आपकी रेखा बहुत ऊपर है।"
     const val EN_MUCH_HIGH = "That is for the shape. Your line is much too high."
-    const val HI_MUCH_LOW = "आकार का मिलान है, पर आपकी रेखा बहुत नीचे है।"
+    const val HI_MUCH_LOW = "यह मिलान केवल आकार का है। आपकी रेखा बहुत नीचे है।"
     const val EN_MUCH_LOW = "That is for the shape. Your line is much too low."
 
     /**
