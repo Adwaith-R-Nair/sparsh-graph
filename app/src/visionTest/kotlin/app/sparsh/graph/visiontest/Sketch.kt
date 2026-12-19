@@ -19,11 +19,13 @@ import sparsh.curve.Pt
  * Draws a pretend photo of a hand-drawn graph: uneven light, sensor noise, wavy pen lines.
  * Everything is in display-photo pixels. Not a real photo: it only shows the pipeline runs end to end.
  */
-class Sketch(val w: Int = 1600, val h: Int = 1200, private val board: Boolean = false, seed: Long = 7) {
+class Sketch(
+    val w: Int = 1600, val h: Int = 1200, private val board: Boolean = false, private val seed: Long = 7,
+    paperColour: Scalar? = null) {
     private val rnd = Random(seed)
-    private val paper = if (board) Scalar(52.0, 60.0, 48.0) else Scalar(232.0, 238.0, 240.0)
-    val pen: Scalar = if (board) Scalar(225.0, 232.0, 232.0) else Scalar(45.0, 40.0, 40.0)
-    val marker: Scalar = if (board) Scalar(235.0, 240.0, 240.0) else Scalar(130.0, 45.0, 30.0)
+    private val paper = paperColour ?: if (board) Scalar(52.0, 60.0, 48.0) else Scalar(232.0, 238.0, 240.0)
+    var pen: Scalar = if (board) Scalar(225.0, 232.0, 232.0) else Scalar(45.0, 40.0, 40.0)
+    var marker: Scalar = if (board) Scalar(235.0, 240.0, 240.0) else Scalar(130.0, 45.0, 30.0)
     val img: Mat = Mat(h, w, CvType.CV_8UC3, paper)
 
     private fun wobble(amp: Double): (Double) -> Double {
@@ -116,6 +118,12 @@ class Sketch(val w: Int = 1600, val h: Int = 1200, private val board: Boolean = 
         polyline(pts, pen, 6)
     }
 
+    /** Handwriting in a script font. (x, y) is the left end of the baseline. Returns the text width in pixels. */
+    fun write(text: String, x: Double, y: Double, scale: Double = 1.4, thickness: Int = 3, colour: Scalar = pen): Double {
+        Imgproc.putText(img, text, Point(x, y), Imgproc.FONT_HERSHEY_SCRIPT_SIMPLEX, scale, colour, thickness, Imgproc.LINE_AA)
+        return Imgproc.getTextSize(text, Imgproc.FONT_HERSHEY_SCRIPT_SIMPLEX, scale, thickness, IntArray(1)).width
+    }
+
     /** Printed graph paper: thin light lines both ways, every fifth a little stronger. Call before drawing ink. */
     fun grid(step: Int = 40) {
         val light = Scalar(205.0, 214.0, 200.0)
@@ -162,6 +170,7 @@ class Sketch(val w: Int = 1600, val h: Int = 1200, private val board: Boolean = 
         img.convertTo(f, CvType.CV_32FC3)
         Core.multiply(f, gain3, f)
         val noise = Mat(h, w, CvType.CV_32FC3)
+        Core.setRNGSeed((seed and 0x7fffffffL).toInt())           // OpenCV's own generator, so every run draws the same noise
         Core.randn(noise, 0.0, 4.0)
         Core.add(f, noise, f)
         val lit = Mat()

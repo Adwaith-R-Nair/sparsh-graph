@@ -45,32 +45,34 @@ class CurvePipelineLaptopTest {
         fun load() {
             nu.pattern.OpenCV.loadLocally()
             dir.mkdirs()
+            results.delete()                                // one run, one results file
         }
 
-        /** -Dparams=minPieceAreaFrac=0.002,threshC=15 lets one value be tried over the whole set. */
+        /**
+         * -Dparams=minPieceAreaFrac=0.002,threshC=15 lets one value be tried over the whole set.
+         * Any field of ExtractParams can be named.
+         */
         private fun overrides(base: ExtractParams): ExtractParams {
-            var p = base
-            for (kv in (System.getProperty("params") ?: "").split(',').filter { it.contains('=') }) {
-                val (k, v) = kv.split('=')
-                p = when (k) {
-                    "minPieceAreaFrac" -> p.copy(minPieceAreaFrac = v.toDouble())
-                    "threshC" -> p.copy(threshC = v.toDouble())
-                    "threshBlock" -> p.copy(threshBlock = v.toInt())
-                    "axisWobble" -> p.copy(axisWobble = v.toInt())
-                    "axisKernelFrac" -> p.copy(axisKernelFrac = v.toDouble())
-                    "chainGapFrac" -> p.copy(chainGapFrac = v.toDouble())
-                    "chainDyFrac" -> p.copy(chainDyFrac = v.toDouble())
-                    "houghThetaDeg" -> p.copy(houghThetaDeg = v.toDouble())
-                    "sgWindow" -> p.copy(sgWindow = v.toInt())
-                    "bgKernel" -> p.copy(bgKernel = v.toInt())
-                    "useMinRgb" -> p.copy(useMinRgb = v.toBoolean())
-                    "lineSlack" -> p.copy(lineSlack = v.toInt())
-                    "openSize" -> p.copy(openSize = v.toInt())
-                    "bridgeClose" -> p.copy(bridgeClose = v.toInt())
-                    else -> error("unknown override $k")
+            val wanted = (System.getProperty("params") ?: "").split(',').filter { it.contains('=') }
+                .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }
+            if (wanted.isEmpty()) return base
+            val fields = ExtractParams::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+            for (k in wanted.keys) require(fields.any { it.name == k }) { "unknown override $k" }
+            // the data class constructor takes the fields in the order they are declared
+            val ctor = ExtractParams::class.java.declaredConstructors.first { it.parameterCount == fields.size }
+            val args = fields.map { f ->
+                f.isAccessible = true
+                val v = wanted[f.name]
+                when {
+                    v == null -> f.get(base)
+                    f.type == Int::class.javaPrimitiveType -> v.toInt()
+                    f.type == Double::class.javaPrimitiveType -> v.toDouble()
+                    f.type == Float::class.javaPrimitiveType -> v.toFloat()
+                    f.type == Boolean::class.javaPrimitiveType -> v.toBoolean()
+                    else -> error("cannot set ${f.name}")
                 }
             }
-            return p
+            return ctor.newInstance(*args.toTypedArray()) as ExtractParams
         }
     }
 
