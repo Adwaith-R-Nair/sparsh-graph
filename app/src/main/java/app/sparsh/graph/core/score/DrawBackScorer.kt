@@ -18,6 +18,7 @@ object DrawBackScorer {
     const val MIN_SAMPLES = 20
     const val MIN_COVERAGE = 0.6f
     const val OFFSET_SPOKEN_ABOVE = 0.1f
+    const val OFFSET_LARGE_ABOVE = 0.25f
     private const val N = 64
 
     const val HI_TOO_SHORT = "पूरे ग्राफ़ पर रेखा खींचिए।"
@@ -26,6 +27,11 @@ object DrawBackScorer {
     const val EN_HIGH = "Your line is a little high."
     const val HI_LOW = "आपकी रेखा थोड़ी नीचे है।"
     const val EN_LOW = "Your line is a little low."
+    // The score is for the shape alone, so a right shape in the wrong place has to be said in words.
+    const val HI_MUCH_HIGH = "आकार का मिलान है, पर आपकी रेखा बहुत ऊपर है।"
+    const val EN_MUCH_HIGH = "That is for the shape. Your line is much too high."
+    const val HI_MUCH_LOW = "आकार का मिलान है, पर आपकी रेखा बहुत नीचे है।"
+    const val EN_MUCH_LOW = "That is for the shape. Your line is much too low."
 
     /**
      * target: the scene's paths (only CURVE paths are used, joined in x order).
@@ -68,7 +74,10 @@ object DrawBackScorer {
 
         var hiText = "मिलान $score प्रतिशत।"
         var enText = "Match $score percent."
-        if (abs(offsetY) > OFFSET_SPOKEN_ABOVE) {
+        if (abs(offsetY) > OFFSET_LARGE_ABOVE) {
+            hiText += " " + if (offsetY > 0f) HI_MUCH_HIGH else HI_MUCH_LOW
+            enText += " " + if (offsetY > 0f) EN_MUCH_HIGH else EN_MUCH_LOW
+        } else if (abs(offsetY) > OFFSET_SPOKEN_ABOVE) {
             hiText += " " + if (offsetY > 0f) HI_HIGH else HI_LOW
             enText += " " + if (offsetY > 0f) EN_HIGH else EN_LOW
         }

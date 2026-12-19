@@ -124,4 +124,14 @@ class DrawBackScorerTest {
         assertTrue(r.complete)
         assertTrue("score was ${r.score}", r.score >= 85)
     }
+
+    @Test fun theRightShapeFarFromItsPlaceIsNotCalledALittleLow() {
+        val wave = listOf(PathEl("c1", PathRole.CURVE, List(100) { Pt(it / 99f, 0.8f + 0.05f * sin(it / 8.0).toFloat()) }))
+        val drawn = wave[0].points.map { Pt(it.x, it.y - 0.6f) }
+        val low = DrawBackScorer.score(wave, drawn)
+        assertTrue(low.feedbackEn, low.feedbackEn.endsWith(DrawBackScorer.EN_MUCH_LOW))
+        assertTrue(low.feedbackHi, low.feedbackHi.endsWith(DrawBackScorer.HI_MUCH_LOW))
+        val high = DrawBackScorer.score(listOf(PathEl("c1", PathRole.CURVE, drawn)), wave[0].points)
+        assertTrue(high.feedbackEn, high.feedbackEn.endsWith(DrawBackScorer.EN_MUCH_HIGH))
+    }
 }
