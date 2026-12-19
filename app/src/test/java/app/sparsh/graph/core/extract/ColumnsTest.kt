@@ -69,4 +69,39 @@ class ColumnsTest {
         val steep = ByteArray(w * h).also { a -> for (y in 0 until h) a[y * w + 50] = 1 }
         assertEquals(0.0, Columns.doubleShare(steep, w, h, 5), 1e-9)
     }
+
+    private fun thin(w: Int, h: Int, vararg on: Pair<Int, IntRange>): ByteArray {
+        val img = ByteArray(w * h)
+        for ((x, ys) in on) for (y in ys) img[y * w + x] = 1
+        return img
+    }
+
+    @Test
+    fun aLineDroppedFromTheCurveToTheAxisIsLeftOut() {
+        // the curve lies on row 5; at column 4 a line runs from it down to the axis on row 30
+        val flat = (0 until 9).map { it to 5..5 }.toTypedArray()
+        val img = thin(9, 32, *flat, 4 to 5..30)
+        assertEquals(List(9) { 5 }, Columns.traceRows(img, 9, 32, axisRow = 30f, tall = 8, reach = 3).toList())
+        // the same stroke that stops short of the axis belongs to the curve
+        val spike = thin(9, 32, *flat, 4 to 5..20)
+        assertEquals(13, Columns.traceRows(spike, 9, 32, axisRow = 30f, tall = 8, reach = 3)[4])
+        // no axis known: nothing is called a drop line
+        assertEquals(18, Columns.traceRows(img, 9, 32, axisRow = null, tall = 8, reach = 3)[4])
+    }
+
+    @Test
+    fun whereTwoStrokesRunTheOneThatCarriesOnIsTaken() {
+        val on = ArrayList<Pair<Int, IntRange>>()
+        for (x in 0 until 10) on += x to 5..5
+        for (x in 3..6) on += x to 14..14
+        assertEquals(List(10) { 5 }, Columns.traceRows(thin(10, 20, *on.toTypedArray()), 10, 20, 19f, 8, 2).toList())
+    }
+
+    @Test
+    fun theInkOfAWordSwellsAndShrinksAndAPenLineDoesNot() {
+        assertEquals(0, Columns.swings(IntArray(0)))
+        assertEquals(0, Columns.swings(IntArray(80) { 7 + it % 2 }))
+        assertEquals(1, Columns.swings(IntArray(80) { 7 + it / 4 }))
+        assertTrue(Columns.swings(IntArray(80) { if (it / 8 % 2 == 0) 14 else 24 }) >= 8)
+    }
 }

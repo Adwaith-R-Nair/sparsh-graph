@@ -1,5 +1,7 @@
 package app.sparsh.graph.core.extract
 
+import kotlin.math.abs
+
 /** Small pure helpers used between the mask and the scene. */
 object Columns {
 
@@ -80,6 +82,78 @@ object Columns {
             prev = x
         }
         return filled
+    }
+
+    /**
+     * How many times a list of stroke heights, one per column, swings up or down by at least a third of the usual
+     * height. The height of a pen line changes slowly; in a word it goes up and down with every letter, even when
+     * the letters have run together into one band of ink.
+     */
+    fun swings(heights: IntArray): Int {
+        if (heights.isEmpty()) return 0
+        val need = maxOf(3f, 0.3f * heights.sorted()[heights.size / 2])
+        var count = 0
+        var direction = 0
+        var low = heights[0]
+        var high = heights[0]
+        for (v in heights) {
+            low = minOf(low, v)
+            high = maxOf(high, v)
+            if (direction >= 0 && high - v >= need) { count++; direction = -1; low = v; high = v }
+            else if (direction <= 0 && v - low >= need) { count++; direction = 1; low = v; high = v }
+        }
+        return count
+    }
+
+    /**
+     * One row per column of a thinned image (-1 where it is empty), as Thinning.columnMedians gives, but a line
+     * that only touches the curve is left out: a line dropped from a peak to the x axis, or a short tangent.
+     * Columns with one short stroke are certain. Between two certain columns the curve is looked for near the
+     * straight way from one to the other, and the nearest ink on that way is taken. This is done only where a
+     * column holds several strokes, or one tall stroke that reaches the x axis; any other steep stroke belongs
+     * to the curve. axisRow is in rows of img, reach is how near to it counts as reaching it.
+     */
+    fun traceRows(img: ByteArray, w: Int, h: Int, axisRow: Float?, tall: Int, reach: Int): IntArray {
+        val out = IntArray(w) { -1 }
+        val several = BooleanArray(w)
+        val tallOnAxis = BooleanArray(w)
+        val certain = BooleanArray(w)
+        val rows = IntArray(h)
+        for (x in 0 until w) {
+            var c = 0
+            var strokes = 0
+            var start = 0
+            var longest = 0
+            for (y in 0 until h) {
+                if (img[y * w + x].toInt() == 0) continue
+                if (c == 0 || y - rows[c - 1] > 1) { strokes++; start = y }
+                rows[c++] = y
+                longest = maxOf(longest, y - start + 1)
+                if (axisRow != null && y - start + 1 > tall && abs(y - axisRow) <= reach) tallOnAxis[x] = true
+            }
+            if (c == 0) continue
+            out[x] = rows[c / 2]
+            several[x] = strokes > 1
+            certain[x] = strokes == 1 && longest <= tall
+        }
+        var x = 0
+        while (x < w) {
+            if (out[x] < 0 || certain[x]) { x++; continue }
+            var end = x
+            var sideLine = false
+            while (end < w && out[end] >= 0 && !certain[end]) { sideLine = sideLine || several[end] || tallOnAxis[end]; end++ }
+            val left = x - 1
+            if (sideLine && left >= 0 && end < w && certain[left] && certain[end]) {
+                for (k in x until end) {
+                    val way = out[left] + (out[end] - out[left]).toFloat() * (k - left) / (end - left)
+                    var nearest = -1
+                    for (y in 0 until h) if (img[y * w + k].toInt() != 0 && (nearest < 0 || abs(y - way) < abs(nearest - way))) nearest = y
+                    out[k] = nearest
+                }
+            }
+            x = end
+        }
+        return out
     }
 
     /**

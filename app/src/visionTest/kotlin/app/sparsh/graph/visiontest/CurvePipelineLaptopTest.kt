@@ -142,7 +142,7 @@ class CurvePipelineLaptopTest {
     /** Runs one Ok case and checks shape error and landmark counts. */
     private fun expectCurve(
         name: String, photo: Mat, truth: List<Pt>, peaks: Int, troughs: Int, crossings: Int?,
-        hint: PipelineHint? = null, maxMeanErr: Float = 0.03f, expectDeskew: Boolean = false) {
+        hint: PipelineHint? = null, maxMeanErr: Float = 0.03f, expectDeskew: Boolean = false, maxErr: Float = 1f) {
         val r = CurvePipeline.run(photo, hint, params, keepDebug = true)
         try {
             save(name, photo, r)
@@ -157,7 +157,7 @@ class CurvePipelineLaptopTest {
             val pk = lm.count { it.role == PointRole.PEAK }
             val tr = lm.count { it.role == PointRole.TROUGH }
             val cr = lm.count { it.role == PointRole.X_CROSSING }
-            val ok = m.meanErr < maxMeanErr && m.coverage > 0.9f && pk == peaks && tr == troughs &&
+            val ok = m.meanErr < maxMeanErr && m.maxErr < maxErr && m.coverage > 0.9f && m.excess < 0.05f && pk == peaks && tr == troughs &&
                 (crossings == null || cr == crossings) && SceneInvariants.validate(scene).isEmpty()
             log("CASE $name: ${if (ok) "PASS" else "FAIL"} meanErr=%.4f maxErr=%.4f coverage=%.2f paths=%d peaks=%d/%d troughs=%d/%d crossings=%d/%s deskew=%.2f xAxisYN=%s yAxisXN=%s ms=%s"
                 .format(m.meanErr, m.maxErr, m.coverage, scene.curves.size, pk, peaks, tr, troughs, cr, crossings ?: "-",
@@ -170,6 +170,8 @@ class CurvePipelineLaptopTest {
             assertEquals("$name imageH", photo.rows(), scene.frame.imageH)
             assertTrue("$name mean error ${m.meanErr}", m.meanErr < maxMeanErr)
             assertTrue("$name coverage ${m.coverage}", m.coverage > 0.9f)
+            assertTrue("$name worst error ${m.maxErr}", m.maxErr < maxErr)
+            assertTrue("$name runs on past the drawing by ${m.excess}", m.excess < 0.05f)
             assertEquals("$name peaks", peaks, pk)
             assertEquals("$name troughs", troughs, tr)
             if (crossings != null) assertEquals("$name crossings", crossings, cr)
@@ -323,6 +325,94 @@ class CurvePipelineLaptopTest {
         val s = Sketch(seed = 15)
         val truth = sine(s, thickness = 5)
         expectCurve("15_same_pen", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    // ---- cases from the third review: marks and writing a teacher adds to a correct curve ----
+
+    /** A parabola thrown up from the x axis, with a line dropped from its top to the axis to show the maximum height. */
+    private fun withDropLine(seed: Long, lean: Double): Pair<Sketch, List<Pt>> {
+        val s = Sketch(seed = seed)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1360.0, amp = 1.5) { x -> 1000.0 - 450.0 * 4.0 * ((x - 260.0) / 1100.0) * (1.0 - (x - 260.0) / 1100.0) }
+        s.handLine(810.0, 552.0, 810.0 + lean, 1020.0, amp = 0.5)
+        return s to truth
+    }
+
+    @Test fun a30_aLineDroppedFromThePeak() {
+        val (s, truth) = withDropLine(30, 0.0)
+        expectCurve("30_drop_line", s.photo(), truth, peaks = 1, troughs = 0, crossings = null, maxErr = 0.03f)
+    }
+
+    @Test fun a31_aLeaningLineDroppedFromThePeak() {
+        val (s, truth) = withDropLine(31, 12.0)
+        expectCurve("31_drop_line_leaning", s.photo(), truth, peaks = 1, troughs = 0, crossings = null, maxErr = 0.03f)
+    }
+
+    @Test fun a32_aNameWrittenAtTheEndOfTheLine() {
+        val s = Sketch(seed = 32)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1240.0, amp = 1.5) { x -> 900.0 - 560.0 * (x - 260.0) / 980.0 }
+        s.write("growth", 1260.0, 350.0, scale = 1.6, thickness = 4)
+        expectCurve("32_label_at_end", s.photo(), truth, peaks = 0, troughs = 0, crossings = null)
+    }
+
+    @Test fun a33_aNumberBesideTheStart() {
+        val s = Sketch(seed = 33)
+        s.handLine(170.0, 1020.0, 1480.0, 1020.0)
+        s.handLine(200.0, 1050.0, 200.0, 140.0)
+        val truth = s.curve(204.0, 1380.0, amp = 1.5) { x -> 760.0 - 480.0 * (x - 204.0) / 1176.0 }
+        s.write("100", 80.0, 780.0, scale = 1.6, thickness = 4)
+        expectCurve("33_number_at_start", s.photo(), truth, peaks = 0, troughs = 0, crossings = null)
+    }
+
+    @Test fun a34_aNamePastTheEndOfTheAxis() {
+        val s = Sketch(seed = 34)
+        s.axes(200.0, 1020.0, 1400.0, 140.0)
+        val truth = s.curve(260.0, 1385.0, amp = 1.5) { x -> 900.0 - 560.0 * (x - 260.0) / 1125.0 }
+        s.write("growth", 1404.0, 350.0, scale = 1.6, thickness = 4)
+        expectCurve("34_label_past_axis", s.photo(), truth, peaks = 0, troughs = 0, crossings = null)
+    }
+
+    @Test fun a35_aShortTangent() {
+        val s = Sketch(seed = 35)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        fun f(x: Double) = 830.0 - 560.0 * ((x - 800.0) / 560.0) * ((x - 800.0) / 560.0)
+        val truth = s.curve(260.0, 1340.0, amp = 1.0) { f(it) }
+        val slope = -2.0 * 560.0 * 220.0 / (560.0 * 560.0)
+        s.handLine(860.0, f(1020.0) - slope * 160.0, 1180.0, f(1020.0) + slope * 160.0, amp = 0.5)
+        expectCurve("35_tangent", s.photo(), truth, peaks = 0, troughs = 1, crossings = null, maxErr = 0.03f)
+    }
+
+    @Test fun a36_aDampedWave() {
+        val s = Sketch(seed = 36)
+        s.axes(200.0, 600.0, 1480.0, 140.0, 1060.0)
+        val truth = s.curve(220.0, 1420.0) { x -> 600.0 - 380.0 * Math.exp(-(x - 220.0) / 260.0) * Sketch.wave(x, 220.0, 500.0, 0.6) }
+        val photo = s.photo()
+        val r = CurvePipeline.run(photo, null, params, keepDebug = true)
+        try {
+            save("36_damped", photo, r)
+            val m = r.scene?.let { measure(it, truth) }
+            log("CASE 36_damped: ${if (m == null || m.coverage > 0.9f) "PASS" else "FAIL"} ${r.failure ?: "accepted"} coverage=${m?.coverage}")
+            assertTrue("a shortened wave was accepted: ${m?.coverage}", m == null || m.coverage > 0.9f)
+        } finally { r.debug?.release(); photo.release() }
+    }
+
+    /** Steep strokes that belong to the curve must survive the rule that removes drop lines. */
+    @Test fun a37_aSquarePulse() {
+        val s = Sketch(seed = 37)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1400.0, amp = 1.0) { x ->
+            val up = ((x - 600.0) / 16.0).coerceIn(0.0, 1.0) - ((x - 1000.0) / 16.0).coerceIn(0.0, 1.0)
+            880.0 - 480.0 * up
+        }
+        expectCurve("37_pulse", s.photo(), truth, peaks = 1, troughs = 0, crossings = null)
+    }
+
+    @Test fun a38_aSharpSpike() {
+        val s = Sketch(seed = 38)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1400.0, amp = 1.0) { x -> 800.0 - 500.0 * (1.0 - Math.abs(x - 830.0) / 40.0).coerceAtLeast(0.0) }
+        expectCurveOrRefusal("38_spike", s.photo(), truth, peaks = 1, troughs = 0)
     }
 
     // ---- cases from the second review: each used to give a wrong or partial curve without a word ----

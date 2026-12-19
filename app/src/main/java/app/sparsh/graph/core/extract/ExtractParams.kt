@@ -55,4 +55,8 @@ data class ExtractParams(
     val axisLeaveFrac: Double = 0.06,              // a piece that never gets this far from the x axis (share of the height) is an arrowhead or a label, not curve
     val doubleGapFrac: Double = 0.03,              // two strokes in one column this far apart (share of the height) are two lines
     val doubleShareMax: Double = 0.12,             // more than this share of the curve's columns holding two lines: not one curve; 0 = not checked
-    val hintAxisTolFrac: Double = 0.04)            // a line found in the photo is the tapped axis only if it lies this close to it
+    val hintAxisTolFrac: Double = 0.04,            // a line found in the photo is the tapped axis only if it lies this close to it
+    val writingSplit: Double = 0.25,               // a small piece with two or more strokes in this share of its columns is writing, not curve; 0 = not checked
+    val writingSwings: Double = 70.0,              // ... or whose height goes up and down at this rate, counted over the whole photo width
+    val writingWidthFrac: Double = 0.2,            // ... small = narrower than this share of the width
+    val tallRunFrac: Double = 0.03)                // a stroke this tall in one column (share of the height) is a steep line; 0 = side lines are kept

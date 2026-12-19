@@ -129,17 +129,17 @@ class ChainingTest {
     @Test
     fun twoPiecesThatBothEndOnTheXAxisJoinAcrossIt() {
         // a parabola that touches the x axis: the stretch lying on the axis was erased with it
-        val axisRow = 800f
+        val axis = AxisLine(800f, 150, 1090)
         val down = Piece(1, 200, 300, 450, 803, 4000, 300f, 799f, 0f, 1.5f)
         val up = Piece(2, 650, 300, 900, 803, 4000, 801f, 300f, -1.5f, 0f)
         assertEquals(2, Chaining.chains(listOf(down, up), w, h, p).size)
-        assertEquals(1, Chaining.chains(listOf(down, up), w, h, p, axisRow).size)
-        val out = Chaining.pick(listOf(down, up), w, h, axesBox, p, axisRow = axisRow)
+        assertEquals(1, Chaining.chains(listOf(down, up), w, h, p, axis).size)
+        val out = Chaining.pick(listOf(down, up), w, h, axesBox, p, axis = axis)
         assertEquals(listOf(1, 2), (out as ChainOutcome.Curve).pieces.map { it.id })
         // not when the ends are away from the axis, and not across more than the allowed gap
-        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p, 700f).size)
-        assertEquals(2, Chaining.chains(listOf(down, up.copy(left = 800, right = 1050)), w, h, p, axisRow).size)
-        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p.copy(axisJoinGapFrac = 0.0), axisRow).size)
+        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p, axis.copy(row = 700f)).size)
+        assertEquals(2, Chaining.chains(listOf(down, up.copy(left = 800, right = 1050)), w, h, p, axis).size)
+        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p.copy(axisJoinGapFrac = 0.0), axis).size)
     }
 
     @Test
@@ -147,12 +147,12 @@ class ChainingTest {
         val axis = 800f
         val hill = piece(1, 200, 800) { axis - 4f * 600f * ((it - 200) / 600f) * (1 - (it - 200) / 600f) }
         val head = Piece(2, 1040, 780, 1080, 820, 900, axis, axis)
-        val out = Chaining.pick(listOf(hill, head), w, h, axesBox, p, refWidth = 950, axisRow = axis)
+        val out = Chaining.pick(listOf(hill, head), w, h, axesBox, p, refWidth = 950, axis = AxisLine(axis, 150, 1090))
         assertTrue(out.toString(), out is ChainOutcome.Curve)
         assertEquals(listOf(1), (out as ChainOutcome.Curve).pieces.map { it.id })
         // a second hill that also starts on the axis is still the same curve
         val next = piece(3, 900, 1090) { axis - 4f * 300f * ((it - 900) / 190f) * (1 - (it - 900) / 190f) }
-        val both = Chaining.pick(listOf(hill, next), w, h, axesBox, p, refWidth = 950, axisRow = axis)
+        val both = Chaining.pick(listOf(hill, next), w, h, axesBox, p, refWidth = 950, axis = AxisLine(axis, 150, 1090))
         assertEquals(listOf(1, 3), (both as ChainOutcome.Curve).pieces.map { it.id })
     }
 
@@ -163,5 +163,29 @@ class ChainingTest {
         assertEquals(ChainOutcome.BrokenCurve, Chaining.pick(listOf(left, cutOff), w, h, axesBox, p))
         val thumb = piece(3, 812, w - 1) { 250f }                                // at the edge too, but not on the way
         assertTrue(Chaining.pick(listOf(left, thumb), w, h, axesBox, p) is ChainOutcome.Curve)
+    }
+
+    @Test
+    fun aWordBesideTheCurveIsNotJoinedAndDoesNotBreakIt() {
+        val line = piece(1, 200, 900) { 700f - 0.6f * (it - 200) }
+        val ink = piece(2, 915, 1020) { 280f }
+        val inline = Chaining.pick(listOf(line, ink), w, h, axesBox, p)
+        assertEquals("a plain stroke there carries the curve on", listOf(1, 2), (inline as ChainOutcome.Curve).pieces.map { it.id })
+        for (word in listOf(ink.copy(swings = 8), ink.copy(split = 0.5f))) {
+            val out = Chaining.pick(listOf(line, word), w, h, axesBox, p)
+            assertTrue(out.toString(), out is ChainOutcome.Curve)
+            assertEquals(listOf(1), (out as ChainOutcome.Curve).pieces.map { it.id })
+        }
+    }
+
+    @Test
+    fun theTailOfADyingWaveIsKept() {
+        // each half wave is shorter than the last; the final ones hardly leave the x axis on row 450
+        val axis = AxisLine(450f, 150, 1100)
+        val first = piece(1, 200, 440) { 450f - 250f * sin(PI * (it - 200) / 240.0).toFloat() }
+        val second = piece(2, 452, 690) { 450f + 90f * sin(PI * (it - 452) / 238.0).toFloat() }
+        val third = piece(3, 702, 900) { 450f - 24f * sin(PI * (it - 702) / 198.0).toFloat() }
+        val out = Chaining.pick(listOf(first, second, third), w, h, axesBox, p, refWidth = 950, axis = axis)
+        assertEquals(listOf(1, 2, 3), (out as ChainOutcome.Curve).pieces.map { it.id })
     }
 }

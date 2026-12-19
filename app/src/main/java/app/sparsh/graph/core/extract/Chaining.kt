@@ -9,11 +9,16 @@ import kotlin.math.min
  * One connected blob of ink. Box edges are inclusive working pixels.
  * leftRow and rightRow are the median ink rows in the blob's first and last column.
  * leftSlope and rightSlope say how fast the stroke is climbing or falling at those ends, in rows per column.
+ * split is the share of its columns that hold two or more strokes, and swings counts how often its height goes up
+ * and down (see Columns.swings): both are high for writing and near zero for a curve.
  */
 data class Piece(
     val id: Int, val left: Int, val top: Int, val right: Int, val bottom: Int,
     val area: Int, val leftRow: Float, val rightRow: Float,
-    val leftSlope: Float = 0f, val rightSlope: Float = 0f)
+    val leftSlope: Float = 0f, val rightSlope: Float = 0f, val split: Float = 0f, val swings: Int = 0)
+
+/** The x axis as found in the photo: its row and its first and last column, in working pixels. */
+data class AxisLine(val row: Float, val from: Int, val to: Int)
 
 sealed interface ChainOutcome {
     /** The pieces of the chosen curve, left to right. */
@@ -36,7 +41,7 @@ object Chaining {
         val mx = (p.axesBoxMarginFrac * w).toFloat()
         val my = (p.axesBoxMarginFrac * h).toFloat()
         return pieces.filter { pc ->
-            if (pc.area < minArea) return@filter false
+            if (pc.area < minArea || isWriting(pc, w, p)) return@filter false
             // a thumb, the table or the cut-off edge of the sheet: the drawing itself lies inside the photo
             if (p.dropBorderPieces && (pc.left <= 0 || pc.top <= 0 || pc.right >= w - 1 || pc.bottom >= h - 1)) return@filter false
             if (axesBox == null) return@filter true
@@ -50,7 +55,8 @@ object Chaining {
      * Greedy left-to-right joining. B joins the chain ending in A when the gap is small and B starts
      * where A was heading: across a break in a steep stroke the end rows themselves can be far apart.
      */
-    fun chains(cands: List<Piece>, w: Int, h: Int, p: ExtractParams, axisRow: Float? = null): List<List<Piece>> {
+    fun chains(cands: List<Piece>, w: Int, h: Int, p: ExtractParams, axis: AxisLine? = null): List<List<Piece>> {
+        val axisRow = axis?.row
         val gapMax = p.chainGapFrac * w
         val dyMax = p.chainDyFrac * h
         val axisGapMax = p.axisJoinGapFrac * w
@@ -66,10 +72,10 @@ object Chaining {
                 val dy = abs(b.leftRow - (a.rightRow + heading)).toDouble()
                 // A curve that comes down to the x axis and runs along it for a while (a parabola touching it)
                 // is erased with the axis there: both pieces end on the axis row, however far apart.
-                // The arrowhead at the end of the axis also sits on that row, but it never leaves it.
+                // The arrowhead at the end of the axis also sits on that row, but it is no part of the curve.
                 val alongAxis = axisRow != null && gap > 0 && gap <= axisGapMax &&
                     abs(a.rightRow - axisRow) <= axisTol && abs(b.leftRow - axisRow) <= axisTol &&
-                    leavesAxis(a, axisRow, h, p) && leavesAxis(b, axisRow, h, p)
+                    !besideAxis(a, axis, w, h, p) && !besideAxis(b, axis, w, h, p)
                 // a small overlap is normal where a steep stroke is cut by a horizontal line
                 if (!alongAxis && (gap > gapMax || gap < -gapMax || dy > dyMax)) continue
                 val cost = abs(gap) + if (alongAxis) abs(b.leftRow - a.rightRow).toDouble() else dy
@@ -80,9 +86,30 @@ object Chaining {
         return out
     }
 
-    /** True when the piece gets clearly away from the x axis somewhere, as a curve does and an arrowhead does not. */
-    private fun leavesAxis(pc: Piece, axisRow: Float, h: Int, p: ExtractParams): Boolean =
-        max(abs(pc.top - axisRow), abs(pc.bottom - axisRow)) > p.axisLeaveFrac * h
+    /**
+     * True for small ink that belongs to the x axis and not to the curve: the arrowhead at its end, or a number
+     * below it. Both stay close to the axis. So does the tail of a dying wave, but that starts or ends on the
+     * axis row itself and is not at the very end of the axis.
+     */
+    private fun besideAxis(pc: Piece, axis: AxisLine, w: Int, h: Int, p: ExtractParams): Boolean {
+        if (max(abs(pc.top - axis.row), abs(pc.bottom - axis.row)) > p.axisLeaveFrac * h) return false
+        val centre = (pc.left + pc.right) / 2
+        val arrowhead = pc.right - pc.left < ARROWHEAD_FRAC * w &&
+            min(abs(centre - axis.from), abs(centre - axis.to)) <= ARROWHEAD_FRAC * w
+        val onAxis = min(abs(pc.leftRow - axis.row), abs(pc.rightRow - axis.row)) <= p.axisJoinTolFrac * h
+        return arrowhead || !onAxis
+    }
+
+    /** A word or a number beside the curve: strokes stand over each other, or the ink swells and shrinks letter by letter. */
+    private fun isWriting(pc: Piece, w: Int, p: ExtractParams): Boolean {
+        val columns = pc.right - pc.left + 1
+        if (p.writingSplit <= 0.0 || columns >= p.writingWidthFrac * w) return false
+        return pc.split >= p.writingSplit || (pc.swings >= MIN_SWINGS && pc.swings * w >= p.writingSwings * columns)
+    }
+
+    private const val MIN_SWINGS = 4
+
+    private const val ARROWHEAD_FRAC = 0.05
 
     private fun left(c: List<Piece>) = c.minOf { it.left }
     private fun right(c: List<Piece>) = c.maxOf { it.right }
@@ -94,7 +121,7 @@ object Chaining {
      * that could not be joined (washed out by glare, erased with a line): better to ask again than to return half.
      */
     fun choose(
-        chains: List<List<Piece>>, refWidth: Int, p: ExtractParams, h: Int = 0, axisRow: Float? = null,
+        chains: List<List<Piece>>, refWidth: Int, p: ExtractParams, h: Int = 0, axis: AxisLine? = null,
         dropped: List<Piece> = emptyList(), w: Int = 0): ChainOutcome {
         val best = chains.maxByOrNull { width(it) } ?: return ChainOutcome.NoCurveWideEnough
         val bw = width(best)
@@ -107,7 +134,7 @@ object Chaining {
         if (p.strayWidthFrac > 0.0) {
             for (c in chains) {
                 if (c === best) continue
-                if (axisRow != null && h > 0 && c.none { leavesAxis(it, axisRow, h, p) }) continue      // an arrowhead or an axis number
+                if (axis != null && h > 0 && c.all { besideAxis(it, axis, w, h, p) }) continue      // an arrowhead or an axis number
                 val wc = width(c)
                 val overlap = max(0, min(right(c), right(best)) - max(left(c), left(best)) + 1)
                 if (overlap > p.strayOverlap * wc) continue
@@ -149,11 +176,11 @@ object Chaining {
     /** Steps 1 to 4 in one call. refWidth is the width the curve is measured against. */
     fun pick(
         pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, refWidth: Int = w,
-        axisRow: Float? = null): ChainOutcome =
+        axis: AxisLine? = null): ChainOutcome =
         candidates(pieces, w, h, axesBox, p).let { cands ->
             val minArea = p.minPieceAreaFrac * w * h
             val kept = cands.mapTo(HashSet()) { it.id }
-            val dropped = pieces.filter { it.area >= minArea && it.id !in kept }
-            choose(chains(cands, w, h, p, axisRow), refWidth, p, h, axisRow, dropped, w)
+            val dropped = pieces.filter { it.area >= minArea && it.id !in kept && !isWriting(it, w, p) }
+            choose(chains(cands, w, h, p, axis), refWidth, p, h, axis, dropped, w)
         }
 }

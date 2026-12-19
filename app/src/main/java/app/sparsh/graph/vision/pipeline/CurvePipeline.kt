@@ -2,6 +2,7 @@
 // OpenCV 4.x Java API only (nothing from 5.x, nothing from ximgproc).
 package app.sparsh.graph.vision.pipeline
 
+import app.sparsh.graph.core.extract.AxisLine
 import app.sparsh.graph.core.extract.ChainOutcome
 import app.sparsh.graph.core.extract.Chaining
 import app.sparsh.graph.core.extract.Columns
@@ -187,7 +188,7 @@ object CurvePipeline {
                 labels.get(0, 0, labelPx)
                 val pieces = readPieces(stats, count, labelPx, w, h, params)
                 val refWidth = axes.x?.let { it.to - it.from + 1 } ?: w
-                val outcome = Chaining.pick(pieces, w, h, axes.candidateBox, params, refWidth, axes.x?.pos)
+                val outcome = Chaining.pick(pieces, w, h, axes.candidateBox, params, refWidth, axes.x?.let { AxisLine(it.pos, it.from, it.to) })
                 clock.mark("chain")
 
                 val chain = when (outcome) {
@@ -231,7 +232,8 @@ object CurvePipeline {
                     return PipelineResult(null, PipelineFailure.TWO_SIMILAR_CURVES, deskew, clock.done(), debug,
                         "the ink holds two lines over a good part of its width")
                 }
-                val medians = Thinning.columnMedians(crop, cw, ch)
+                val medians = if (params.tallRunFrac <= 0.0) Thinning.columnMedians(crop, cw, ch) else
+                    Columns.traceRows(crop, cw, ch, axes.x?.let { it.pos - y0 + 1 }, (params.tallRunFrac * h).toInt(), (params.tallRunFrac * h).toInt())
                 clock.mark("thin")
 
                 // Step 8
@@ -825,9 +827,35 @@ object CurvePipeline {
                 leftSlope = ((medianRow(labelPx, w, id, left + k, top, bottom) - leftRow) / k).coerceIn(-MAX_SLOPE, MAX_SLOPE)
                 rightSlope = ((rightRow - medianRow(labelPx, w, id, right - k, top, bottom)) / k).coerceIn(-MAX_SLOPE, MAX_SLOPE)
             }
-            out += Piece(id, left, top, right, bottom, area, leftRow, rightRow, leftSlope, rightSlope)
+            out += Piece(id, left, top, right, bottom, area, leftRow, rightRow, leftSlope, rightSlope, splitShare(labelPx, w, id, left, top, right, bottom),
+                Columns.swings(strokeHeights(labelPx, w, id, left, top, right, bottom)))
         }
         return out
+    }
+
+    /** Share of the piece's columns that hold two or more separate strokes. */
+    private fun splitShare(labelPx: IntArray, w: Int, id: Int, left: Int, top: Int, right: Int, bottom: Int): Float {
+        var split = 0
+        for (x in left..right) {
+            var strokes = 0
+            var inside = false
+            for (y in top..bottom) {
+                val on = labelPx[y * w + x] == id
+                if (on && !inside) strokes++
+                inside = on
+            }
+            if (strokes > 1) split++
+        }
+        return split.toFloat() / (right - left + 1)
+    }
+
+    /** Height of the piece in each of its columns, from its first inked row to its last. */
+    private fun strokeHeights(labelPx: IntArray, w: Int, id: Int, left: Int, top: Int, right: Int, bottom: Int) = IntArray(right - left + 1) { i ->
+        var y0 = top
+        var y1 = bottom
+        while (y0 < bottom && labelPx[y0 * w + left + i] != id) y0++
+        while (y1 > y0 && labelPx[y1 * w + left + i] != id) y1--
+        y1 - y0 + 1
     }
 
     private fun medianRow(labelPx: IntArray, w: Int, id: Int, col: Int, top: Int, bottom: Int): Float {
