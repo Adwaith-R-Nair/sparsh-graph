@@ -17,6 +17,9 @@
          off in Settings. Graph photos never leave the phone; Lens and diagram photos are sent only to be read by the online AI. The text reader's usage-statistics library also
          asks to watch the network state, only to schedule an upload; that one stays removed. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to know whether the phone is online, so a question can say "turn on Wi-Fi" at once instead of waiting
+         and failing. It reads no data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Needed on Android 11+ to find the text-to-speech engine and the camera app. -->
