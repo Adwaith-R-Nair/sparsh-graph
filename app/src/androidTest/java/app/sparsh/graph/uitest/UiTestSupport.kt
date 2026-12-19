@@ -462,6 +462,8 @@ abstract class SparshUiTest {
         val asked = onStableSurface("asking ${intent.name} with a finger on the curve") { s ->
             val pt = s.curvePoint(fraction)
             s.down(pt.x, pt.y)
+            // A question is answered for where the finger rested, so rest it there for real.
+            SystemClock.sleep(AppGraph.cfg.answerDwellMs + 100)
             val xn = AppGraph.engine.lastFingerXN
             val band = AppGraph.engine.lastBand
             val said = try { ask(intent) } finally { s.up() }
@@ -599,7 +601,7 @@ class TraceSurface internal constructor(
     }
 
     fun up() = test.onMain {
-        eventTime += 10
+        eventTime = maxOf(eventTime + 10, SystemClock.uptimeMillis())     // the finger was down for as long as it really was
         send(MotionEvent.ACTION_UP, lastX, lastY)
     }
 
