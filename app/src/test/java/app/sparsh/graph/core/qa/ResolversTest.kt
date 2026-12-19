@@ -139,4 +139,18 @@ class ResolversTest {
         assertTrue(flat.hi, "समतल" in flat.hi)
         assertTrue(said.hi, "सीधी" !in said.hi)
     }
+
+    @Test
+    fun aFingerTouchingASteepPartIsOnTheLine() {
+        // the line climbs almost the whole height over a twentieth of the width
+        val s = TestGraphs.graph(TestGraphs.pts(0.05f, 0.1f, 0.475f, 0.1f, 0.525f, 0.9f, 0.95f, 0.9f))
+        val glass = Resolvers.Glass(120f, 60f, 2.5f)
+        // 1.2 mm to the right of the line, but a fifth of the height below it
+        val touching = Resolvers.answer(Intent.WHERE_AM_I, s, 0.51f, 0.5f, glass)
+        assertTrue(touching.en, "on the line" in touching.en)
+        val beside = Resolvers.answer(Intent.WHERE_AM_I, s, 0.56f, 0.5f, glass)
+        assertFalse(beside.en, "on the line" in beside.en)
+        // the size of the plot is not known yet: the older rule, by height alone
+        assertFalse("on the line" in Resolvers.answer(Intent.WHERE_AM_I, s, 0.51f, 0.5f).en)
+    }
 }

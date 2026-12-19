@@ -6,6 +6,7 @@ import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import sparsh.curve.CurveMath
@@ -22,7 +23,10 @@ object Resolvers {
     /** This close to a peak or a dip, in plot widths, the line is turning: neither up nor down is true. */
     private const val TURN_ZONE = 0.012f
 
-    fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null): Answer {
+    /** The plot's size on the glass, and how near to the line in mm still counts as on it: the strongest vibration band. */
+    class Glass(val plotWmm: Float, val plotHmm: Float, val onLineMm: Float)
+
+    fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null, glass: Glass? = null): Answer {
         val fx = fingerXN?.takeIf { !it.isNaN() }
         val fy = fingerYN?.takeIf { !it.isNaN() }
         return when (intent) {
@@ -33,7 +37,7 @@ object Resolvers {
             Intent.DESCRIBE -> Describe.say(scene).let { Answer(it.hi, it.en) }
             Intent.SLOPE_HERE -> slopeHere(scene, fx)
             Intent.VALUE_HERE -> valueHere(scene, fx)
-            Intent.WHERE_AM_I -> whereAmI(scene, fx, fy)
+            Intent.WHERE_AM_I -> whereAmI(scene, fx, fy, glass)
             Intent.GUIDE_PEAK -> guidePeak(scene, fx, fy)
             Intent.PLAY_SWEEP -> Phrases.listen.toAnswer()
             Intent.STOP -> Phrases.stopped.toAnswer()
@@ -58,7 +62,11 @@ object Resolvers {
         val role = if (highest) PointRole.PEAK else PointRole.TROUGH
         val marks = scene.landmarks.filter { it.role == role }.map { it.at }
         val mark = if (highest) marks.maxByOrNull { it.y } else marks.minByOrNull { it.y }
-        return if (mark != null && abs(mark.y - best.y) <= EXTREME_SNAP) mark else best
+        if (mark == null) return best
+        // Only when both lie on the same top (or bottom): the line between them never leaves that height.
+        val from = min(mark.x, best.x); val to = max(mark.x, best.x)
+        val sameTop = abs(mark.y - best.y) <= EXTREME_SNAP && pts.none { it.x in from..to && abs(it.y - best.y) > EXTREME_SNAP }
+        return if (sameTop) mark else best
     }
 
     private fun Said.toAnswer(target: Pt? = null) = Answer(hi, en, target)
@@ -171,14 +179,31 @@ object Resolvers {
             "${Phrases.refusal.en} At your finger the line is ${u.en}.", p)
     }
 
-    private fun whereAmI(scene: Scene, fx: Float?, fy: Float?): Answer {
+    /**
+     * True when the finger is on the line. On a steep stretch a finger can touch the line and still be far above
+     * or below it, so the true distance on the glass decides, as it does for the vibration.
+     */
+    private fun onLine(scene: Scene, fx: Float, fy: Float, dy: Float, glass: Glass?): Boolean {
+        if (glass == null || glass.plotWmm <= 0f || glass.plotHmm <= 0f) return abs(dy) <= NEAR
+        for (c in scene.curves) for (i in 1 until c.points.size) {
+            val a = c.points[i - 1]; val b = c.points[i]
+            val ax = (a.x - fx) * glass.plotWmm; val ay = (a.y - fy) * glass.plotHmm
+            val vx = (b.x - a.x) * glass.plotWmm; val vy = (b.y - a.y) * glass.plotHmm
+            val len2 = vx * vx + vy * vy
+            val t = if (len2 <= 0f) 0f else (-(ax * vx + ay * vy) / len2).coerceIn(0f, 1f)
+            if (hypot(ax + t * vx, ay + t * vy) <= glass.onLineMm) return true
+        }
+        return false
+    }
+
+    private fun whereAmI(scene: Scene, fx: Float?, fy: Float?, glass: Glass?): Answer {
         if (fx == null) return Phrases.placeFinger.toAnswer()
         val a = Phrases.across(fx)
         val y = curveYAt(scene, fx)
         if (y == null || fy == null) return Answer("आपकी उँगली ${a.hi} है।", "Your finger is ${a.en}.")
         val d = y - fy
         return when {
-            abs(d) <= NEAR -> Answer("आपकी उँगली रेखा पर है, ${a.hi}।", "Your finger is on the line, ${a.en}.", Pt(fx, y))
+            onLine(scene, fx, fy, d, glass) -> Answer("आपकी उँगली रेखा पर है, ${a.hi}।", "Your finger is on the line, ${a.en}.", Pt(fx, y))
             d > 0 -> Answer("आपकी उँगली ${a.hi} है। रेखा आपकी उँगली से ऊपर है।", "Your finger is ${a.en}. The line is above your finger.", Pt(fx, y))
             else -> Answer("आपकी उँगली ${a.hi} है। रेखा आपकी उँगली से नीचे है।", "Your finger is ${a.en}. The line is below your finger.", Pt(fx, y))
         }

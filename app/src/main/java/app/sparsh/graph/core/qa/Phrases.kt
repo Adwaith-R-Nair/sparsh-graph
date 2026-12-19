@@ -39,7 +39,6 @@ object Phrases {
     val firstPage = Said("पहले प्रश्न", "First questions")
     val stopDrawing = Said("चित्र बनाना बंद", "Stop drawing")
     val teacher = Said("शिक्षक", "Teacher")
-    val teacherHint = Said("शिक्षक मेन्यू। खोलने के लिए दबाकर रखिए।", "Teacher menu. Press and hold to open.")
     val guideStart = Said("उँगली को रेखा के बाएँ सिरे तक ले चलिए।", "Move your finger to the left end of the line.")
     /** Added to the opening hint when TalkBack is off: how the buttons work without sight. */
     val buttonsHint = Said(
@@ -73,9 +72,9 @@ object Phrases {
         "about a third of the way across", "about halfway across", "about two thirds of the way across",
         "about three quarters of the way across", "near the right edge", "at the right edge")
     private val upHi = arrayOf(
-        "सबसे नीचे", "नीचे के पास", "नीचे से लगभग एक चौथाई ऊँचाई पर",
+        "सबसे नीचे", "निचले किनारे के पास", "नीचे से लगभग एक चौथाई ऊँचाई पर",
         "नीचे से लगभग एक तिहाई ऊँचाई पर", "ऊँचाई के लगभग बीच में", "नीचे से लगभग दो तिहाई ऊँचाई पर",
-        "नीचे से लगभग तीन चौथाई ऊँचाई पर", "ऊपर के पास", "सबसे ऊपर")
+        "नीचे से लगभग तीन चौथाई ऊँचाई पर", "ऊपरी किनारे के पास", "सबसे ऊपर")
     private val upEn = arrayOf(
         "at the bottom", "near the bottom", "about a quarter of the way up",
         "about a third of the way up", "about halfway up", "about two thirds of the way up",

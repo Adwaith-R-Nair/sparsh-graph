@@ -27,7 +27,7 @@ class ExtremePointTest {
         assertEquals(0.96f, a.target!!.x, 1e-4f)
         assertTrue("end ${a.target!!.y} dip ${dip.y}", a.target!!.y < dip.y - 0.05f)
         assertEquals("The lowest point is at the right edge, near the bottom.", a.en)
-        assertEquals("सबसे नीचा बिंदु दाएँ किनारे पर, नीचे के पास है।", a.hi)
+        assertEquals("सबसे नीचा बिंदु दाएँ किनारे पर, निचले किनारे के पास है।", a.hi)
     }
 
     @Test
@@ -45,7 +45,7 @@ class ExtremePointTest {
         val top = Resolvers.answer(Intent.WHERE_PEAK, risingWithBump, null)
         assertEquals(Pt(0.95f, 0.90f), top.target)
         assertEquals("The highest point is at the right edge, near the top.", top.en)
-        assertEquals("सबसे ऊँचा बिंदु दाएँ किनारे पर, ऊपर के पास है।", top.hi)
+        assertEquals("सबसे ऊँचा बिंदु दाएँ किनारे पर, ऊपरी किनारे के पास है।", top.hi)
         val low = Resolvers.answer(Intent.WHERE_TROUGH, risingWithBump, null)
         assertEquals(Pt(0.05f, 0.10f), low.target)
         assertEquals("The lowest point is at the left edge, near the bottom.", low.en)
@@ -95,5 +95,14 @@ class ExtremePointTest {
         assertNull(Resolvers.extremePoint(empty, highest = true))
         assertNull(Resolvers.extremePoint(empty, highest = false))
         assertEquals("No line was found on this graph.", Resolvers.answer(Intent.WHERE_PEAK, empty, null).en)
+    }
+
+    @Test
+    fun aTurnThatIsOnlyAlmostTheExtremeDoesNotStandInForIt() {
+        // a peak at 0.30 that is a hair lower than the right end: the two are different places
+        val s = TestGraphs.graph(TestGraphs.pts(0.05f, 0.1f, 0.30f, 0.79f, 0.60f, 0.3f, 0.95f, 0.80f))
+        assertEquals(Pt(0.95f, 0.80f), Resolvers.extremePoint(s, highest = true))
+        val low = TestGraphs.graph(TestGraphs.pts(0.05f, 0.9f, 0.30f, 0.21f, 0.60f, 0.7f, 0.95f, 0.20f))
+        assertEquals(Pt(0.95f, 0.20f), Resolvers.extremePoint(low, highest = false))
     }
 }
