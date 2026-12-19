@@ -52,6 +52,22 @@ object Brains {
         return runCatching { brain.see(jpeg(), system, question, history) }.getOrNull()?.let { Reply(it, "cloud ${brain.model}") }
     }
 
+    /**
+     * A quick look at a picture, for live description and live questions: the on-device model when the phone has
+     * one, else the fast cloud model, streamed sentence by sentence into [onSentence]. Falls back to the main cloud
+     * model if the fast one fails. Returns the full reply, or null.
+     */
+    suspend fun visionFast(system: String, question: String, image: Bitmap, jpeg: () -> String, onSentence: (String) -> Unit): Reply? {
+        OnDeviceAI.ask(system, question, image, timeoutMs = 8_000)?.takeIf { it.isNotBlank() }
+            ?.let { onSentence(it); return Reply(it, "on-device ${OnDeviceAI.nanoModelName.ifBlank { "gemini-nano" }}") }
+        val brain = AppGraph.brain
+        if (!brain.active || !online()) return null
+        val pic = jpeg()
+        runCatching { brain.seeStreaming(pic, system, question, onSentence) }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { return Reply(it, "cloud ${brain.fastModel}") }
+        return runCatching { brain.see(pic, system, question) }.getOrNull()?.also(onSentence)?.let { Reply(it, "cloud ${brain.model}") }
+    }
+
     /** True when some AI can answer: on the phone, or in the cloud. */
     val any: Boolean get() = OnDeviceAI.nanoReady || AppGraph.brain.active
 }

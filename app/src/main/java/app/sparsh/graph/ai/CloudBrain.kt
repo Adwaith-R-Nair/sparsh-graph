@@ -36,6 +36,72 @@ class CloudBrain(context: Context) {
 
     val model: String get() = BuildConfig.AI_MODEL
 
+    /** The fast vision model for live description, or the main model. */
+    val fastModel: String get() = BuildConfig.AI_FAST_MODEL.ifBlank { BuildConfig.AI_MODEL }
+
+    /**
+     * Opens the connection to the AI service ahead of time (DNS and the secure handshake cost about half a second
+     * on mobile data); the next real request then reuses it. Safe to call often.
+     */
+    suspend fun warm() = withContext(Dispatchers.IO) {
+        if (!configured) return@withContext
+        runCatching {
+            val c = URL(BuildConfig.AI_BASE_URL.trimEnd('/') + "/models").openConnection() as HttpURLConnection
+            c.requestMethod = "HEAD"; c.connectTimeout = 4000; c.readTimeout = 4000
+            c.setRequestProperty("Authorization", "Bearer " + BuildConfig.AI_API_KEY)
+            c.responseCode; c.inputStream.close()
+        }
+    }
+
+    /**
+     * A question about one picture, answered by the fast model and streamed: [onSentence] gets each whole sentence
+     * the moment it is complete, so speech starts after the first sentence instead of after the whole reply.
+     * Returns the full reply, or throws.
+     */
+    suspend fun seeStreaming(jpegBase64: String, system: String, question: String, onSentence: (String) -> Unit): String = withContext(Dispatchers.IO) {
+        val content = JSONArray()
+            .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$jpegBase64")))
+            .put(JSONObject().put("type", "text").put("text", question))
+        val body = JSONObject()
+            .put("model", fastModel)
+            .put("temperature", 0.2)
+            .put("max_tokens", 90)
+            .put("stream", true)
+            .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", content)))
+        // Live description needs no hidden reasoning: it only slows the first word.
+        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        val c = open(body, 15_000)
+        val code = c.responseCode
+        if (code !in 200..299) { c.errorStream?.close(); throw IllegalStateException("AI service answered $code") }
+        val full = StringBuilder()
+        val cut = app.sparsh.graph.core.ai.Sentences()
+        c.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+            for (line in lines) {
+                if (!line.startsWith("data:")) continue
+                val data = line.substring(5).trim()
+                if (data == "[DONE]") break
+                val delta = runCatching { JSONObject(data).getJSONArray("choices").getJSONObject(0).optJSONObject("delta")?.optString("content").orEmpty() }.getOrDefault("")
+                if (delta.isEmpty()) continue
+                full.append(delta)
+                cut.add(delta).forEach(onSentence)
+            }
+        }
+        cut.finish()?.let(onSentence)
+        full.toString()
+    }
+
+    private fun open(body: JSONObject, timeoutMs: Int): HttpURLConnection {
+        val c = URL(BuildConfig.AI_BASE_URL.trimEnd('/') + "/chat/completions").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 6000
+        c.readTimeout = timeoutMs
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        c.setRequestProperty("Authorization", "Bearer " + BuildConfig.AI_API_KEY)
+        c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        return c
+    }
+
     /** The raw reply text, or throws. Runs on the IO dispatcher. */
     suspend fun ask(facts: String, question: String, history: List<Agent.Turn>): String =
         chat(JSONArray()
@@ -76,21 +142,12 @@ class CloudBrain(context: Context) {
             .put("max_tokens", maxTokens)
             .put("reasoning", JSONObject().put("effort", "low"))
             .put("messages", messages)
-        val url = URL(BuildConfig.AI_BASE_URL.trimEnd('/') + "/chat/completions")
-        val c = url.openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = "POST"
-            c.connectTimeout = 6000
-            c.readTimeout = timeoutMs
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            c.setRequestProperty("Authorization", "Bearer " + BuildConfig.AI_API_KEY)
-            c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-            val code = c.responseCode
-            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) throw IllegalStateException("AI service answered $code")
-            JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-        } finally { c.disconnect() }
+        // No disconnect(): reading the reply to the end hands the connection back for the next request to reuse.
+        val c = open(body, timeoutMs)
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw IllegalStateException("AI service answered $code")
+        JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
     }
 
     private companion object { const val KEY_ALLOWED = "cloud_allowed" }

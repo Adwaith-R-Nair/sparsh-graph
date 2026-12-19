@@ -96,6 +96,8 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
         if (!ok) speech.speak("कैमरे की अनुमति नहीं मिली।", "The camera is not allowed.")
     }
     LaunchedEffect(Unit) {
+        // Open the connection to the AI now, so the first description does not pay for the handshake.
+        launch { AppGraph.brain.warm() }
         if (!granted) ask.launch(Manifest.permission.CAMERA)
         speech.speak("फ़ोन सामने कीजिए और स्थिर रखिए। जो दिखेगा, मैं बताऊँगा।", "Point the phone ahead and hold it steady. I'll tell you what's in front.")
     }
@@ -103,33 +105,41 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     fun picture(then: (Bitmap) -> Unit) { grabbed.then = then; grab.set(true) }
 
     // Describe what is in view: the AI when it can answer, else what the phone reads and recognises itself.
+    // The reply is streamed and each sentence is spoken as soon as it is whole, so the first words come quickly.
     fun describe(bmp: Bitmap, sig: IntArray?) {
         busy = true
         scope.launch {
             val now = SystemClock.elapsedRealtime()
-            var text: String? = null; var who = "on-device"
-            if (app.sparsh.graph.ai.Brains.any) {
-                val jpeg = withContext(Dispatchers.Default) { toJpegBase64(bmp, 768) }
-                val got = withTimeoutOrNull(12_000) {
-                    app.sparsh.graph.ai.Brains.vision(LiveNarrator.prompt(hindi, java.time.LocalDate.now().toString(), said), "What is in front of the camera now?", bmp, { jpeg })
-                }
-                if (got != null) { text = got.text.trim(); who = got.who }
+            var first = true; var quiet = false
+            val parts = ArrayList<String>()
+            fun sentence(t: String) {
+                if (quiet || paused) return
+                if (first) {
+                    first = false
+                    // "SAME", or nearly what was said last time: say nothing for this view.
+                    if (t.startsWith("SAME", true) || said.lastOrNull()?.let { LiveNarrator.similar(it.substringBefore(". "), t) } == true) { quiet = true; return }
+                    vm.log("timing", "live describe: first words", "${SystemClock.elapsedRealtime() - now} ms")
+                    speech.speak(t, t, interrupt = true)
+                } else speech.speak(t, t, interrupt = false)
+                parts += t; told = parts.joinToString(" ")
             }
-            if (text == null) {
+            var who = "on-device"
+            val got = if (app.sparsh.graph.ai.Brains.any) withTimeoutOrNull(10_000) {
+                app.sparsh.graph.ai.Brains.visionFast(LiveNarrator.prompt(hindi, java.time.LocalDate.now().toString(), said), "What is in front of the camera now?", bmp,
+                    { toJpegBase64(bmp, 512, 60) }) { t -> scope.launch { sentence(t) } }
+            } else null
+            if (got != null) who = got.who
+            else {
                 val words = withContext(Dispatchers.Default) { runCatching { readTextOnPhone(bmp) }.getOrDefault("") }
                 val labels = app.sparsh.graph.ai.OnDeviceAI.labels(bmp, 0.7f).map { it.first }
-                text = LiveNarrator.offline(labels, words, hindi)
+                var t = LiveNarrator.offline(labels, words, hindi)
                 if (said.isEmpty() && !app.sparsh.graph.ai.Brains.online())
-                    text = (if (hindi) "इंटरनेट नहीं है, इसलिए कम बता पाऊँगा। " else "No internet, so I can say less. ") + text
+                    t = (if (hindi) "इंटरनेट नहीं है, इसलिए कम बता पाऊँगा। " else "No internet, so I can say less. ") + t
+                sentence(t)
             }
-            val t = text!!
-            val same = t.startsWith("SAME", true) || said.lastOrNull()?.let { LiveNarrator.similar(it, t) } == true
-            if (!same && !paused) {
-                said += t; told = t
-                vm.log("agent:$who", "live describe", t)
-                speech.speak(t, t)
-            }
-            sig?.let { narrator.done(it, now) }
+            if (parts.isNotEmpty()) { said += parts.joinToString(" "); vm.log("agent:$who", "live describe", said.last()) }
+            vm.log("timing", "live describe: done", "${SystemClock.elapsedRealtime() - now} ms")
+            sig?.let { narrator.done(it, SystemClock.elapsedRealtime()) }
             busy = false
         }
     }
@@ -139,13 +149,21 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
         busy = true
         picture { bmp ->
             scope.launch {
+                val t0 = SystemClock.elapsedRealtime()
                 app.sparsh.graph.ai.Earcons.thinking(scope)
-                val jpeg = withContext(Dispatchers.Default) { toJpegBase64(bmp, 1024) }
-                val got = withTimeoutOrNull(20_000) { app.sparsh.graph.ai.Brains.vision(Lens.askPrompt(java.time.LocalDate.now().toString()), q, bmp, { jpeg }) }
+                var first = true
+                val parts = ArrayList<String>()
+                val got = withTimeoutOrNull(15_000) {
+                    app.sparsh.graph.ai.Brains.visionFast(LiveNarrator.askPrompt(hindi, java.time.LocalDate.now().toString()), q, bmp, { toJpegBase64(bmp, 768, 70) }) { t ->
+                        scope.launch {
+                            if (first) { first = false; app.sparsh.graph.ai.Earcons.stopThinking(); vm.log("timing", "live answer: first words", "${SystemClock.elapsedRealtime() - t0} ms") }
+                            speech.speak(t, t, interrupt = parts.isEmpty()); parts += t; told = parts.joinToString(" ")
+                        }
+                    }
+                }
                 app.sparsh.graph.ai.Earcons.stopThinking()
-                val a = got?.text?.let { Lens.parseAnswer(it) }
-                if (a == null) { app.sparsh.graph.ai.Earcons.error(); app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> speech.speak(h, e) } }
-                else { told = if (hindi) a.hi else a.en; vm.log("agent:${got!!.who}", "live answer", a.en); speech.speak(a.hi, a.en) }
+                if (got == null) { app.sparsh.graph.ai.Earcons.error(); app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> speech.speak(h, e) } }
+                else vm.log("agent:${got.who}", "live answer", got.text)
                 busy = false
             }
         }

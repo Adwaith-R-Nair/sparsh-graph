@@ -38,6 +38,10 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     @Volatile private var ready = false
     private var hindiVoice: Voice? = null
     private var englishVoice: Voice? = null
+    // The same voices in studio quality: they need the internet and add a moment before speech starts.
+    private var hindiStudio: Voice? = null
+    private var englishStudio: Voice? = null
+    private var allVoices: Set<Voice> = emptySet()
     private var pending: Pair<String, String>? = null
     private var counter = 0
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -57,6 +61,38 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     /** Speech speed: 0.8 slow, 1.0 normal, 1.4 fast, 1.8 very fast. Screen-reader users often listen fast. */
     val rate: StateFlow<Float> = _rate
     fun setRate(r: Float) { _rate.value = r; settings.edit().putFloat(KEY_RATE, r).apply(); if (ready) tts.setSpeechRate(r) }
+
+    private val _voice = MutableStateFlow(settings.getInt(KEY_VOICE, 0))
+    /** Which natural voice speaks (0 to [VOICES] - 1). Google's Indian voices, not the phone's plain default. */
+    val voice: StateFlow<Int> = _voice
+    fun setVoice(i: Int) { _voice.value = i; settings.edit().putInt(KEY_VOICE, i).apply(); if (ready) chooseVoices() }
+
+    private val _studio = MutableStateFlow(settings.getBoolean(KEY_STUDIO, false))
+    /** Studio quality: richer voices that need the internet; the offline voice is used when there is none. */
+    val studio: StateFlow<Boolean> = _studio
+    fun setStudio(on: Boolean) { _studio.value = on; settings.edit().putBoolean(KEY_STUDIO, on).apply() }
+
+    /**
+     * The natural voices: Google's Indian English and Hindi voices, matched in pairs so English and Hindi sound
+     * like the same kind of speaker. The plain "-language" voice is the robotic one and is used only as a last resort.
+     */
+    private fun chooseVoices() {
+        fun installed(v: Voice) = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+        fun named(lang: String, id: String, net: Boolean) = allVoices.firstOrNull {
+            it.name.equals("$lang-in-x-$id-${if (net) "network" else "local"}", true) && installed(it)
+        }
+        fun anyNatural(lang: String) = allVoices.filter { it.locale.language == lang && installed(it) && !it.isNetworkConnectionRequired && it.name.contains("-x-") }
+            .maxWithOrNull(compareBy<Voice> { if (it.locale.country == "IN") 1 else 0 }.thenBy { it.quality })
+        fun plain(lang: String) = allVoices.filter { it.locale.language == lang && installed(it) && !it.isNetworkConnectionRequired }
+            .maxWithOrNull(compareBy<Voice> { if (it.locale.country == "IN") 1 else 0 }.thenBy { it.quality })
+        val (en, hi) = PAIRS[_voice.value.coerceIn(0, PAIRS.size - 1)]
+        englishVoice = named("en", en, false) ?: anyNatural("en") ?: plain("en")
+        hindiVoice = named("hi", hi, false) ?: anyNatural("hi") ?: plain("hi")
+        englishStudio = named("en", en, true)
+        hindiStudio = named("hi", hi, true)
+        _hindiFound.value = hindiVoice != null
+        note("Voices: ${englishVoice?.name}, ${hindiVoice?.name}; studio: ${englishStudio?.name}, ${hindiStudio?.name}")
+    }
 
     /** True while TalkBack's touch exploration is on: then sentences go through TalkBack, in its voice and speed. */
     val screenReaderOn: Boolean get() = access?.isTouchExplorationEnabled == true
@@ -80,12 +116,8 @@ class TtsSpeechOut(context: Context) : SpeechOut {
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         val voices: Set<Voice> = try { tts.voices ?: emptySet() } catch (e: Exception) { emptySet() }
         fun installed(v: Voice) = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
-        fun best(lang: String): Voice? = voices
-            .filter { it.locale.language == lang && installed(it) && !it.isNetworkConnectionRequired }
-            .maxWithOrNull(compareBy<Voice> { if (it.locale.country == "IN") 1 else 0 }.thenBy { it.quality })
-        hindiVoice = best("hi")
-        englishVoice = best("en")
-        _hindiFound.value = hindiVoice != null
+        allVoices = voices
+        chooseVoices()
         val hiAll = voices.count { it.locale.language == "hi" }
         note("TTS engine: ${tts.defaultEngine}; voices: ${voices.size}; Hindi voices: $hiAll")
         note(if (hindiOffline) "Offline Hindi voice: ${hindiVoice?.name}" else "No offline Hindi voice: speaking English")
@@ -132,8 +164,9 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         val useHindi = hindiVoice != null && !preferEnglish && hi.isNotBlank()
         val text = if (useHindi) hi else en
         if (text.isBlank()) return
-        if (useHindi) tts.voice = hindiVoice
-        else if (englishVoice != null) tts.voice = englishVoice
+        val rich = _studio.value && app.sparsh.graph.ai.Brains.online()
+        if (useHindi) tts.voice = (if (rich) hindiStudio else null) ?: hindiVoice
+        else if (englishVoice != null) tts.voice = (if (rich) englishStudio else null) ?: englishVoice
         else tts.language = Locale.US
         val id = "u" + (++counter)
         lastId = id
@@ -180,6 +213,11 @@ class TtsSpeechOut(context: Context) : SpeechOut {
 
     private companion object {
         const val KEY_RATE = "rate"
+        const val KEY_VOICE = "voice"
+        const val KEY_STUDIO = "studio"
+        /** Google's Indian voices as (English, Hindi) pairs. */
+        val PAIRS = listOf("ene" to "hia", "ena" to "hic", "end" to "hid", "enc" to "hie")
+        val VOICES get() = PAIRS.size
         const val KEY_ENGLISH = "english"
         const val RETRIES = 3
         const val RETRY_MS = 600L

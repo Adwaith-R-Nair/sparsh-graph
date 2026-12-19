@@ -27,6 +27,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "AI_BASE_URL", "\"${aiProp("ai.baseUrl")}\"")
         buildConfigField("String", "AI_MODEL", "\"${aiProp("ai.model")}\"")
+        // A fast, cheap vision model for live description; the main model is used when this is not set.
+        buildConfigField("String", "AI_FAST_MODEL", "\"${aiProp("ai.fastModel")}\"")
         buildConfigField("String", "AI_API_KEY", "\"${aiProp("ai.apiKey")}\"")
         ndk {
             abiFilters += "arm64-v8a"   // one copy of OpenCV, not four

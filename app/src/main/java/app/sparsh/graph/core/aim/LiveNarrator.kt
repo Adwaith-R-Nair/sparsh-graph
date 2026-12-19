@@ -8,7 +8,7 @@ import kotlin.math.abs
  * A description that says nearly the same as the last one is not spoken. Pure Kotlin, unit tested.
  */
 class LiveNarrator(
-    private val minGapMs: Long = 4000, private val steadyMs: Long = 800,
+    private val minGapMs: Long = 2500, private val steadyMs: Long = 450,
     private val changed: Float = 14f, private val still: Float = 6f) {
 
     private var described: IntArray? = null
@@ -64,11 +64,22 @@ class LiveNarrator(
             }.trim()
         }
 
+        /** The instruction for a spoken question about what the camera sees. */
+        fun askPrompt(hindi: Boolean, today: String): String = """
+            You help a blind person in India who is pointing a phone camera and asking about what it sees. Today is $today.
+            Answer the question in one or two short sentences, the answer first. Read text exactly when it matters.
+            Say "expired" if an expiry date is before today. Never tell them to take or not take a medicine; for a
+            medicine, say what it is and that a doctor or pharmacist should confirm. If you cannot tell from the
+            picture, say so and say how to hold the phone (closer, more light, turn the pack over).
+            Reply in ${if (hindi) "simple Hindi, in Devanagari script" else "simple English"}. Plain text, no lists.
+        """.trimIndent()
+
         /** The instruction for the AI that describes what the camera sees. */
         fun prompt(hindi: Boolean, today: String, said: List<String>): String = """
             You are the eyes of a blind person in India who is pointing a phone camera. Today is $today.
-            Say what is in front of the camera in at most two short sentences, the most useful thing first, the way a
-            calm, helpful friend would: objects, people (never guess who they are), signs, steps or obstacles.
+            Say what is in front of the camera in ONE short sentence of at most 15 words, the most useful thing first,
+            the way a calm, helpful friend would: the main object, a person (never guess who), a sign, a step or obstacle.
+            Add a second short sentence only to read important text. Leave out small background things.
             Read short important text exactly: medicine names and strength, prices, bus or room numbers, expiry dates,
             warnings. Say "expired" if an expiry date is before today.
             Never tell them to take or not take a medicine; for a medicine, name it and its strength, and add that a

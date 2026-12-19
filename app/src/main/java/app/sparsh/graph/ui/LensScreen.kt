@@ -286,11 +286,11 @@ fun LensScreen(vm: SessionViewModel) {
 }
 
 /** The photo made small enough to send: the long side at most [maxSide] pixels, JPEG at quality 80. */
-internal fun toJpegBase64(src: Bitmap, maxSide: Int): String {
+internal fun toJpegBase64(src: Bitmap, maxSide: Int, quality: Int = 80): String {
     val k = maxSide.toFloat() / maxOf(src.width, src.height)
     val b = if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src
     val out = ByteArrayOutputStream()
-    b.compress(Bitmap.CompressFormat.JPEG, 80, out)
+    b.compress(Bitmap.CompressFormat.JPEG, quality, out)
     return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }
 
