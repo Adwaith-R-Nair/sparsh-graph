@@ -5,13 +5,21 @@
     <!-- CAMERA is deliberately not declared: photos come from the system camera app. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- The app must not be able to reach the network at all. ML Kit's usage-statistics library asks for
-         INTERNET; it is removed here. Its upload then fails inside a guarded background task
-         (SafeLoggingExecutor catches the exception), and the bundled text models need no network.
-         If text reading misbehaves on a phone, deleting this one line is the first thing to try. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <!-- The same library also asks to watch the network state, only to schedule that upload. Removed too,
-         so the app holds no network permission of any kind. Two lines to restore if text reading misbehaves. -->
+    <!-- The camera, for the live camera that tells a blind user how to aim ("move left, closer, hold still") and
+         takes the photo by itself. Asked for the first time it opens; the phone's own camera app stays as a fallback. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- The microphone, asked for only when the user first presses "Ask a question". -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- The network, used only by the optional cloud AI assistant (ai/CloudBrain.kt), which the user can switch
+         off in Settings. Graph photos never leave the phone; Lens and diagram photos are sent only to be read by the online AI. The text reader's usage-statistics library also
+         asks to watch the network state, only to schedule an upload; that one stays removed. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to know whether the phone is online, so a question can say "turn on Wi-Fi" at once instead of waiting
+         and failing. It reads no data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Needed on Android 11+ to find the text-to-speech engine and the camera app. -->
@@ -21,6 +29,12 @@
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
     </queries>
 
@@ -35,14 +49,43 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="landscape"
+            android:screenOrientation="fullUser"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|uiMode|screenLayout|smallestScreenSize|fontScale"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Share to Sparsh: a picture shared from WhatsApp, the gallery or the camera opens to be felt. -->
+            <intent-filter android:label="Feel with Sparsh">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
         </activity>
+
+        <!-- The listening card opened by the accessibility button, over whatever app is in front. -->
+        <activity
+            android:name=".assistant.AssistantActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".assistant.SparshAssistantService"
+            android:exported="false"
+            android:label="@string/assistant_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/sparsh_assistant" />
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

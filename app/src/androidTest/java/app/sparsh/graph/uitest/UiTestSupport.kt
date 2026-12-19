@@ -153,6 +153,7 @@ abstract class SparshUiTest {
 
     @Before
     fun startOnHomeWithTapToHearOff() {
+        if (vm.screen.value == Screen.WELCOME) composeRule.runOnUiThread { vm.finishWelcome() }
         waitFor("the home screen at the start of the test") { vm.screen.value == Screen.HOME }
         // With tap to hear on, the first tap on a student button only speaks its name.
         vm.tapToHear.value = false
@@ -238,12 +239,17 @@ abstract class SparshUiTest {
         composeRule.waitForIdle()
     }
 
-    /** The question panel has two pages; "btn_more" switches between them. */
+    /**
+     * Five buttons are always on the dock; the rest are in the "More questions" sheet that "btn_more" opens.
+     * With tap to hear on, the first tap on "btn_more" only names it, so a second tap may be needed.
+     */
     protected fun showPanelButton(tag: String) {
         if (tagShown(tag)) return
-        if (tagShown("btn_more")) clickTag("btn_more")
+        repeat(2) { if (!tagExists(tag) && tagShown("btn_more")) clickTag("btn_more") }
+        // The sheet scrolls; a button below its fold exists but is not yet on screen.
+        if (tagExists(tag)) { show(tag); return }
         if (!tagShown(tag)) {
-            throw AssertionError("The button \"$tag\" is on neither page of the question panel (looked before and after btn_more).")
+            throw AssertionError("The button \"$tag\" is neither on the dock nor in the More questions sheet (looked before and after btn_more).")
         }
     }
 
@@ -324,7 +330,15 @@ abstract class SparshUiTest {
     // ---------------------------------------------------------------- opening a graph
 
     /** Opens a practice shape by its index in FakeScenes.all() and returns the ready trace surface. */
+    /** Practice graphs and test photos are on the Practice screen, one tap from home. */
+    protected fun openPracticeList() {
+        if (!tagExists("home_practice")) return
+        clickTag("home_practice")
+        waitForScreen(Screen.PRACTICE)
+    }
+
     protected fun openPracticeShape(index: Int): TraceSurface {
+        if (!tagExists("fake_$index")) openPracticeList()
         clickTag("fake_$index")
         return waitForTraceSurface()
     }
@@ -335,6 +349,7 @@ abstract class SparshUiTest {
      */
     protected fun openSample(assetName: String): Screen {
         val start = SystemClock.elapsedRealtime()
+        if (!tagExists("sample_$assetName")) openPracticeList()
         clickTag("sample_$assetName")
         waitFor("the extraction of $assetName to end (screen TRACE or RETAKE, or a notice, and busy false)", longWait) {
             val v = vm
@@ -441,7 +456,10 @@ abstract class SparshUiTest {
             SystemClock.sleep(AppGraph.cfg.answerDwellMs + 100)
             val xn = AppGraph.engine.lastFingerXN
             val band = AppGraph.engine.lastBand
-            val said = try { ask(intent) } finally { s.up() }
+            // Questions about the finger are in the "More questions" sheet, which covers the graph, so a student
+            // lifts the finger first; a lift inside the plot keeps the place the finger rested on.
+            val dock = intent in setOf(Intent.STOP, Intent.DESCRIBE)
+            val said = if (dock) try { ask(intent) } finally { s.up() } else { s.up(); ask(intent) }
             Asked(said, xn, band)
         }
         if (asked.fingerXN.isNaN()) {

@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded on 19 December 2026 by [ADR 0013](0013-voice-questions-with-a-checked-cloud-ai.md). Kept for the record.
+
 Accepted. The decision is in the 0.1.0 prototype build. It has not been checked on a phone.
 
 This record narrows [ADR 0004](0004-deterministic-question-answering.md) for the prototype. The core of 0004 stays: fixed rules compute every answer.

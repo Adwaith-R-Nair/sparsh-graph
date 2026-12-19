@@ -14,7 +14,7 @@ import sparsh.curve.Pt
 
 /**
  * Turns an intent into a spoken answer. Pure rules: no model writes these sentences.
- * Numbers are spoken only when the scene is VERIFIED (both axes confirmed by a teacher).
+ * Numbers are spoken only when the scene is VERIFIED (both axes confirmed by a teacher, or exact from an equation).
  */
 object Resolvers {
     private const val NEAR = 0.04f
@@ -52,7 +52,9 @@ object Resolvers {
     /** True when axis numbers may be spoken for this scene. */
     fun numbersAllowed(scene: Scene): Boolean =
         scene.state == SceneState.VERIFIED &&
-            scene.frame.xAxis?.confirmedBy == Source.TEACHER && scene.frame.yAxis?.confirmedBy == Source.TEACHER
+            // A teacher confirmed the numbers, or the graph was drawn exactly from an equation.
+            scene.frame.xAxis?.confirmedBy.let { it == Source.TEACHER || it == Source.SYNTHETIC } &&
+            scene.frame.yAxis?.confirmedBy.let { it == Source.TEACHER || it == Source.SYNTHETIC }
 
     /**
      * The highest (or lowest) point of the whole line, ends included. A peak or trough landmark is never an

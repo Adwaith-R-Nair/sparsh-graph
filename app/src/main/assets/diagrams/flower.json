@@ -1,0 +1,99 @@
+{
+ "name": "flower",
+ "title": "Parts of a flower",
+ "title_hi": "फूल के भाग",
+ "overview_en": "A flower from the side: petals around the middle, the female part (pistil) in the centre with male parts (stamens) around it, green sepals below, on a stem.",
+ "overview_hi": "बगल से देखा फूल: बीच के चारों ओर पंखुड़ियाँ, केंद्र में मादा भाग (स्त्रीकेसर), उसके चारों ओर नर भाग (पुंकेसर), नीचे हरे बाह्यदल, और डंठल।",
+ "parts": [
+  {
+   "label": "Petal",
+   "label_hi": "पंखुड़ी",
+   "x": 0.3083,
+   "y": 0.3917,
+   "lx": 0.1417,
+   "ly": 0.25,
+   "en": "The bright, often coloured part. It attracts insects for pollination.",
+   "hi": "चमकीला, अक्सर रंगीन भाग। यह परागण के लिए कीड़ों को बुलाता है।"
+  },
+  {
+   "label": "Stigma",
+   "label_hi": "वर्तिकाग्र",
+   "x": 0.5,
+   "y": 0.2833,
+   "lx": 0.5,
+   "ly": 0.1333,
+   "en": "The sticky top of the pistil. Pollen lands here.",
+   "hi": "स्त्रीकेसर का चिपचिपा सिरा। पराग यहीं गिरते हैं।"
+  },
+  {
+   "label": "Style",
+   "label_hi": "वर्तिका",
+   "x": 0.5,
+   "y": 0.4,
+   "lx": 0.8333,
+   "ly": 0.1333,
+   "en": "The tube that joins the stigma to the ovary.",
+   "hi": "वह नली जो वर्तिकाग्र को अंडाशय से जोड़ती है।"
+  },
+  {
+   "label": "Ovary",
+   "label_hi": "अंडाशय",
+   "x": 0.5,
+   "y": 0.575,
+   "lx": 0.8417,
+   "ly": 0.5,
+   "en": "Holds the ovules. After fertilisation it becomes the fruit.",
+   "hi": "इसमें बीजांड होते हैं। निषेचन के बाद यही फल बनता है।"
+  },
+  {
+   "label": "Anther",
+   "label_hi": "परागकोश",
+   "x": 0.6333,
+   "y": 0.3067,
+   "lx": 0.85,
+   "ly": 0.25,
+   "en": "The top of the stamen. It makes pollen.",
+   "hi": "पुंकेसर का ऊपरी भाग। यह पराग बनाता है।"
+  },
+  {
+   "label": "Filament",
+   "label_hi": "पुतंतु",
+   "x": 0.5833,
+   "y": 0.4667,
+   "lx": 0.8583,
+   "ly": 0.375,
+   "en": "The thin stalk that holds up the anther.",
+   "hi": "पतला डंठल जो परागकोश को थामे रहता है।"
+  },
+  {
+   "label": "Sepal",
+   "label_hi": "बाह्यदल",
+   "x": 0.6583,
+   "y": 0.6583,
+   "lx": 0.85,
+   "ly": 0.7,
+   "en": "The green leaf-like parts that protect the bud.",
+   "hi": "हरे पत्ती जैसे भाग जो कली की रक्षा करते हैं।"
+  },
+  {
+   "label": "Receptacle",
+   "label_hi": "पुष्पासन",
+   "x": 0.45,
+   "y": 0.6542,
+   "lx": 0.1583,
+   "ly": 0.75,
+   "en": "The top of the stem where the flower parts are attached.",
+   "hi": "डंठल का ऊपरी भाग जिस पर फूल के सारे भाग लगे होते हैं।"
+  },
+  {
+   "label": "Stem",
+   "label_hi": "तना",
+   "x": 0.5,
+   "y": 0.8333,
+   "lx": 0.7083,
+   "ly": 0.8833,
+   "en": "Holds the flower up and carries water to it.",
+   "hi": "फूल को थामे रखता है और उस तक पानी पहुँचाता है।"
+  }
+ ]
+}

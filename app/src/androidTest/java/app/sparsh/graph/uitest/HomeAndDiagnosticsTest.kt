@@ -20,12 +20,15 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
 
     @Test
     fun home_showsTitlePhotoButtonsTestDrawingsAndPracticeShapes() {
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
 
         show("home_camera").assertHasClickAction().assertIsEnabled()
         show("home_gallery").assertHasClickAction().assertIsEnabled()
-        show("home_diagnostics").assertHasClickAction()
-        show("toggle_tap_to_hear")
+        show("home_settings").assertHasClickAction()
+        show("home_lens").assertHasClickAction()
+        show("home_learn").assertHasClickAction()
+        show("home_practice").assertHasClickAction()
+        openPracticeList()
 
         val samples = bundledSampleNames()
         assertTrue("There are no bundled test drawings under assets/samples.", samples.isNotEmpty())
@@ -41,12 +44,14 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
                 "Practice shape button fake_$i should be labelled \"$title\" but shows \"$text\".",
                 text.contains(title))
         }
-        assertEquals("Looking at the home screen must not leave it.", Screen.HOME, vm.screen.value)
+        assertEquals("Looking at the practice list must not open anything.", Screen.PRACTICE, vm.screen.value)
     }
 
     @Test
     fun home_tapToHearToggle_flipsTheSetting() {
         assertFalse("The test setup switches tap to hear off.", vm.tapToHear.value)
+        clickTag("home_settings")
+        waitForScreen(Screen.SETTINGS)
         val off = textOf("toggle_tap_to_hear") ?: ""
         clickTag("toggle_tap_to_hear")
         assertTrue("One tap on toggle_tap_to_hear should switch tap to hear on.", vm.tapToHear.value)
@@ -54,7 +59,7 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
         assertNotEquals("The toggle should say which way it is set, but reads \"$on\" both ways.", off, on)
         clickTag("toggle_tap_to_hear")
         assertFalse("A second tap on toggle_tap_to_hear should switch tap to hear off again.", vm.tapToHear.value)
-        assertEquals(Screen.HOME, vm.screen.value)
+        assertEquals(Screen.SETTINGS, vm.screen.value)
     }
 
     @Test
@@ -62,7 +67,7 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
         openDiagnostics()
         clickTag("diag_back")
         waitForScreen(Screen.HOME)
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
     }
 
     @Test
@@ -70,10 +75,12 @@ class HomeAndDiagnosticsTest : SparshUiTest() {
         openDiagnostics()
         Espresso.pressBackUnconditionally()
         waitForScreen(Screen.HOME)
-        composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
     }
 
     private fun openDiagnostics() {
+        clickTag("home_settings")
+        waitForScreen(Screen.SETTINGS)
         clickTag("home_diagnostics")
         waitForScreen(Screen.DIAGNOSTICS)
         assertTrue(

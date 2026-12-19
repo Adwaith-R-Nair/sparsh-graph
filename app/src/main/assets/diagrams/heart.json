@@ -1,0 +1,89 @@
+{
+ "name": "heart",
+ "title": "Human heart (simplified)",
+ "title_hi": "मानव हृदय (सरल)",
+ "overview_en": "The heart has four chambers: two upper atria and two lower ventricles. The right side, on the viewer's left, pumps blood to the lungs; the left side pumps it to the body.",
+ "overview_hi": "हृदय में चार कक्ष होते हैं: ऊपर दो आलिंद और नीचे दो निलय। दायाँ भाग, जो देखने वाले के बाएँ है, रक्त फेफड़ों तक भेजता है; बायाँ भाग पूरे शरीर तक।",
+ "parts": [
+  {
+   "label": "Right atrium",
+   "label_hi": "दायाँ आलिंद",
+   "x": 0.3708,
+   "y": 0.4125,
+   "lx": 0.1333,
+   "ly": 0.3917,
+   "en": "Receives used blood from the body.",
+   "hi": "शरीर से आया इस्तेमाल हुआ रक्त लेता है।"
+  },
+  {
+   "label": "Left atrium",
+   "label_hi": "बायाँ आलिंद",
+   "x": 0.6292,
+   "y": 0.4667,
+   "lx": 0.8667,
+   "ly": 0.5333,
+   "en": "Receives fresh blood from the lungs.",
+   "hi": "फेफड़ों से आया ताज़ा रक्त लेता है।"
+  },
+  {
+   "label": "Right ventricle",
+   "label_hi": "दायाँ निलय",
+   "x": 0.3917,
+   "y": 0.6833,
+   "lx": 0.1417,
+   "ly": 0.6833,
+   "en": "Pumps used blood to the lungs to pick up oxygen.",
+   "hi": "इस्तेमाल हुआ रक्त ऑक्सीजन लेने के लिए फेफड़ों तक पंप करता है।"
+  },
+  {
+   "label": "Left ventricle",
+   "label_hi": "बायाँ निलय",
+   "x": 0.6,
+   "y": 0.7167,
+   "lx": 0.8583,
+   "ly": 0.75,
+   "en": "The strongest chamber. Pumps fresh blood to the whole body.",
+   "hi": "सबसे मज़बूत कक्ष। ताज़ा रक्त पूरे शरीर में पंप करता है।"
+  },
+  {
+   "label": "Aorta",
+   "label_hi": "महाधमनी",
+   "x": 0.625,
+   "y": 0.1333,
+   "lx": 0.8333,
+   "ly": 0.1,
+   "en": "The largest artery. Carries fresh blood from the heart to the body.",
+   "hi": "सबसे बड़ी धमनी। हृदय से ताज़ा रक्त शरीर तक ले जाती है।"
+  },
+  {
+   "label": "Vena cava",
+   "label_hi": "महाशिरा",
+   "x": 0.45,
+   "y": 0.2083,
+   "lx": 0.4667,
+   "ly": 0.1083,
+   "en": "The big vein that brings used blood back to the heart.",
+   "hi": "बड़ी शिरा जो इस्तेमाल हुआ रक्त वापस हृदय तक लाती है।"
+  },
+  {
+   "label": "Pulmonary artery",
+   "label_hi": "फुफ्फुस धमनी",
+   "x": 0.25,
+   "y": 0.2292,
+   "lx": 0.1667,
+   "ly": 0.1167,
+   "en": "Carries used blood from the heart to the lungs.",
+   "hi": "इस्तेमाल हुआ रक्त हृदय से फेफड़ों तक ले जाती है।"
+  },
+  {
+   "label": "Pulmonary vein",
+   "label_hi": "फुफ्फुस शिरा",
+   "x": 0.8333,
+   "y": 0.4125,
+   "lx": 0.8417,
+   "ly": 0.3167,
+   "en": "Brings fresh blood from the lungs to the heart.",
+   "hi": "फेफड़ों से ताज़ा रक्त हृदय तक लाती है।"
+  }
+ ]
+}

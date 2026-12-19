@@ -350,7 +350,7 @@ fun NumbersScreen(vm: SessionViewModel) {
                 "The student will hear numbers on this scale. Across the yellow box: x from ${Phrases.number(xs.valueAt0, xr)} to " +
                     "${Phrases.number(xs.valueAt1, xr)}, y from ${Phrases.number(ys.valueAt0, yr)} to ${Phrases.number(ys.valueAt1, yr)}."
             }
-            Text(summary, fontSize = 13.sp, color = if (problem != null) Warn else Color.White, modifier = Modifier.testTag("numbers_summary"))
+            Text(summary, fontSize = 13.sp, color = if (problem != null) Warn else Chalk, modifier = Modifier.testTag("numbers_summary"))
             if (warn) Text(
                 "This does not match what the app read on the paper: " +
                     odd.take(4).joinToString(", ") { fieldText(it.value) } +

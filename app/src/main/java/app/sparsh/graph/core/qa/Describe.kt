@@ -2,6 +2,8 @@ package app.sparsh.graph.core.qa
 
 import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.scene.Scene
+import app.sparsh.graph.core.scene.PathEl
+import app.sparsh.graph.core.scene.FakeScenes
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -70,7 +72,9 @@ object Describe {
             moves = moves(pts, turns, emptyList())
         }
         val crossings = scene.landmarks.count { it.role == PointRole.X_CROSSING }
-        return Summary(moves, peaks.size, troughs.size, crossings, scene.curves.size - 1)
+        // Several equations drawn together are separate lines, not one line with breaks.
+        val lines = scene.curves.map { it.label?.text }.distinct().size
+        return Summary(moves, peaks.size, troughs.size, crossings, scene.curves.size - lines)
     }
 
     private fun moves(pts: List<Pt>, allTurns: List<Pt>, level: List<Level>): List<Int> {
@@ -137,6 +141,8 @@ object Describe {
     }
 
     fun say(scene: Scene): Said {
+        val names = scene.curves.mapNotNull { it.label?.text }.distinct()
+        if (names.size > 1) return sayLines(scene, names)
         val s = summarise(scene)
         if (s.moves.isEmpty()) return Said("इस ग्राफ़ में कोई रेखा नहीं मिली।", "No line was found on this graph.")
         val hi = StringBuilder("रेखा बाएँ से शुरू होकर ")
@@ -180,6 +186,29 @@ object Describe {
         if (s.gaps > 0) {
             hi.append(" रेखा बीच में टूटी हुई है।")
             en.append(" The line has a break in it.")
+        }
+        return Said(hi.toString(), en.toString())
+    }
+
+    /** Two or three equations drawn together: each line on its own, then where they meet. */
+    private fun sayLines(scene: Scene, names: List<String>): Said {
+        val hi = StringBuilder("${Phrases.countHi(names.size)} रेखाएँ।")
+        val en = StringBuilder("${Phrases.countEn(names.size).replaceFirstChar { it.uppercase() }} lines.")
+        names.forEachIndexed { i, name ->
+            val paths = scene.curves.filter { it.label?.text == name }.map { it.points }
+            val one = say(FakeScenes.fromPaths(name, paths, scene.frame.xAxisYN, scene.frame.yAxisXN))
+            hi.append(" रेखा ${i + 1}, $name: ").append(one.hi.removePrefix("रेखा "))
+            en.append(" Line ${i + 1}, $name: ").append(one.en.replaceFirst("From the left, the line", "from the left, it"))
+        }
+        val meets = scene.landmarks.filter { it.role == PointRole.INTERSECTION }
+        val parallel = scene.checks.any { it.rule == "lines parallel" }
+        val same = scene.checks.any { it.rule == "same line" }
+        when {
+            meets.size == 1 -> { hi.append(" दोनों रेखाएँ एक बिंदु पर मिलती हैं: ${meets[0].label?.text}। यही हल है।"); en.append(" They meet at one point: ${meets[0].label?.text}. That is the solution.") }
+            meets.size > 1 -> { val w = meets.joinToString("; ") { it.label?.text ?: "" }; hi.append(" रेखाएँ ${meets.size} बिंदुओं पर मिलती हैं: $w।"); en.append(" They meet at ${meets.size} points: $w.") }
+            same -> { hi.append(" दोनों एक ही रेखा हैं, इसलिए अनगिनत हल हैं।"); en.append(" They are the same line, so there are infinitely many solutions.") }
+            parallel -> { hi.append(" रेखाएँ समानांतर हैं और कभी नहीं मिलतीं, इसलिए कोई हल नहीं।"); en.append(" The lines are parallel and never meet, so there is no solution.") }
+            else -> { hi.append(" इस हिस्से में रेखाएँ नहीं मिलतीं।"); en.append(" The lines do not meet on this graph.") }
         }
         return Said(hi.toString(), en.toString())
     }

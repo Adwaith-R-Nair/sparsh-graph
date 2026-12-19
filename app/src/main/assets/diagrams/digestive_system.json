@@ -1,0 +1,79 @@
+{
+ "name": "digestive_system",
+ "title": "Human digestive system (simplified)",
+ "title_hi": "मानव पाचन तंत्र (सरल)",
+ "overview_en": "Food goes from the mouth at the top, down the food pipe, into the stomach on the right, then through the coiled small intestine in the middle and the large intestine around it.",
+ "overview_hi": "भोजन ऊपर मुँह से, भोजन नली से नीचे, दाईं ओर आमाशय में, फिर बीच में कुंडलित छोटी आंत और उसके चारों ओर बड़ी आंत से गुज़रता है।",
+ "parts": [
+  {
+   "label": "Mouth",
+   "label_hi": "मुँह",
+   "x": 0.5,
+   "y": 0.15,
+   "lx": 0.3,
+   "ly": 0.125,
+   "en": "Teeth chew the food and saliva starts to digest it.",
+   "hi": "दाँत भोजन चबाते हैं और लार पाचन शुरू करती है।"
+  },
+  {
+   "label": "Oesophagus",
+   "label_hi": "ग्रासनली",
+   "x": 0.5042,
+   "y": 0.2917,
+   "lx": 0.275,
+   "ly": 0.275,
+   "en": "The food pipe that carries food to the stomach.",
+   "hi": "भोजन नली, जो भोजन को आमाशय तक ले जाती है।"
+  },
+  {
+   "label": "Stomach",
+   "label_hi": "आमाशय",
+   "x": 0.6333,
+   "y": 0.4417,
+   "lx": 0.8667,
+   "ly": 0.3583,
+   "en": "Churns food with acid and juices.",
+   "hi": "भोजन को अम्ल और रसों के साथ मथता है।"
+  },
+  {
+   "label": "Liver",
+   "label_hi": "यकृत",
+   "x": 0.375,
+   "y": 0.45,
+   "lx": 0.1417,
+   "ly": 0.4667,
+   "en": "Makes bile, which helps digest fats.",
+   "hi": "पित्त बनाता है, जो वसा पचाने में मदद करता है।"
+  },
+  {
+   "label": "Small intestine",
+   "label_hi": "छोटी आंत",
+   "x": 0.5167,
+   "y": 0.7167,
+   "lx": 0.875,
+   "ly": 0.6583,
+   "en": "Long and coiled. Food is digested here and taken into the blood.",
+   "hi": "लंबी और कुंडलित। यहाँ भोजन पचता है और खून में जाता है।"
+  },
+  {
+   "label": "Large intestine",
+   "label_hi": "बड़ी आंत",
+   "x": 0.2875,
+   "y": 0.75,
+   "lx": 0.125,
+   "ly": 0.7833,
+   "en": "Takes water back from what is left.",
+   "hi": "बचे हुए से पानी वापस सोखती है।"
+  },
+  {
+   "label": "Rectum",
+   "label_hi": "मलाशय",
+   "x": 0.5167,
+   "y": 0.925,
+   "lx": 0.7167,
+   "ly": 0.95,
+   "en": "Stores waste until it leaves the body.",
+   "hi": "मल को शरीर से निकलने तक रखता है।"
+  }
+ ]
+}

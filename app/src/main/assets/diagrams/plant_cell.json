@@ -1,0 +1,69 @@
+{
+ "name": "plant_cell",
+ "title": "Plant cell",
+ "title_hi": "पादप कोशिका",
+ "overview_en": "A plant cell is shaped like a box. A stiff cell wall is outside the membrane, a big vacuole fills the middle, and green chloroplasts lie around it.",
+ "overview_hi": "पादप कोशिका एक डिब्बे जैसी होती है। झिल्ली के बाहर मज़बूत कोशिका भित्ति, बीच में बड़ी रिक्तिका, और चारों ओर हरे हरितलवक।",
+ "parts": [
+  {
+   "label": "Cell wall",
+   "label_hi": "कोशिका भित्ति",
+   "x": 0.7917,
+   "y": 0.4333,
+   "lx": 0.9,
+   "ly": 0.1833,
+   "en": "A stiff outer wall made of cellulose. It gives the plant cell its box shape.",
+   "hi": "सेल्यूलोज़ की मज़बूत बाहरी दीवार। इसी से कोशिका डिब्बे जैसी बनती है।"
+  },
+  {
+   "label": "Cell membrane",
+   "label_hi": "कोशिका झिल्ली",
+   "x": 0.7708,
+   "y": 0.6333,
+   "lx": 0.825,
+   "ly": 0.925,
+   "en": "The thin layer just inside the wall that lets substances in and out.",
+   "hi": "भित्ति के ठीक अंदर पतली परत, जो पदार्थों को अंदर-बाहर जाने देती है।"
+  },
+  {
+   "label": "Vacuole",
+   "label_hi": "रिक्तिका",
+   "x": 0.5083,
+   "y": 0.525,
+   "lx": 0.5083,
+   "ly": 0.9333,
+   "en": "A large sac full of cell sap. It keeps the cell firm.",
+   "hi": "कोशिका रस से भरी बड़ी थैली। यह कोशिका को कसा हुआ रखती है।"
+  },
+  {
+   "label": "Nucleus",
+   "label_hi": "केंद्रक",
+   "x": 0.2958,
+   "y": 0.3208,
+   "lx": 0.125,
+   "ly": 0.1417,
+   "en": "The control centre of the cell.",
+   "hi": "कोशिका का नियंत्रण केंद्र।"
+  },
+  {
+   "label": "Chloroplast",
+   "label_hi": "हरितलवक",
+   "x": 0.7167,
+   "y": 0.3,
+   "lx": 0.8833,
+   "ly": 0.1167,
+   "en": "Green parts that make food from sunlight. This is photosynthesis.",
+   "hi": "हरे भाग जो धूप से भोजन बनाते हैं। इसे प्रकाश संश्लेषण कहते हैं।"
+  },
+  {
+   "label": "Cytoplasm",
+   "label_hi": "कोशिकाद्रव्य",
+   "x": 0.275,
+   "y": 0.725,
+   "lx": 0.1417,
+   "ly": 0.9167,
+   "en": "The jelly that fills the cell around the vacuole.",
+   "hi": "रिक्तिका के चारों ओर भरा जेली जैसा पदार्थ।"
+  }
+ ]
+}

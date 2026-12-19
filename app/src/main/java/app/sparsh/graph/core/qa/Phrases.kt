@@ -42,8 +42,12 @@ object Phrases {
     val guideStart = Said("उँगली को रेखा के बाएँ सिरे तक ले चलिए।", "Move your finger to the left end of the line.")
     /** Added to the opening hint when TalkBack is off: how the buttons work without sight. */
     val buttonsHint = Said(
-        "बटन दाईं ओर हैं। एक बार छूने पर नाम सुनाई देगा, दोबारा छूने पर काम होगा।",
-        "Buttons are on the right. Tap once to hear a button, tap again to use it.")
+        "बटन दाईं ओर हैं। ऊपर: रुकिए और रास्ता बताइए। बीच में: सवाल पूछिए। नीचे: वर्णन और और प्रश्न। एक बार छूने पर नाम सुनाई देगा, दोबारा छूने पर काम होगा।",
+        "Buttons are on the right. Top: Stop, and Guide me. Middle: Ask a question. Bottom: Describe, and More questions. Tap once to hear a button, tap again to use it.")
+    /** The same, for the phone held upright, where the buttons are below the graph. Matches the real layout. */
+    val buttonsHintBelow = Said(
+        "बटन ग्राफ़ के नीचे हैं। पहली पंक्ति: बाएँ रुकिए, बीच में सवाल पूछिए, दाएँ रास्ता बताइए। दूसरी पंक्ति: बाएँ वर्णन, दाएँ और प्रश्न। एक बार छूने पर नाम सुनाई देगा, दोबारा छूने पर काम होगा।",
+        "Buttons are below the graph. First row: Stop on the left, Ask a question in the middle, Guide me on the right. Second row: Describe on the left, More questions on the right. Tap once to hear a button, tap again to use it.")
     /** Added to the opening hint when TalkBack is on: a fast swipe is taken as a TalkBack gesture. */
     val slowHint = Said("धीरे चलाइए। तेज़ झटके से ग्राफ़ छूट जाता है।", "Move slowly. A fast swipe leaves the graph.")
 

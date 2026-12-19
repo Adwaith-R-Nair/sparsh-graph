@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded on 19 December 2026 by [ADR 0013](0013-voice-questions-with-a-checked-cloud-ai.md). Kept for the record.
+
 Accepted. The decision is in the 0.1.0 prototype build. It has not been checked on a phone.
 
 This record makes one line of [ADR 0005](0005-offline-only-no-cloud.md) firm. ADR 0005 said release builds would not request the network permission "if that proves feasible".

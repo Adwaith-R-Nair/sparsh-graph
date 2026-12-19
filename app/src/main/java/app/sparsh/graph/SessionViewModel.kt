@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS }
+enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM, PRACTICE, PROGRESS, WELCOME, AI_LOG, PHONE_CHECK, CAMERA, LIVE }
 
 /** What the app last said, kept so a sighted person can read it with the sound off. */
 data class Spoken(val hi: String, val en: String)
@@ -40,7 +40,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         const val TICK_READ_LIMIT_MS = 40_000L
     }
 
-    private val _screen = MutableStateFlow(Screen.HOME)
+    private val welcomePrefs = app.getSharedPreferences("welcome", android.content.Context.MODE_PRIVATE)
+    // The first launch opens the audio tour; after that, home.
+    private val _screen = MutableStateFlow(if (welcomePrefs.getBoolean("done", false)) Screen.HOME else Screen.WELCOME)
+
+    /** Ends the first-launch tour for good. */
+    fun finishWelcome() { welcomePrefs.edit().putBoolean("done", true).apply(); _screen.value = Screen.HOME }
     val screen: StateFlow<Screen> = _screen
     private val _scene = MutableStateFlow<Scene?>(null)
     val scene: StateFlow<Scene?> = _scene
@@ -77,6 +82,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
+
+    /** The diagram being explored in Diagram mode, or null while choosing one. */
+    val diagram = kotlinx.coroutines.flow.MutableStateFlow<app.sparsh.graph.diagram.Diagram?>(null)
+
+    /** Set by "Learn to trace": the next graph opens with a short spoken lesson on what the cues mean. */
+    var learning = false
+
+    fun learnToTrace() {
+        learning = true
+        openFake(app.sparsh.graph.core.scene.FakeScenes.all()[2])
+    }
 
     /** Where the four marks stood and what was typed at them when the teacher confirmed: x1, x2, y1, y2, in working pixels. */
     class ConfirmedMarks(val places: List<Float>, val texts: List<String>)
@@ -115,7 +131,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Gallery photos are read in place. A camera photo is the app's own temporary file and is deleted once read. */
-    fun loadUri(uri: Uri, deleteAfter: Boolean = false) = loadWith("photo") {
+    fun loadUri(uri: Uri, deleteAfter: Boolean = false, autoDiagram: Boolean = false) = loadWith("photo", autoDiagram) {
         try { PhotoLoader.load(getApplication(), uri) }
         finally { if (deleteAfter) discard(uri) }
     }
@@ -124,9 +140,18 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun discard(uri: Uri) {
         try { getApplication<Application>().contentResolver.delete(uri, null, null) } catch (e: Exception) { }
     }
+    /** What the live camera is taking a photo for: a graph or diagram ("feel"), or a page for Lens ("read"). */
+    var cameraFor = "feel"
+    /** Open the live camera ready to find a thing ("Find something" on the home screen). */
+    var liveFind = false
+    /** A page photographed by the live camera for Lens, waiting to be read. */
+    val lensPhoto = kotlinx.coroutines.flow.MutableStateFlow<Bitmap?>(null)
+
+    /** A photo taken by the live camera, already in memory. */
+    fun loadBitmap(bmp: Bitmap, autoDiagram: Boolean = true) = loadWith("live camera photo", autoDiagram) { bmp }
     fun loadSample(name: String) = loadWith("sample $name") { PhotoLoader.loadAsset(getApplication(), "samples/$name") }
 
-    private fun loadWith(what: String, decode: () -> Bitmap) {
+    private fun loadWith(what: String, autoDiagram: Boolean = false, decode: () -> Bitmap) {
         if (_busy.value) return
         _notice.value = null
         viewModelScope.launch {
@@ -134,7 +159,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val bmp = withContext(Dispatchers.IO) { decode() }
                 log("user", "loaded $what", "${bmp.width} x ${bmp.height}")
-                extract(bmp, null)
+                extract(bmp, null, autoDiagram)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -167,7 +192,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun extract(bmp: Bitmap, hint: AxesHint?) {
+    private suspend fun extract(bmp: Bitmap, hint: AxesHint?, autoDiagram: Boolean = false) {
         _fixProblem.value = null
         if (!SparshApp.openCvLoaded) {
             clearGraph()
@@ -198,6 +223,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     return
                 }
                 clearGraph()
+                // Not one curve: if the photo is a diagram (labels, outlines), open it in Diagram mode instead of
+                // asking for a retake. A dark or blank photo still asks for a retake.
+                if (autoDiagram && r.reason != RetakeReason.TOO_DARK) {
+                    val d = app.sparsh.graph.diagram.Diagrams.fromBitmap(getApplication(), bmp) { a, b -> log("diagram", a, b) }
+                    if (d != null && d.parts.isNotEmpty()) {
+                        log("vision", "not one curve; opened as a diagram", r.reason.name)
+                        diagram.value = d
+                        _screen.value = Screen.DIAGRAM
+                        return
+                    }
+                }
                 _photo.value = r.displayPhoto ?: bmp
                 _retake.value = r.reason
                 log("vision", "asked for a retake", r.reason.name)

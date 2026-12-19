@@ -5,6 +5,49 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.sparsh.graph.assistant.SparshAssistantService
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,7 +92,7 @@ import app.sparsh.graph.core.scene.FakeScenes
  * The camera app writes into a file of ours, so it needs permission for that one file. Android has granted
  * it without being asked, and its documentation says that will stop; asking for it here works either way.
  */
-private class TakePictureWithGrant : ActivityResultContracts.TakePicture() {
+internal class TakePictureWithGrant : ActivityResultContracts.TakePicture() {
     override fun createIntent(context: Context, input: Uri): Intent =
         super.createIntent(context, input).apply {
             clipData = ClipData.newRawUri("photo", input)
@@ -63,86 +106,323 @@ fun HomeScreen(vm: SessionViewModel) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val notice by vm.notice.collectAsStateWithLifecycle()
     val speechProblem by AppGraph.speech.problem.collectAsStateWithLifecycle()
-    val tapToHear by vm.tapToHear.collectAsStateWithLifecycle()
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     // One launch at a time: a double tap must not open two cameras.
     var launching by rememberSaveable { mutableStateOf(false) }
-    val englishSpeech by AppGraph.speech.english.collectAsStateWithLifecycle()
-    val hindiFound by AppGraph.speech.hindiFound.collectAsStateWithLifecycle()
     val openGraph by vm.scene.collectAsStateWithLifecycle()
     val camera = rememberLauncherForActivityResult(TakePictureWithGrant()) { ok ->
         launching = false
         val u = cameraUri
         cameraUri = null
-        if (u != null) { if (ok) vm.loadUri(u, deleteAfter = true) else vm.discard(u) }
+        if (u != null) { if (ok) vm.loadUri(u, deleteAfter = true, autoDiagram = true) else vm.discard(u) }
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         launching = false
-        if (uri != null) vm.loadUri(uri)
+        if (uri != null) vm.loadUri(uri, autoDiagram = true)
     }
-    val samples = remember { PhotoLoader.samples(context) }
-    val fakes = remember { FakeScenes.all() }
+    val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Sparsh Graph", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Text("A teacher photographs a hand-drawn graph. A student traces it with one finger.", fontSize = 15.sp)
-            TwoLineButton("Take a photo", "फ़ोटो लीजिए", Modifier.fillMaxWidth(), enabled = !busy && !launching, strong = true, tag = "home_camera") {
-                val u = PhotoLoader.newCameraUri(context)
-                cameraUri = u
-                launching = true
-                try { camera.launch(u) } catch (e: ActivityNotFoundException) {
-                    launching = false
-                    vm.discard(u)
-                    vm.notice("No camera app was found. Use the gallery or a sample.")
-                }
+    fun takePhoto() {
+        val u = PhotoLoader.newCameraUri(context)
+        cameraUri = u
+        launching = true
+        try { camera.launch(u) } catch (e: ActivityNotFoundException) {
+            launching = false
+            vm.discard(u)
+            vm.notice("No camera app was found. Use the gallery or a sample.")
+        }
+    }
+
+    @Composable
+    fun header() {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Sparsh", fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = Chalk,
+                    modifier = Modifier.semantics { heading() })
+                Text(L("Feel what the class is looking at.", "कक्षा में जो दिख रहा है, उसे छूकर समझिए।"), fontSize = 15.sp, lineHeight = 20.sp, color = Dust)
             }
-            TwoLineButton("Choose from gallery", "गैलरी से चुनिए", Modifier.fillMaxWidth(), enabled = !busy && !launching, tag = "home_gallery") {
+            IconTile(GlyphKind.SETTINGS, L("Settings", "सेटिंग्स"), tag = "home_settings") { vm.go(Screen.SETTINGS) }
+        }
+    }
+
+    @Composable
+    fun actions() {
+        // Four things to do, nothing else. The main one is the white block the thumb finds first.
+        // A photo becomes a graph to trace when it holds one curve, otherwise a diagram to explore.
+        BigAction(
+            GlyphKind.CAMERA, "Photograph a graph or diagram", "ग्राफ़ या चित्र की फ़ोटो लीजिए", strong = true,
+            // The live camera tells a blind user how to aim and takes the photo itself; the phone's camera app is the fallback.
+            enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().height(124.dp)) {
+                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) { vm.cameraFor = "feel"; vm.go(Screen.CAMERA) } else takePhoto()
+            }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigAction(GlyphKind.PHOTO, "Open a picture", "तस्वीर खोलिए", enabled = !busy && !launching, tag = "home_gallery",
+                modifier = Modifier.weight(1f).fillMaxHeight()) {
                 launching = true
                 try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 catch (e: ActivityNotFoundException) { launching = false; vm.notice("No photo picker was found on this phone.") }
             }
-            // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
-            if (openGraph != null && !busy) TwoLineButton(
-                "Back to the last graph", "पिछले ग्राफ़ पर वापस", Modifier.fillMaxWidth(), tag = "home_last_graph") { vm.go(Screen.TRACE) }
-            if (busy) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
-                    Text("Reading the photo...", fontSize = 16.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            BigAction(GlyphKind.EYE, "Read a page", "पन्ना पढ़िए", enabled = !busy, tag = "home_lens",
+                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.go(Screen.LENS) }
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigAction(GlyphKind.DIAGRAM, "Practice", "अभ्यास", enabled = !busy, tag = "home_practice",
+                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.go(Screen.PRACTICE) }
+            BigAction(GlyphKind.LEARN, "Learn to trace", "छूकर सीखिए", enabled = !busy, tag = "home_learn",
+                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.learnToTrace() }
+        }
+        // Point the phone and hear what is in front: a medicine strip, a sign, a room. Its own screen.
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigAction(GlyphKind.DESCRIBE, "Describe around me", "आसपास बताइए", enabled = !busy, tag = "home_live",
+                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.liveFind = false; vm.go(Screen.LIVE) }
+            BigAction(GlyphKind.GUIDE, "Find something", "कुछ ढूँढिए", enabled = !busy, tag = "home_find",
+                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.liveFind = true; vm.go(Screen.LIVE) }
+        }
+        // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
+        if (openGraph != null && !busy) BigAction(
+            GlyphKind.PLAY, "Back to the last graph", "पिछले ग्राफ़ पर वापस", tag = "home_last_graph",
+            modifier = Modifier.fillMaxWidth()) { vm.go(Screen.TRACE) }
+        if (busy) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(26.dp), color = Chalk, strokeWidth = 3.dp)
+                Text(L("Reading the photo...", "फ़ोटो पढ़ी जा रही है..."), fontSize = 18.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+        notice?.let { Problem(it) }
+        speechProblem?.let { Problem(it) }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (portrait) 16.dp else 24.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        header()
+        Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { actions() }
+    }
+}
+
+/** Built-in graphs and diagrams to practise on, and the test photos, away from the home screen. */
+@Composable
+fun PracticeScreen(vm: SessionViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val samples = remember { PhotoLoader.samples(context) }
+    val fakes = remember { FakeScenes.all() }
+    val diagrams = remember { app.sparsh.graph.diagram.Diagrams.samples(context).map { it to app.sparsh.graph.diagram.Diagrams.sampleTitle(context, it) } }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconTile(GlyphKind.BACK, L("Back", "वापस"), tag = "practice_back") { vm.go(Screen.HOME) }
+            Text(L("Practice", "अभ्यास"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.semantics { heading() })
+        }
+        Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // An equation from the book or the board, typed or spoken, becomes a graph to trace. Offline and exact.
+            Section(L("Type or say an equation", "समीकरण लिखिए या बोलिए"), L("Like y = x^2 - 4, or two at once: x + y = 5 and x - y = 1. It becomes a graph to feel.", "जैसे y = x^2 - 4, या दो एक साथ: x + y = 5 और x - y = 1। यह छूने लायक़ ग्राफ़ बन जाएगा।"))
+            var eq by remember { mutableStateOf("") }
+            var eqProblem by remember { mutableStateOf<String?>(null) }
+            fun draw(text: String) {
+                eqProblem = null
+                try {
+                    val sc = app.sparsh.graph.core.scene.Equation.scene(text)
+                    vm.log("user", "equation", text)
+                    vm.openFake(sc)
+                } catch (e: app.sparsh.graph.core.scene.Equation.Problem) {
+                    eqProblem = e.message; AppGraph.speech.speak("यह समीकरण पढ़ा नहीं जा सका।", e.message ?: "That equation could not be read.")
                 }
             }
-            notice?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 15.sp) }
-            speechProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 15.sp) }
-            Text("Works fully offline. Best with a dark marker on plain paper, photographed square-on.", fontSize = 13.sp)
-            TwoLineButton(
-                if (tapToHear) "Student buttons: tap once to hear, again to use" else "Student buttons: one tap (for a sighted presenter)",
-                "", Modifier.fillMaxWidth(), tag = "toggle_tap_to_hear") { vm.tapToHear.value = !tapToHear }
-            if (hindiFound) TwoLineButton(
-                if (englishSpeech) "Answers are spoken in English" else "Answers are spoken in Hindi",
-                if (englishSpeech) "हिंदी के लिए दबाइए" else "Press for English",
-                Modifier.fillMaxWidth(), tag = "toggle_speech_language") {
-                AppGraph.speech.preferEnglish = !englishSpeech
-                AppGraph.speech.speak("अब उत्तर हिंदी में बोले जाएँगे।", "Answers will now be spoken in English.")
+            val eqAsker = app.sparsh.graph.ai.rememberVoiceAsker({ false }, { heard ->
+                val t = app.sparsh.graph.core.scene.Equation.fromSpeech(heard); eq = t; draw(t)
+            }) { AppGraph.speech.speak("कुछ सुनाई नहीं दिया।", "I did not hear an equation.") }
+            androidx.compose.material3.OutlinedTextField(value = eq, onValueChange = { eq = it; eqProblem = null }, singleLine = true,
+                label = { Text("y = ...") }, modifier = Modifier.fillMaxWidth().testTag("equation_field"),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { draw(eq) }))
+            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TwoLineButton("Make the graph", "ग्राफ़ बनाइए", Modifier.weight(1f).fillMaxHeight(), strong = true, enabled = eq.isNotBlank(), tag = "equation_draw", glyph = GlyphKind.LEARN) { draw(eq) }
+                TwoLineButton("Say it", "बोलिए", Modifier.weight(1f).fillMaxHeight(), tag = "equation_say", glyph = GlyphKind.MIC) { eqAsker.ask() }
             }
-            TextButton(onClick = { vm.go(Screen.DIAGNOSTICS) }, modifier = Modifier.testTag("home_diagnostics")) { Text("Diagnostics", color = Sky) }
-        }
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            eqProblem?.let { Problem(it) }
+            Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("y = x^2 - 4", "y = sin x", "y = 2x + 1", "y = x^3 - 3x").forEachIndexed { i, ex ->
+                    TwoLineButton(ex.removePrefix("y = "), "", Modifier.weight(1f).fillMaxHeight(), tag = "equation_example_$i") { eq = ex; draw(ex) }
+                }
+            }
+            // A pair of linear equations, solved by graph: the class 10 "graphical method".
+            TwoLineButton("Two lines: x + y = 5 and x − y = 1", "दो रेखाएँ: x + y = 5 और x − y = 1", Modifier.fillMaxWidth().height(64.dp), tag = "equation_example_pair") {
+                eq = "x + y = 5 and x - y = 1"; draw(eq)
+            }
+            Spacer(Modifier.height(4.dp))
+            Section(L("Graphs", "ग्राफ़"), L("Trace them, then press Quiz me in More questions.", "छूकर समझिए, फिर और प्रश्न में क्विज़ दबाइए।"))
+            fakes.forEachIndexed { i, scene ->
+                val title = scene.title?.text ?: "Shape"
+                ListRow(title, L("Built-in graph", "ग्राफ़"), enabled = !busy, tag = "fake_$i", onClick = { vm.openFake(scene) }) {
+                    CurvePreview(scene.curves.map { el -> el.points.map { Offset(it.x, it.y) } }, scene.frame.xAxisYN)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Section(L("Diagrams", "चित्र"), L("Biology diagrams, drawn simply. Work with no internet.", "जीव विज्ञान के सरल चित्र। बिना इंटरनेट।"))
+            diagrams.forEach { (name, title) ->
+                ListRow(title, L("Built-in diagram", "चित्र"), enabled = !busy, tag = "diagram_sample_$name", onClick = {
+                    scope.launch {
+                        val d = runCatching { app.sparsh.graph.diagram.Diagrams.loadSample(context, name) }.getOrNull() ?: return@launch
+                        vm.log("diagram", "opened: ${d.title}", "${d.parts.size} parts")
+                        vm.diagram.value = d
+                        vm.go(Screen.DIAGRAM)
+                    }
+                }) { DiagramThumb(name) }
+            }
             if (samples.isNotEmpty()) {
-                Text("Test drawings (computer made, not real photos)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Section(L("Test photos", "जाँच की फ़ोटो"), L("Made on a computer to test the photo reader.", "फ़ोटो पढ़ने की जाँच के लिए कंप्यूटर से बनीं।"))
                 samples.forEach { name ->
                     val title = name.substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ' ')
                         .replaceFirstChar { it.uppercase() }
-                    TwoLineButton(title, "", Modifier.fillMaxWidth(), enabled = !busy, tag = "sample_$name") { vm.loadSample(name) }
+                    ListRow(title, L("Test photo, not a real one", "जाँच की फ़ोटो"), enabled = !busy, tag = "sample_$name", onClick = { vm.loadSample(name) }) { SampleThumb(name) }
                 }
             }
-            Text("Practice shapes (built in, not photos)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            fakes.forEachIndexed { i, scene ->
-                TwoLineButton(scene.title?.text ?: "Shape", "", Modifier.fillMaxWidth(), enabled = !busy, tag = "fake_$i") { vm.openFake(scene) }
-            }
+            Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun DiagramThumb(name: String) {
+    val context = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(null, name) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open("diagrams/$name.png").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }?.asImageBitmap() }.getOrNull()
+        }
+    }
+    // Inverted like the diagram itself: white lines on black, no glare in a black list.
+    bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))) }
+}
+
+/** A large action: an icon, an English name and a Hindi name. Outlined, or solid yellow for the main one. */
+@Composable
+fun BigAction(
+    glyph: GlyphKind, en: String, hi: String, modifier: Modifier = Modifier, strong: Boolean = false,
+    enabled: Boolean = true, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val ink = if (strong) OnBright else Chalk
+    val name = if (rememberHindi() && hi.isNotBlank()) hi else en
+    Column(
+        modifier.heightIn(min = 96.dp).clip(shape)
+            .then(if (strong) Modifier.background(Chalk) else Modifier.background(Ink).border(2.dp, if (enabled) Line else LineQuiet, shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name }
+            .testTag(tag)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Glyph(glyph, if (enabled) ink else Dust, if (strong) 36.dp else 28.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(name, fontSize = if (strong) 22.sp else 18.sp, lineHeight = if (strong) 26.sp else 22.sp, fontWeight = FontWeight.Bold,
+            color = if (enabled) ink else Dust, textAlign = TextAlign.Center, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
+/** A square icon button with a spoken name, for the corners of a screen. */
+@Composable
+fun IconTile(glyph: GlyphKind, name: String, tag: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        Modifier.size(56.dp).clip(shape).border(2.dp, Line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name }
+            .testTag(tag),
+        contentAlignment = Alignment.Center) { Glyph(glyph, Chalk, 26.dp) }
+}
+
+@Composable
+fun Section(title: String, detail: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.semantics { heading() })
+        if (detail.isNotBlank()) Text(detail, fontSize = 14.sp, color = Dust)
+    }
+}
+
+@Composable
+fun Problem(text: String) {
+    Text(
+        text, color = Warn, fontSize = 16.sp, lineHeight = 21.sp,
+        modifier = Modifier.fillMaxWidth().border(2.dp, Warn, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp))
+}
+
+/** A row in a list: a small picture, a name and a line of detail. A screen reader hears the name only. */
+@Composable
+private fun ListRow(title: String, detail: String, enabled: Boolean, tag: String, onClick: () -> Unit, preview: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = title }
+            .testTag(tag)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(88.dp).height(56.dp).clip(RoundedCornerShape(10.dp)).background(Ink).clearAndSetSemantics { }) { preview() }
+        Column(Modifier.weight(1f).clearAndSetSemantics { }) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (enabled) Chalk else Dust, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 13.sp, color = Dust, maxLines = 1)
+        }
+        Glyph(GlyphKind.CHEVRON, Dust, 22.dp)
+    }
+}
+
+/** The curve of a built-in graph, drawn small. Points are 0 to 1 with y up. */
+@Composable
+private fun CurvePreview(curves: List<List<Offset>>, xAxisYN: Float?) {
+    Canvas(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp)) {
+        val w = size.width
+        val h = size.height
+        if (xAxisYN != null) {
+            val y = (1f - xAxisYN) * h
+            drawLine(Dust.copy(alpha = 0.5f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+        }
+        curves.forEach { pts ->
+            if (pts.size < 2) return@forEach
+            val path = Path()
+            pts.forEachIndexed { i, p -> val x = p.x * w; val y = (1f - p.y) * h; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            drawPath(path, Sun, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}
+
+/** A small copy of a bundled sample photo, decoded off the main thread. */
+@Composable
+private fun SampleThumb(name: String) {
+    val context = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(null, name) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open("samples/$name").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }
+                    ?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+}
+
+/** A setting that is on or off. The switch and the words say which; colour is never the only sign. */
+@Composable
+fun SettingRow(title: String, detail: String, on: Boolean, tag: String, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .semantics { contentDescription = "$title. $detail" }
+            .testTag(tag)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { }) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk)
+            Text(detail, fontSize = 14.sp, lineHeight = 19.sp, color = Dust)
+        }
+        Switch(
+            checked = on, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = OnBright, checkedTrackColor = Sun, checkedBorderColor = Sun,
+                uncheckedThumbColor = Chalk, uncheckedTrackColor = Ink, uncheckedBorderColor = Line))
     }
 }

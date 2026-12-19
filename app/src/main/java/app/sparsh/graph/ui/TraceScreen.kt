@@ -1,5 +1,16 @@
 package app.sparsh.graph.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.content.ContextCompat
+import app.sparsh.graph.ai.VoiceInput
+import app.sparsh.graph.core.ai.Agent
+import app.sparsh.graph.core.ai.Command
+import app.sparsh.graph.core.ai.PhraseRouter
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -8,6 +19,7 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +34,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -146,7 +164,7 @@ private fun PresenterChip() {
     if (!st.active && st.mode != TraceMode.SWEEP) return
     Text(
         "band ${st.band}   ${st.freqHz.toInt()} Hz   ${st.mode.name.lowercase()}",
-        fontSize = 12.sp, color = Color.White, maxLines = 1,
+        fontSize = 12.sp, color = Dust, maxLines = 1,
         modifier = Modifier.clearAndSetSemantics { })
 }
 
@@ -193,14 +211,14 @@ private const val MENU_MS = 45_000L
 private const val GUIDE_TICK_MS = 120L
 
 /** The button panel never scrolls, so system text larger than this would push the Hindi names out of it. */
-private const val MAX_FONT_SCALE = 1.05f
+private const val MAX_FONT_SCALE = 1.3f
 
 /**
  * The student's screen. The trace surface fills the left; nothing is drawn over it, so no label can take a
  * finger away from the graph under TalkBack. Status sits in a bar above it and the last spoken sentence in a
  * bar below. The button panel on the right never scrolls: Stop is always in the same top corner.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TraceScreen(vm: SessionViewModel) {
     val scene by vm.scene.collectAsStateWithLifecycle()
@@ -236,6 +254,16 @@ fun TraceScreen(vm: SessionViewModel) {
     // The teacher menu sits behind a check that needs sight: press the number shown, among three.
     var gate by remember { mutableStateOf<TeacherGate?>(null) }
     var firedCell by remember { mutableStateOf<String?>(null) }
+    var voiceState by remember { mutableStateOf<VoiceState>(VoiceState.Idle) }
+    val history = remember { ArrayList<Agent.Turn>() }
+    val voice = remember { VoiceInput(context) }
+    DisposableEffect(Unit) { onDispose { voice.cancel() } }
+    // Filled in below, once startListening exists; a plain holder, not state, so setting it causes no recomposition.
+    val onMicAnswer = remember { arrayOf<(Boolean) -> Unit>({}) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> onMicAnswer[0](granted) }
+    val onWindowText = remember { arrayOf<(String?) -> Unit>({}) }
+    val voiceWindow = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> onWindowText[0](VoiceInput.textFrom(r.data)) }
+    val portrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
     var firedAt by remember { mutableStateOf(0L) }
 
     fun armGuide(findStart: Boolean) {
@@ -268,9 +296,9 @@ fun TraceScreen(vm: SessionViewModel) {
         vm.hintGiven = true
         if (exploring) delay(700)      // let TalkBack finish announcing the new screen first
         val parts = ArrayList<Said>()
-        parts += Phrases.traceHint
+        if (vm.learning) { vm.learning = false; parts += LearnPhrases.lesson } else parts += Phrases.traceHint
         if (photo != null && s.state != SceneState.VERIFIED) parts += Phrases.refusal
-        if (exploring) parts += Phrases.slowHint else if (tapToHear) parts += Phrases.buttonsHint
+        if (exploring) parts += Phrases.slowHint else if (tapToHear) parts += if (portrait) Phrases.buttonsHintBelow else Phrases.buttonsHint
         vm.say(Answer(parts.joinToString(" ") { it.hi }, parts.joinToString(" ") { it.en }), "opening hint")
     }
 
@@ -321,6 +349,37 @@ fun TraceScreen(vm: SessionViewModel) {
         engine.presenter.collect { v.setPresenter(it) }
     }
     LaunchedEffect(arrowAt) { if (arrow != null) { delay(1500); arrow = null } }
+
+    // Two or three equations drawn together: say which line the finger is on when it moves to another one, and
+    // where the lines meet when the finger reaches that point (it also gets the landmark buzz).
+    LaunchedEffect(s) {
+        val names = s.curves.mapNotNull { it.label?.text }.distinct()
+        val meets = s.landmarks.filter { it.role == app.sparsh.graph.core.scene.PointRole.INTERSECTION }
+        if (names.size < 2 && meets.isEmpty()) return@LaunchedEffect
+        var lastRole: app.sparsh.graph.core.scene.PointRole? = null
+        var lastLine = -1
+        engine.presenter.collect { st ->
+            if (!st.active) { lastRole = null; return@collect }
+            val fx = engine.lastFingerXN; val fy = engine.lastFingerYN
+            if (fx.isNaN() || fy.isNaN()) return@collect
+            if (st.landmark == app.sparsh.graph.core.scene.PointRole.INTERSECTION && lastRole != st.landmark) {
+                val m = meets.minByOrNull { (it.at.x - fx) * (it.at.x - fx) + (it.at.y - fy) * (it.at.y - fy) }
+                if (m != null) vm.say(Answer("रेखाएँ यहाँ मिलती हैं: ${m.label?.text}।", "The lines meet here: ${m.label?.text}."), "lines meet")
+            }
+            lastRole = st.landmark
+            if (names.size > 1 && st.band >= AppGraph.cfg.answerMinBand && st.landmark == null) {
+                var best = -1; var bestD = Float.MAX_VALUE
+                for (c in s.curves) {
+                    val k = names.indexOf(c.label?.text ?: continue)
+                    for (p in c.points) { val d = (p.x - fx) * (p.x - fx) + (p.y - fy) * (p.y - fy); if (d < bestD) { bestD = d; best = k } }
+                }
+                if (best >= 0 && best != lastLine) {
+                    lastLine = best
+                    vm.say(Answer("रेखा ${best + 1}।", "Line ${best + 1}."), "on line ${best + 1}: ${names[best]}")
+                }
+            }
+        }
+    }
 
     SideEffect {
         live.guideOn = guideOn
@@ -420,6 +479,138 @@ fun TraceScreen(vm: SessionViewModel) {
         }
     }
 
+    fun guideMe() {
+        live.quietUntilLift = false
+        live.cancelSweep()
+        if (live.drawing) {
+            // Spoken, not greyed out: a disabled button is silent, and silence reads as a missed tap.
+            vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
+            return
+        }
+        guideOn = true
+        vm.say(Answer(Phrases.guideStart.hi, Phrases.guideStart.en), "guide to the start")
+        armGuide(findStart = true)
+    }
+
+    // ---- The voice assistant: hear a question, let the cloud AI (or the offline phrase rules) choose, answer. ----
+
+    /** What the app's own rules say about this graph now. The AI may use these words and nothing else. */
+    fun facts(): String = buildString {
+        val numbers = Resolvers.numbersAllowed(s)
+        appendLine(if (numbers) "Numbers: exact (confirmed by a teacher, or drawn from an equation); they may be spoken exactly as written below."
+                   else "Numbers: NOT confirmed by a teacher. Never say any number; give positions in words only.")
+        appendLine("Graph title: ${s.title?.text ?: "a graph from a photo"}")
+        val glass = Resolvers.Glass(live.plotWmm, live.plotHmm, AppGraph.cfg.radiiMm[0])
+        listOf(Intent.DESCRIBE, Intent.HOW_MANY_PEAKS, Intent.WHERE_PEAK, Intent.WHERE_TROUGH, Intent.WHERE_CROSS_X).forEach { i ->
+            val a = Resolvers.answer(i, s, null)
+            appendLine("${Phrases.label(i).en}: ${a.en}")
+        }
+        val fx = engine.answerXN
+        if (!fx.isNaN()) {
+            listOf(Intent.WHERE_AM_I, Intent.SLOPE_HERE, Intent.VALUE_HERE).forEach { i ->
+                appendLine("${Phrases.label(i).en} (at the finger): ${Resolvers.answer(i, s, fx, engine.answerYN, glass).en}")
+            }
+        } else appendLine("The finger is not on the graph now.")
+        appendLine("Drawing from memory now: ${live.drawing}")
+    }
+
+    fun runCommand(c: Command) {
+        when (c) {
+            is Command.Ask -> ask(c.intent)
+            Command.GuideMe -> guideMe()
+            is Command.Explain -> vm.say(Answer(c.hi, c.en), "assistant explained")
+        }
+    }
+
+    fun answerByRules(heard: String) {
+        val c = PhraseRouter.route(heard)
+        if (c == null) {
+            vm.log("agent:rules", "no match", heard)
+            vm.say(Answer(AssistantPhrases.notUnderstood.hi, AssistantPhrases.notUnderstood.en), "question not understood")
+            return
+        }
+        vm.log("agent:rules", "chose ${commandName(c)}", heard)
+        runCommand(c)
+    }
+
+    // Filled in below, where the quiz is defined; a plain holder so the voice path can reach it.
+    val quizAloud = remember { arrayOf<(String) -> Boolean>({ false }) }
+
+    fun handleHeard(heard: String) {
+        vm.log("voice", "heard", heard)
+        if (quizAloud[0](heard)) { voiceState = VoiceState.Idle; return }
+        voiceState = VoiceState.Thinking(heard)
+        if (!app.sparsh.graph.ai.Brains.any) { voiceState = VoiceState.Idle; answerByRules(heard); return }
+        scope.launch {
+            val f = facts()
+            app.sparsh.graph.ai.Earcons.thinking(scope)
+            val got = withTimeoutOrNull(15_000) { app.sparsh.graph.ai.Brains.text(Agent.systemPrompt(), Agent.userPrompt(f, heard, history)) }
+            app.sparsh.graph.ai.Earcons.stopThinking()
+            if (live.disposed) return@launch
+            voiceState = VoiceState.Idle
+            val reply = got?.text
+            val who = "agent:" + (got?.who ?: "ai")
+            val decision = reply?.let { Agent.parse(it) }
+            when (val checked = decision?.let { Agent.check(it, f) }) {
+                is Agent.Checked.Ok -> {
+                    vm.log(who, "chose ${decision.action}", heard)
+                    history += Agent.Turn(heard, if (checked.command is Command.Explain) decision.en else "(app action ${decision.action})")
+                    while (history.size > 6) history.removeAt(0)
+                    runCommand(checked.command)
+                }
+                is Agent.Checked.Refused -> { vm.log(who, "refused by the app", checked.why); answerByRules(heard) }
+                null -> { vm.log(who, if (reply == null) "no reply in time" else "reply not understood"); answerByRules(heard) }
+            }
+        }
+    }
+
+    fun startListening() {
+        speech.stop()
+        live.cancelSweep()
+        haptic.landmark()
+        voiceState = VoiceState.Listening
+        voice.listen(
+            hindi = speech.speaksHindi,
+            onListening = { tone.blip(true) },
+            onResult = { heard ->
+                if (live.disposed) return@listen
+                voiceState = VoiceState.Idle
+                when (heard) {
+                    is VoiceInput.Heard.Text -> handleHeard(heard.text)
+                    VoiceInput.Heard.Nothing -> vm.say(Answer(AssistantPhrases.notHeard.hi, AssistantPhrases.notHeard.en), "nothing heard")
+                    is VoiceInput.Heard.NeedsFallback -> {
+                        // Usually: the phone's recogniser lacks the Hindi pack (code 13). Google's own voice window
+                        // works over the network, so the question is still heard now.
+                        vm.log("voice", "recogniser failed, code ${heard.code}; opening the voice typing window")
+                        if (voice.windowAvailable) {
+                            voiceState = VoiceState.Listening
+                            try { voiceWindow.launch(voice.windowIntent(speech.speaksHindi)) }
+                            catch (e: Exception) { voiceState = VoiceState.Idle; vm.say(Answer(AssistantPhrases.noRecogniser.hi, AssistantPhrases.noRecogniser.en), "no voice window") }
+                        } else vm.say(Answer(AssistantPhrases.noRecogniser.hi, AssistantPhrases.noRecogniser.en), "no speech recogniser")
+                    }
+                }
+            })
+    }
+
+    fun askByVoice() {
+        vm.log("user", "pressed: Ask a question")
+        if (voiceState != VoiceState.Idle) { voice.cancel(); voiceState = VoiceState.Idle; return }
+        if (live.drawing) { vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing"); return }
+        if (!voice.available) { vm.say(Answer(AssistantPhrases.noRecogniser.hi, AssistantPhrases.noRecogniser.en), "no speech recogniser"); return }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
+        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    onWindowText[0] = { heard ->
+        voiceState = VoiceState.Idle
+        if (heard == null) vm.say(Answer(AssistantPhrases.notHeard.hi, AssistantPhrases.notHeard.en), "nothing heard in the voice window")
+        else handleHeard(heard)
+    }
+    LaunchedEffect(Unit) { AppGraph.debugHeard.collect { handleHeard(it) } }
+    onMicAnswer[0] = { granted ->
+        if (granted) startListening()
+        else vm.say(Answer(AssistantPhrases.micRefused.hi, AssistantPhrases.micRefused.en), "microphone refused")
+    }
+
     /**
      * One press of a student button. With TalkBack on, its own double tap is the confirmation, so act at once.
      * With TalkBack off a blind student cannot know what a button is, so the first tap says its name and only
@@ -446,7 +637,7 @@ fun TraceScreen(vm: SessionViewModel) {
     }
     LaunchedEffect(armed, armedAt) { if (armed != null) { delay(ARM_MS); armed = null } }
 
-    BackHandler {
+    fun backPress() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastBack < ARM_MS) { live.goodbye = ScreenPhrases.graphClosed; vm.go(Screen.HOME) }
         else {
@@ -455,41 +646,85 @@ fun TraceScreen(vm: SessionViewModel) {
             speech.speak(Phrases.backAgain.hi, Phrases.backAgain.en)
         }
     }
+    BackHandler { backPress() }
+    var moreOpen by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf<QuizTask?>(null) }
+    var quizTries by remember { mutableStateOf(0) }
+    var quizStart by remember { mutableStateOf(0L) }
+    var quizDone by remember { mutableStateOf(0) }
+    var quizRight by remember { mutableStateOf(0) }
 
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
-    Row(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            // Status bar: above the surface, never over it.
+    @Composable
+    fun teacherTile() {
+        val l = Phrases.teacher
+        val shape = RoundedCornerShape(14.dp)
+        Column(
+            Modifier.size(width = 64.dp, height = 56.dp).clip(shape).border(2.dp, Line, shape)
+                .testTag("btn_teacher")
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = "open the teacher menu",
+                    onLongClick = {
+                        vm.log("teacher", "asked for the teacher menu")
+                        if (SystemClock.elapsedRealtime() < vm.gateClosedUntil) {
+                            vm.say(Answer(ScreenPhrases.teacherGateWait.hi, ScreenPhrases.teacherGateWait.en), "teacher check is waiting")
+                        } else {
+                            gate = TeacherGate.next()
+                            vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
+                        }
+                    },
+                    // The hint does not say how the menu opens: that is written on the button, for a person who can see it.
+                    onClick = { vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint") })
+                .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Glyph(GlyphKind.TEACHER, Chalk, 22.dp)
+            Text("Hold", fontSize = 12.sp, lineHeight = 12.sp, color = Dust, modifier = Modifier.clearAndSetSemantics { })
+        }
+    }
+
+    @Composable
+    fun graphArea(m: Modifier) {
+        Column(m.padding(start = 8.dp, end = 8.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Top bar: the way back, what this graph is and whether numbers may be spoken, and the teacher's way in.
             Row(
-                Modifier.fillMaxWidth().height(26.dp).padding(horizontal = 6.dp)
-                    .semantics { isTraversalGroup = true; traversalIndex = 2f },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val chip = when {
-                    drawMode -> "Drawing: one stroke, left to right"
-                    s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
-                    else -> "Shape only, no numbers: ${reason.en}"
+                Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 2f },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconTile(GlyphKind.BACK, if (phoneSpeaksHindi()) "वापस" else "Back", tag = "btn_back") { backPress() }
+                Column(Modifier.weight(1f)) {
+                    Text(s.title?.text ?: "Your graph", fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, color = Chalk,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val chip = when {
+                        drawMode -> "Drawing: one stroke, left to right"
+                        s.state == SceneState.VERIFIED && s.frame.xAxis?.confirmedBy == app.sparsh.graph.core.scene.Source.SYNTHETIC -> "Exact numbers from the equation"
+                        s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
+                        reason == app.sparsh.graph.core.gate.GateReason.PRACTICE_SHAPE -> "Practice graph"
+                        else -> "Shape only, no numbers: ${reason.en}"
+                    }
+                    val chipColor = if (drawMode) Sun else if (s.state == SceneState.VERIFIED) Sky else Dust
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(chipColor).clearAndSetSemantics { })
+                        Text(chip, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = chipColor, modifier = Modifier.testTag("chip_state"))
+                    }
                 }
-                Text(
-                    chip, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (drawMode) Warn else if (s.state == SceneState.VERIFIED) Sky else Sun,
-                    modifier = Modifier.weight(1f).testTag("chip_state"))
-                speechProblem?.let {
-                    Text(it, fontSize = 12.sp, color = Warn, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
-                }
+                Text(arrow ?: "", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Sun, modifier = Modifier.clearAndSetSemantics { })
                 result?.takeIf { it.complete && !drawMode }?.let {
-                    Text("Draw-back score: ${it.score} of 100", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Sun, maxLines = 1,
-                        modifier = Modifier.testTag("chip_score"))
+                    Text("Draw-back score ${it.score}/100", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = OnBright, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Sun).padding(horizontal = 8.dp, vertical = 4.dp).testTag("chip_score"))
                 }
-                if (Flags.PRESENTER_CHIPS) PresenterChip()
-                Text(arrow ?: "", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Sun,
-                    modifier = Modifier.clearAndSetSemantics { })
+                teacherTile()
+            }
+            speechProblem?.let {
+                Text(it, fontSize = 13.sp, color = Warn, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
             }
 
             Box(
                 // Clipped: a View that fills its canvas would otherwise paint over the bars above and below it.
-                Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("trace_surface")
+                Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(1.dp, LineQuiet, RoundedCornerShape(16.dp))
+                    .clipToBounds().testTag("trace_surface")
                     .semantics { isTraversalGroup = true; traversalIndex = 0f }) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -518,126 +753,235 @@ fun TraceScreen(vm: SessionViewModel) {
                         v.showCurve = !drawMode
                         v.setStroke(stroke)
                     })
+                if (Flags.PRESENTER_CHIPS) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { PresenterChip() }
             }
 
-            // What the app last said, for a sighted helper. Fixed height so the surface never resizes.
-            Box(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
-                if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
-                    Text(
-                        if (speech.speaksHindi) "${sp.hi}  |  ${sp.en}" else sp.en,
-                        fontSize = 12.sp, lineHeight = 15.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clearAndSetSemantics { })   // the app already speaks this sentence
+            // The caption: what was asked and what the app said, for a sighted helper. Fixed height so the graph never resizes.
+            Row(
+                Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 12.dp)
+                    .clearAndSetSemantics { },   // the app already speaks this sentence
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val vs = voiceState
+                if (vs != VoiceState.Idle) {
+                    Glyph(GlyphKind.MIC, Chalk, 22.dp)
+                    Text(if (vs is VoiceState.Thinking) "\u201C${vs.heard}\u201D  thinking..." else "Listening... ask your question now",
+                        fontSize = 15.sp, lineHeight = 19.sp, color = Chalk, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                } else if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
+                    Column(Modifier.weight(1f)) {
+                        if (speech.speaksHindi) Text(sp.hi, fontSize = 16.sp, lineHeight = 20.sp, color = Chalk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(sp.en, fontSize = if (speech.speaksHindi) 13.sp else 16.sp, lineHeight = 18.sp,
+                            color = if (speech.speaksHindi) Dust else Chalk, maxLines = if (speech.speaksHindi) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
+    }
 
-        Spacer(Modifier.width(12.dp))   // a dead band, so a finger leaving the graph does not land on a button
+    @Composable
+    fun q(intent: Intent, m: Modifier, glyph: GlyphKind? = null, closeSheet: Boolean = false) {
+        val l = Phrases.label(intent)
+        val tag = "btn_" + intent.name
+        TwoLineButton(l.en, l.hi, m, danger = intent == Intent.STOP, armed = armed == tag, tag = tag, glyph = glyph) {
+            press(tag, l, immediate = intent == Intent.STOP) { if (closeSheet) moreOpen = false; ask(intent) }
+        }
+    }
 
+    // The five buttons that never move. Everything else is one press away in "More questions".
+    @Composable
+    fun stopButton(m: Modifier) = q(Intent.STOP, m, GlyphKind.STOP)
+    @Composable
+    fun askButton(m: Modifier) {
+        val l = when (voiceState) {
+            VoiceState.Idle -> AssistantPhrases.askButton
+            VoiceState.Listening -> AssistantPhrases.listeningButton
+            is VoiceState.Thinking -> AssistantPhrases.thinkingButton
+        }
+        TwoLineButton(l.en, l.hi, m, strong = true, armed = armed == "btn_ask", tag = "btn_ask", glyph = GlyphKind.MIC) {
+            press("btn_ask", AssistantPhrases.askButton, immediate = voiceState != VoiceState.Idle) { askByVoice() }
+        }
+    }
+    @Composable
+    fun guideButton(m: Modifier) {
+        val l = Phrases.guideMe
+        TwoLineButton(l.en, l.hi, m, enabled = Flags.GUIDED_TRACE, armed = armed == "btn_guide_me", tag = "btn_guide_me", glyph = GlyphKind.GUIDE) {
+            press("btn_guide_me", l, immediate = false) { vm.log("user", "pressed: Guide me"); guideMe() }
+        }
+    }
+    // ---- Quiz me: practice and assessment on this graph, checked by the app's own rules, logged for the teacher. ----
+    fun quizTasks(): List<QuizTask> = listOfNotNull(
+        // First, answered aloud: counting makes the student feel the whole graph before finding single points.
+        QuizTask("number of peaks", "शिखरों की संख्या", Pt(0f, 0f), count = s.elements.count { it is app.sparsh.graph.core.scene.PointEl && it.role == app.sparsh.graph.core.scene.PointRole.PEAK }),
+        Resolvers.extremePoint(s, highest = true)?.let { QuizTask("highest point", "सबसे ऊँचा बिंदु", it) },
+        Resolvers.extremePoint(s, highest = false)?.let { QuizTask("lowest point", "सबसे नीचा बिंदु", it) })
+
+    fun askQuiz(t: QuizTask) {
+        quiz = t; quizTries = 0; quizStart = SystemClock.elapsedRealtime()
+        if (t.count != null) {
+            vm.say(Answer("इस ग्राफ़ में कितने शिखर हैं? पूरा छूकर देखिए, फिर सवाल पूछिए दबाकर संख्या बोलिए।",
+                "How many peaks does this graph have? Feel all of it, then press Ask a question and say the number."), "quiz: count peaks")
+            return
+        }
+        vm.say(Answer("${t.hi} ढूँढिए। उँगली से रेखा पर चलिए, वहाँ रुकिए, फिर यही है दबाइए।",
+            "Find the ${t.en}. Trace the line, rest your finger there, then press This is it."), "quiz: ${t.en}")
+    }
+
+    fun startQuiz() {
+        quizDone = 0; quizRight = 0
+        quizTasks().firstOrNull()?.let { askQuiz(it) } ?: vm.say(Answer("इस ग्राफ़ पर क्विज़ नहीं बन सका।", "No quiz for this graph."), "quiz: none")
+    }
+
+    /** A spoken answer to a counting question. True when it was one. */
+    fun answerQuizAloud(heard: String): Boolean {
+        val t = quiz ?: return false
+        val want = t.count ?: return false
+        val said = app.sparsh.graph.core.qa.SpokenNumber.parse(heard)
+        if (said == null) { vm.say(Answer("संख्या बोलिए, जैसे दो।", "Say a number, like two."), "quiz: no number"); return true }
+        quizTries++
+        val secs = ((SystemClock.elapsedRealtime() - quizStart) / 1000).toInt()
+        val right = said == want
+        if (right || quizTries >= 3) {
+            app.sparsh.graph.ProgressStore.add(s.title?.text ?: "Graph from a photo", t.en, right, secs, quizTries)
+            vm.log("quiz", "${t.en}: ${if (right) "right" else "wrong"} (said $said, is $want)", "tries $quizTries, $secs s")
+            quizDone++; if (right) quizRight++
+            if (right) app.sparsh.graph.trace.HapticWords.correct(context.getSystemService(android.os.Vibrator::class.java))
+            quiz = null
+            val lead = if (right) Answer("सही! $want शिखर।", "Right! $want peaks.") else Answer("इसमें $want शिखर हैं।", "It has $want peaks.")
+            val next = quizTasks().getOrNull(quizDone)
+            if (next != null) { vm.say(lead, "quiz: next"); scope.launch { delay(2500); askQuiz(next) } }
+            else vm.say(Answer("${lead.hi} क्विज़ पूरा: $quizDone में से $quizRight सही।", "${lead.en} Quiz done: $quizRight of $quizDone right."), "quiz: done")
+        } else vm.say(Answer("फिर से गिनिए।", "Count again, from left to right."), "quiz: try again")
+        return true
+    }
+
+    quizAloud[0] = { answerQuizAloud(it) }
+
+    fun answerQuiz() {
+        val t = quiz ?: return
+        if (t.count != null) { vm.say(Answer("इसका जवाब बोलकर दीजिए: सवाल पूछिए दबाइए।", "Answer this one aloud: press Ask a question."), "quiz: answer aloud"); return }
+        val x = engine.answerXN
+        if (x.isNaN()) { vm.say(Answer("पहले उँगली रेखा पर रखिए।", "First rest your finger on the line."), "quiz: no finger"); return }
+        quizTries++
+        val secs = ((SystemClock.elapsedRealtime() - quizStart) / 1000).toInt()
+        val right = kotlin.math.abs(x - t.at.x) <= 0.07f
+        val title = s.title?.text ?: "Graph from a photo"
+        if (right || quizTries >= 3) {
+            app.sparsh.graph.ProgressStore.add(title, t.en, right, secs, quizTries)
+            vm.log("quiz", "${t.en}: ${if (right) "found" else "not found"}", "tries $quizTries, $secs s")
+            quizDone++; if (right) quizRight++
+            if (right) app.sparsh.graph.trace.HapticWords.correct(context.getSystemService(android.os.Vibrator::class.java))
+            val next = quizTasks().getOrNull(quizDone)
+            val lead = if (right) Answer("सही! यही ${t.hi} है। $secs सेकंड।", "Right! That is the ${t.en}. $secs seconds.")
+                       else Answer("${t.hi} ${if (t.at.x > x) "दाईं" else "बाईं"} ओर था।", "The ${t.en} was further to the ${if (t.at.x > x) "right" else "left"}.")
+            if (next != null) { vm.say(lead, "quiz: next"); scope.launch { delay(2500); askQuiz(next) } }
+            else {
+                quiz = null
+                vm.say(Answer("${lead.hi} क्विज़ पूरा: ${quizDone} में से ${quizRight} सही।", "${lead.en} Quiz done: $quizRight of $quizDone right."), "quiz: done")
+            }
+        } else {
+            val dir = if (t.at.x > x) Answer("थोड़ा दाएँ। फिर कोशिश कीजिए।", "Not yet. Try further right.") else Answer("थोड़ा बाएँ। फिर कोशिश कीजिए।", "Not yet. Try further left.")
+            vm.say(dir, "quiz: try again")
+        }
+    }
+
+    @Composable
+    fun describeOrStopDrawing(m: Modifier) {
+        if (quiz != null && !drawMode) {
+            TwoLineButton("This is it", "यही है", m, strong = true, armed = armed == "btn_quiz_answer", tag = "btn_quiz_answer", glyph = GlyphKind.GUIDE) {
+                press("btn_quiz_answer", Said("यही है", "This is it"), immediate = false) { answerQuiz() }
+            }
+            return
+        }
+        if (drawMode) {
+            // Always on the dock while drawing, so there is always a way out.
+            val l = Phrases.stopDrawing
+            TwoLineButton(l.en, l.hi, m, armed = armed == "btn_stop_drawing", tag = "btn_stop_drawing", glyph = GlyphKind.STOP) {
+                press("btn_stop_drawing", l, immediate = false) {
+                    leaveDraw()
+                    vm.say(Answer(ScreenPhrases.drawingStopped.hi, ScreenPhrases.drawingStopped.en), "drawing stopped")
+                }
+            }
+        } else q(Intent.DESCRIBE, m, GlyphKind.DESCRIBE)
+    }
+    @Composable
+    fun moreButton(m: Modifier) {
+        val l = Phrases.more
+        TwoLineButton(l.en, l.hi, m, armed = armed == "btn_more", tag = "btn_more", glyph = GlyphKind.MORE) {
+            press("btn_more", l, immediate = false) {
+                moreOpen = true
+                // Said aloud, or opening the list sounds exactly like a missed tap.
+                vm.say(Answer(MorePhrases.opened.hi, MorePhrases.opened.en), "opened more questions")
+            }
+        }
+    }
+
+    @Composable
+    fun dock(m: Modifier) {
         Column(
-            Modifier.width(284.dp).fillMaxHeight().background(Ink).padding(vertical = 6.dp).padding(end = 6.dp)
-                .semantics { isTraversalGroup = true; traversalIndex = 1f },
+            m.padding(horizontal = 8.dp, vertical = 6.dp).semantics { isTraversalGroup = true; traversalIndex = 1f },
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
-            @Composable
-            fun row(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) {
+            if (portrait) {
+                Row(Modifier.fillMaxWidth().weight(1.15f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stopButton(Modifier.weight(1f).fillMaxHeight()); askButton(Modifier.weight(1.5f).fillMaxHeight()); guideButton(Modifier.weight(1f).fillMaxHeight())
+                }
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    a(Modifier.weight(1f).fillMaxHeight()); b(Modifier.weight(1f).fillMaxHeight())
+                    describeOrStopDrawing(Modifier.weight(1f).fillMaxHeight()); moreButton(Modifier.weight(1f).fillMaxHeight())
                 }
-            }
-            @Composable
-            fun q(intent: Intent, m: Modifier, strong: Boolean = false, enabled: Boolean = true) {
-                val l = Phrases.label(intent)
-                val tag = "btn_" + intent.name
-                TwoLineButton(l.en, l.hi, m, enabled = enabled, strong = strong, armed = armed == tag, tag = tag) {
-                    press(tag, l, immediate = intent == Intent.STOP) { ask(intent) }
-                }
-            }
-
-            // Row 1 is the same on both pages: Stop always in the same corner, and the teacher's way out.
-            row(
-                { q(Intent.STOP, it, strong = true) },
-                { m ->
-                    val l = Phrases.teacher
-                    Box(
-                        m.clip(RoundedCornerShape(10.dp)).background(Panel)
-                            .testTag("btn_teacher")
-                            .combinedClickable(
-                                role = Role.Button,
-                                onLongClickLabel = "open the teacher menu",
-                                onLongClick = {
-                                    vm.log("teacher", "asked for the teacher menu")
-                                    if (SystemClock.elapsedRealtime() < vm.gateClosedUntil) {
-                                        vm.say(Answer(ScreenPhrases.teacherGateWait.hi, ScreenPhrases.teacherGateWait.en), "teacher check is waiting")
-                                    } else {
-                                        gate = TeacherGate.next()
-                                        vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
-                                    }
-                                },
-                                // The hint does not say how the menu opens: that is written on the button, for a person who can see it.
-                                onClick = { vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint") })
-                            .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
-                        contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
-                            Text(l.en, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            Text("hold to open", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White, textAlign = TextAlign.Center)
-                        }
-                    }
-                })
-            if (page == 0) {
-                row({ q(Intent.PLAY_SWEEP, it) }, { q(Intent.DESCRIBE, it) })
-                row({ q(Intent.WHERE_PEAK, it) }, { q(Intent.WHERE_TROUGH, it) })
-                row(
-                    { q(Intent.WHERE_AM_I, it) },
-                    { m ->
-                        val l = Phrases.guideMe
-                        TwoLineButton(
-                            l.en, l.hi, m,
-                            enabled = Flags.GUIDED_TRACE, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
-                            press("btn_guide_me", l, immediate = false) {
-                                vm.log("user", "pressed: Guide me")
-                                live.quietUntilLift = false
-                                live.cancelSweep()
-                                if (live.drawing) {
-                                    // Spoken, not greyed out: a disabled button is silent, and silence reads as a missed tap.
-                                    vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
-                                    return@press
-                                }
-                                guideOn = true
-                                vm.say(Answer(Phrases.guideStart.hi, Phrases.guideStart.en), "guide to the start")
-                                armGuide(findStart = true)
-                            }
-                        }
-                    })
             } else {
-                row({ q(Intent.WHERE_CROSS_X, it) }, { q(Intent.HOW_MANY_PEAKS, it) })
-                row({ q(Intent.SLOPE_HERE, it) }, { q(Intent.VALUE_HERE, it) })
-                row({ q(Intent.GUIDE_PEAK, it) }, { m -> Spacer(m) })
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stopButton(Modifier.weight(1f).fillMaxHeight()); guideButton(Modifier.weight(1f).fillMaxHeight())
+                }
+                askButton(Modifier.fillMaxWidth().weight(1.25f))
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    describeOrStopDrawing(Modifier.weight(1f).fillMaxHeight()); moreButton(Modifier.weight(1f).fillMaxHeight())
+                }
             }
-            row(
-                { m ->
-                    if (drawMode) {
-                        // On both pages, so there is always a way out of drawing.
-                        val l = Phrases.stopDrawing
-                        TwoLineButton(l.en, l.hi, m, armed = armed == "btn_stop_drawing", tag = "btn_stop_drawing") {
-                            press("btn_stop_drawing", l, immediate = false) {
-                                leaveDraw()
-                                vm.say(Answer(ScreenPhrases.drawingStopped.hi, ScreenPhrases.drawingStopped.en), "drawing stopped")
-                            }
-                        }
-                    } else if (page != 0) Spacer(m)
-                    else q(Intent.DRAW_BACK, m)
-                },
-                { m ->
-                    val l = if (page == 0) Phrases.more else Phrases.firstPage
-                    TwoLineButton(l.en, l.hi, m, armed = armed == "btn_more", tag = "btn_more") {
-                        press("btn_more", l, immediate = false) {
-                            page = 1 - page
-                            // Said aloud, or a page change sounds exactly like a missed tap.
-                            val now = if (page == 0) ScreenPhrases.firstPage else ScreenPhrases.secondPage
-                            vm.say(Answer(now.hi, now.en), "changed page")
-                        }
+        }
+    }
+
+    if (portrait) {
+        Column(Modifier.fillMaxSize()) {
+            graphArea(Modifier.fillMaxWidth().weight(1f))
+            Spacer(Modifier.height(10.dp))   // a dead band, so a finger leaving the graph does not land on a button
+            dock(Modifier.fillMaxWidth().height(232.dp))
+        }
+    } else {
+        Row(Modifier.fillMaxSize()) {
+            graphArea(Modifier.weight(1f).fillMaxHeight())
+            Spacer(Modifier.width(10.dp))   // a dead band, so a finger leaving the graph does not land on a button
+            dock(Modifier.width(300.dp).fillMaxHeight())
+        }
+    }
+
+    // "More questions": the rest of the questions, grouped by what they are about, in one list that never pages.
+    if (moreOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { moreOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Ink, contentColor = Chalk, scrimColor = Color(0xCC000000),
+            dragHandle = { Box(Modifier.padding(top = 10.dp).size(width = 48.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Dust)) }) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                @Composable
+                fun pair(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) {
+                    Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        a(Modifier.weight(1f).fillMaxHeight()); b(Modifier.weight(1f).fillMaxHeight())
                     }
-                })
+                }
+                Section(L("Points on the graph", "ग्राफ़ के बिंदु"), "")
+                pair({ q(Intent.WHERE_PEAK, it, closeSheet = true) }, { q(Intent.WHERE_TROUGH, it, closeSheet = true) })
+                pair({ q(Intent.WHERE_CROSS_X, it, closeSheet = true) }, { q(Intent.HOW_MANY_PEAKS, it, closeSheet = true) })
+                Section(L("Under your finger", "उँगली के नीचे"), "")
+                pair({ q(Intent.WHERE_AM_I, it, closeSheet = true) }, { q(Intent.SLOPE_HERE, it, closeSheet = true) })
+                pair({ q(Intent.VALUE_HERE, it, closeSheet = true) }, { q(Intent.GUIDE_PEAK, it, closeSheet = true) })
+                Section(L("Practice", "अभ्यास"), "")
+                pair({ q(Intent.PLAY_SWEEP, it, GlyphKind.PLAY, closeSheet = true) }, { m -> if (drawMode) Spacer(m) else q(Intent.DRAW_BACK, m, closeSheet = true) })
+                pair({ m ->
+                    TwoLineButton("Quiz me", "क्विज़", m, strong = true, armed = armed == "btn_quiz", tag = "btn_quiz", glyph = GlyphKind.LEARN) {
+                        press("btn_quiz", Said("क्विज़", "Quiz me"), immediate = false) { moreOpen = false; startQuiz() }
+                    }
+                }, { m -> Spacer(m) })
+            }
         }
     }
 
@@ -650,6 +994,7 @@ fun TraceScreen(vm: SessionViewModel) {
             if (gate === g) { gate = null; vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher check timed out") }
         }
         AlertDialog(
+            containerColor = Panel, titleContentColor = Chalk, textContentColor = Chalk,
             onDismissRequest = { gate = null },
             confirmButton = {},
             title = { Text("Teacher check") },
@@ -663,7 +1008,7 @@ fun TraceScreen(vm: SessionViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         g.choices.forEachIndexed { i, n ->
                             Box(
-                                Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(Panel)
+                                Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(14.dp)).background(Ink).border(1.5.dp, Line, RoundedCornerShape(14.dp))
                                     .testTag("gate_choice_$i")
                                     .clickable(role = Role.Button) {
                                         val done = g.after(n)
@@ -685,7 +1030,7 @@ fun TraceScreen(vm: SessionViewModel) {
                                     }
                                     .clearAndSetSemantics { contentDescription = "Choice ${i + 1} of 3"; set(GateTargetKey, n) },
                                 contentAlignment = Alignment.Center) {
-                                Text(n.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(n.toString(), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Chalk)
                             }
                         }
                     }
@@ -700,6 +1045,7 @@ fun TraceScreen(vm: SessionViewModel) {
             vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher menu timed out")
         }
         AlertDialog(
+            containerColor = Panel, titleContentColor = Chalk, textContentColor = Chalk,
             onDismissRequest = { teacherMenu = false },
             confirmButton = {},
             title = { Text("Teacher menu") },
@@ -724,3 +1070,43 @@ fun TraceScreen(vm: SessionViewModel) {
             })
     }
 }
+
+/** Where the voice assistant is: waiting, listening, or waiting for the AI's choice. */
+private sealed interface VoiceState {
+    data object Idle : VoiceState
+    data object Listening : VoiceState
+    data class Thinking(val heard: String) : VoiceState
+}
+
+private fun commandName(c: Command): String = when (c) {
+    is Command.Ask -> c.intent.name
+    Command.GuideMe -> "GUIDE_ME"
+    is Command.Explain -> "EXPLAIN"
+}
+
+/** What the voice assistant says and shows. Hindi to be checked by a native speaker, like the rest of Phrases. */
+private object AssistantPhrases {
+    val askButton = Said("सवाल पूछिए", "Ask a question")
+    val listeningButton = Said("सुन रहा हूँ… रोकने के लिए दबाइए", "Listening... press to cancel")
+    val thinkingButton = Said("सोच रहा हूँ…", "Thinking...")
+    val notHeard = Said("कुछ सुनाई नहीं दिया। फिर से पूछिए।", "I did not hear anything. Please ask again.")
+    val notUnderstood = Said(
+        "मैं समझ नहीं पाया। पूछिए: सबसे ऊँचा बिंदु कहाँ है, या ग्राफ़ का वर्णन कीजिए।",
+        "I did not understand. Try: where is the highest point, or describe the graph.")
+    val micRefused = Said("माइक्रोफ़ोन की अनुमति नहीं है। बटन से पूछिए।", "The microphone is not allowed. Please use the buttons.")
+    val noRecogniser = Said("इस फ़ोन पर बोलकर पूछने की सुविधा नहीं है। बटन से पूछिए।", "This phone cannot recognise speech. Please use the buttons.")
+}
+
+/** "Learn to trace": the lesson spoken when the practice line opens. Hindi to be checked by a native speaker. */
+private object LearnPhrases {
+    val lesson = Said(
+        "चलिए, ग्राफ़ को छूकर समझना सीखते हैं। यह एक सीधी रेखा है जो बाएँ से दाएँ ऊपर जाती है। एक उँगली स्क्रीन पर रखिए और धीरे-धीरे चलाइए। रेखा पर होने पर फ़ोन ज़ोर से काँपेगा। रेखा जितनी ऊँची, आवाज़ उतनी ऊँची। रेखा छूट जाए तो मैं ऊपर, नीचे, बाएँ या दाएँ बताऊँगा। बाएँ सिरे से शुरू करने के लिए रास्ता बताइए दबाइए।",
+        "Let's learn to feel a graph. This is a straight line that rises from left to right. Put one finger on the screen and move it slowly. On the line, the phone vibrates strongly. The higher the line, the higher the sound. If you lose the line, I will say up, down, left or right. Press Guide me to start from the left end.")
+}
+
+private object MorePhrases {
+    val opened = Said("और प्रश्न खुल गए। बंद करने के लिए पीछे जाइए।", "More questions are open. Go back to close them.")
+}
+
+/** One quiz task on a graph: a place to find, where it really is. */
+private data class QuizTask(val en: String, val hi: String, val at: Pt, val count: Int? = null)
