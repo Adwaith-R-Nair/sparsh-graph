@@ -142,6 +142,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** What the live camera is taking a photo for: a graph or diagram ("feel"), or a page for Lens ("read"). */
     var cameraFor = "feel"
+    /** Open the live camera ready to find a thing ("Find something" on the home screen). */
+    var liveFind = false
     /** A page photographed by the live camera for Lens, waiting to be read. */
     val lensPhoto = kotlinx.coroutines.flow.MutableStateFlow<Bitmap?>(null)
 

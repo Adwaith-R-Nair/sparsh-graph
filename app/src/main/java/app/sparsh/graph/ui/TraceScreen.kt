@@ -699,6 +699,7 @@ fun TraceScreen(vm: SessionViewModel) {
                         drawMode -> "Drawing: one stroke, left to right"
                         s.state == SceneState.VERIFIED && s.frame.xAxis?.confirmedBy == app.sparsh.graph.core.scene.Source.SYNTHETIC -> "Exact numbers from the equation"
                         s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
+                        reason == app.sparsh.graph.core.gate.GateReason.PRACTICE_SHAPE -> "Practice graph"
                         else -> "Shape only, no numbers: ${reason.en}"
                     }
                     val chipColor = if (drawMode) Sun else if (s.state == SceneState.VERIFIED) Sky else Dust

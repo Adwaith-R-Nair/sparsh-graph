@@ -63,6 +63,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import app.sparsh.graph.core.aim.LiveNarrator
 import app.sparsh.graph.core.ai.Lens
 import app.sparsh.graph.core.aim.Finder
+import app.sparsh.graph.core.aim.TrackLock
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.objects.ObjectDetection
+import com.google.mlkit.vision.objects.ObjectDetector
+import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
 import app.sparsh.graph.trace.HapticWords
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -96,6 +101,11 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     // Finding a thing ("charger"): null when not finding.
     var finding by remember { mutableStateOf<String?>(null) }
     val vib = remember { context.getSystemService(Vibrator::class.java) }
+    // While finding: the phone's object tracker (many frames a second, offline) follows the box the AI picked out.
+    val tracking = remember { AtomicBoolean(false) }
+    val lock = remember { TrackLock() }
+    val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.STREAM_MODE).enableMultipleObjects().build()) }
+    val guide = remember { object { var wasFound = false; var lastCue: Finder.Cue? = null; var lastSaid = 0L; var lastPulse = 0L; var misses = 0; var tracked = 0L } }
     val analysisExec = remember { Executors.newSingleThreadExecutor() }
     val narrator = remember { LiveNarrator() }
     val said = remember { ArrayList<String>() }
@@ -186,44 +196,60 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     suspend fun nextPicture(): Bitmap = suspendCancellableCoroutine { cont -> picture { if (cont.isActive) cont.resume(it) } }
 
     var findAsker: app.sparsh.graph.ai.VoiceAsker? = null
-    // Find a thing: look about once a second while the user sweeps the phone, and guide with one word at a time.
+    // Say where the thing is: one short word when the direction changes, a pulse that quickens as the aim centres.
+    fun guideTo(spot: Finder.Spot, name: String) {
+        val now = SystemClock.elapsedRealtime()
+        val cue = Finder.cue(spot, guide.wasFound)
+        val lost = cue == Finder.Cue.NOT_YET && guide.lastCue != null && guide.lastCue != Finder.Cue.NOT_YET
+        guide.wasFound = spot.found
+        val changed = cue != guide.lastCue
+        if ((changed && now - guide.lastSaid > 700) || now - guide.lastSaid > 6000) {
+            val (h, e) = if (lost) ("खो गया। धीरे वापस घुमाइए।" to "Lost it. Turn back slowly.") else Finder.words(cue, name, spot)
+            speech.speak(h, e, interrupt = true); told = if (hindi) h else e; guide.lastSaid = now
+            guide.lastCue = if (cue == Finder.Cue.FOUND) Finder.cue(spot, true) else cue
+        }
+        val near = Finder.nearness(spot)
+        if (near > 0 && now - guide.lastPulse > HapticWords.nearEveryMs(near)) { guide.lastPulse = now; HapticWords.near(vib, near) }
+    }
+
+    // Find a thing: the AI looks (about a second each) and locks the tracker onto the thing; between looks the
+    // tracker gives instant directions. When the tracker holds the thing, the AI only re-checks now and then.
     fun startFinding(thing: String) {
         val name = thing.trim().replace(Regex("(?i)^(my|the|a|an) "), "")
         finding = name; gen.n++; gen.describing = false; busy = false
+        guide.wasFound = false; guide.lastCue = null; guide.lastSaid = SystemClock.elapsedRealtime(); guide.misses = 0
+        lock.aiMissed(); tracking.set(true)
         speech.speak("$name ढूँढ रहा हूँ। धीरे-धीरे फ़ोन घुमाइए।", "Looking for the $name. Turn the phone slowly.")
         vm.log("live", "finding", name)
         scope.launch {
             launch { AppGraph.brain.warm() }
-            var wasFound = false; var lastCue: Finder.Cue? = null; var lastSaid = 0L; var misses = 0
-            delay(1200)
+            delay(900)
             while (finding == name) {
                 val bmp = nextPicture()
                 val t0 = SystemClock.elapsedRealtime()
-                val reply = withTimeoutOrNull(6_000) { app.sparsh.graph.ai.Brains.lookFast(Finder.prompt(name), bmp) { toJpegBase64(bmp, 448, 60) } }
+                val reply = withTimeoutOrNull(6_000) { app.sparsh.graph.ai.Brains.lookFast(Finder.prompt(name), bmp) { toJpegBase64(bmp, 384, 55) } }
                 if (finding != name) break
                 if (reply == null) {
                     app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> speech.speak(h, e) }
-                    finding = null; break
+                    finding = null; tracking.set(false); break
                 }
                 val spot = Finder.parse(reply) ?: continue
-                vm.log("timing", "find: look", "${SystemClock.elapsedRealtime() - t0} ms, ${if (spot.found) "x ${spot.x}, size ${spot.size}" else "not seen"}")
-                // One missed look is not "lost": the model can miss a frame while the phone moves.
-                if (!spot.found && wasFound && ++misses < 2) continue
-                if (spot.found) misses = 0
-                val cue = Finder.cue(spot, wasFound)
-                wasFound = spot.found
                 val now = SystemClock.elapsedRealtime()
-                val lost = cue == Finder.Cue.NOT_YET && lastCue != null && lastCue != Finder.Cue.NOT_YET
-                if (cue != lastCue || now - lastSaid > 6000) {
-                    val (h, e) = if (lost) ("खो गया। धीरे घुमाइए।" to "Lost it. Turn back slowly.") else Finder.words(cue, name, spot)
-                    speech.speak(h, e, interrupt = true); told = if (hindi) h else e; lastSaid = now
-                }
-                lastCue = if (cue == Finder.Cue.FOUND) Finder.cue(spot, true) else cue
-                Finder.nearness(spot).takeIf { it > 0 }?.let { HapticWords.near(vib, it) }
+                val locked = if (spot.found) lock.aiSaw(spot.x, spot.y, now) else { if (++guide.misses >= 2) lock.aiMissed(); false }
+                if (spot.found) guide.misses = 0
+                vm.log("timing", "find: AI look", "${now - t0} ms, ${if (spot.found) "x ${spot.x}" else "not seen"}${if (locked) ", tracker locked" else ""}")
+                // Without a lock the AI's answer guides; with one, the tracker is already guiding frame by frame.
+                if (!lock.isLocked && (spot.found || guide.misses >= 2 || !guide.wasFound)) guideTo(spot, name)
+                if (lock.isLocked) delay(2000)
             }
+            tracking.set(false)
         }
     }
-    fun stopFinding() { finding = null; speech.stop(); speech.speak("ढूँढना बंद।", "Stopped looking."); narrator.reset() }
+    fun onBoxes(boxes: List<TrackLock.Box>) {
+        val name = finding ?: return
+        lock.frame(boxes, SystemClock.elapsedRealtime())?.let { guideTo(it, name) }
+    }
+    fun stopFinding() { finding = null; paused = false; tracking.set(false); lock.aiMissed(); speech.stop(); speech.speak("ढूँढना बंद।", "Stopped looking."); narrator.reset() }
 
     // Whatever the user says, the AI works out what they want: find a thing, ask about what is in view, describe,
     // or stop; without the internet, simple word rules stand in. [fromFind]: they pressed "Find something".
@@ -257,6 +283,10 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     }
     findAsker = findAskerReal
     LaunchedEffect(Unit) { AppGraph.debugHeard.collect { t -> understand(t, fromFind = false) } }
+    // Opened from "Find something" on the home screen: ask what to find straight away.
+    LaunchedEffect(Unit) {
+        if (vm.liveFind && granted) { vm.liveFind = false; paused = true; delay(2600); speech.speak("क्या ढूँढूँ?", "What should I find?"); delay(1300); findAskerReal.ask() }
+    }
 
     fun onSig(sig: IntArray) {
         if (finding != null) return
@@ -295,6 +325,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
                                 ContextCompat.getMainExecutor(ctx).execute { if (bmp != null && then != null) then(bmp) else busy = false }
                                 return@setAnalyzer
                             }
+                            if (tracking.get()) { track(img, detector) { b -> ContextCompat.getMainExecutor(ctx).execute { onBoxes(b) } }; return@setAnalyzer }
                             val now = SystemClock.elapsedRealtime()
                             if (now - lastRun < 250) { img.close(); return@setAnalyzer }
                             lastRun = now
@@ -328,7 +359,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { speech.stop(); runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }; analysisExec.shutdown() } }
+    DisposableEffect(Unit) { onDispose { detector.close(); speech.stop(); runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }; analysisExec.shutdown() } }
 }
 
 /** A 16 x 12 grey copy of the frame, for telling whether the view has changed or the phone is moving. */
@@ -346,3 +377,20 @@ private fun signature(img: ImageProxy): IntArray {
     }
 }
 
+/** The tracker's boxes for one frame, 0-1 in the upright picture; closes the frame when done. */
+@androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
+private fun track(img: ImageProxy, detector: ObjectDetector, done: (List<TrackLock.Box>) -> Unit) {
+    val media = img.image ?: run { img.close(); return }
+    val rot = img.imageInfo.rotationDegrees
+    val w = (if (rot == 90 || rot == 270) img.height else img.width).toFloat()
+    val h = (if (rot == 90 || rot == 270) img.width else img.height).toFloat()
+    detector.process(InputImage.fromMediaImage(media, rot))
+        .addOnSuccessListener { objs ->
+            done(objs.mapNotNull { o ->
+                val id = o.trackingId ?: return@mapNotNull null
+                val b = o.boundingBox
+                TrackLock.Box(id, b.left / w, b.top / h, b.right / w, b.bottom / h)
+            })
+        }
+        .addOnCompleteListener { img.close() }
+}

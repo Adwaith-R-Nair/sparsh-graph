@@ -9,6 +9,7 @@ opencv = "4.14.0"
 mlkitText = "16.0.1"
 mlkitLabeling = "17.0.9"
 mlkitGenai = "1.0.0"
+mlkitObjects = "17.0.2"
 camerax = "1.7.0"
 coroutines = "1.11.0"
 junit = "4.13.2"
@@ -33,6 +34,7 @@ mlkit-text = { group = "com.google.mlkit", name = "text-recognition", version.re
 camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+mlkit-objects = { group = "com.google.mlkit", name = "object-detection", version.ref = "mlkitObjects" }
 mlkit-labeling = { group = "com.google.mlkit", name = "image-labeling", version.ref = "mlkitLabeling" }
 mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenai" }
 mlkit-text-devanagari = { group = "com.google.mlkit", name = "text-recognition-devanagari", version.ref = "mlkitText" }

@@ -68,9 +68,15 @@ fun SettingsScreen(vm: SessionViewModel) {
 
     @Composable
     fun choice(options: List<Pair<String, Boolean>>, tagPrefix: String, onPick: (Int) -> Unit) {
-        Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            options.forEachIndexed { i, (label, selected) ->
-                TwoLineButton(label, "", Modifier.weight(1f).fillMaxHeight(), strong = selected, tag = "${tagPrefix}_$i") { onPick(i) }
+        // Two to a row, so words like "Normal" never break across lines on a narrow phone or with large text.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            options.chunked(if (options.size > 3) 2 else options.size).forEachIndexed { r, chunk ->
+                Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    chunk.forEachIndexed { j, (label, selected) ->
+                        val i = r * (if (options.size > 3) 2 else options.size) + j
+                        TwoLineButton(label, "", Modifier.weight(1f).fillMaxHeight(), strong = selected, tag = "${tagPrefix}_$i") { onPick(i) }
+                    }
+                }
             }
         }
     }
@@ -125,7 +131,7 @@ fun SettingsScreen(vm: SessionViewModel) {
                 detail = if (tapToHear) L("On: for a person working without sight", "चालू") else L("Off: one tap acts, for a sighted presenter", "बंद"),
                 on = tapToHear, tag = "toggle_tap_to_hear") { vm.tapToHear.value = !tapToHear }
 
-            Section(L("AI on this phone", "इस फ़ोन पर AI"), OnDeviceAI.summary())
+            Section(L("AI on this phone", "इस फ़ोन पर AI"), OnDeviceAI.plainSummary(rememberHindi()))
             if (nano == OnDeviceAI.Nano.DOWNLOADABLE) row(L("Download Gemini Nano (runs offline on this phone)", "Gemini Nano डाउनलोड कीजिए"), "nano_download") {
                 scope.launch { OnDeviceAI.download() }
             }

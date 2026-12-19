@@ -96,6 +96,16 @@ object OnDeviceAI {
     }
 
     /** One line for Diagnostics and the step log. */
+    /** The same, in words for the user rather than a developer. */
+    fun plainSummary(hindi: Boolean): String = when (_nano.value) {
+        Nano.READY -> if (hindi) "यह फ़ोन बिना इंटरनेट के सवालों के जवाब दे सकता है। पढ़ना और चीज़ें पहचानना भी इसी फ़ोन पर होता है।"
+                      else "This phone can answer questions without the internet. Reading text and recognising objects also happen on the phone."
+        Nano.DOWNLOADABLE, Nano.DOWNLOADING -> if (hindi) "इस फ़ोन पर बिना इंटरनेट वाला AI डाउनलोड हो सकता है। पढ़ना और चीज़ें पहचानना पहले से इसी फ़ोन पर होता है।"
+                      else "An offline AI can be downloaded for this phone. Reading text and recognising objects already happen on the phone."
+        else -> if (hindi) "पढ़ना, चीज़ें पहचानना और ग्राफ़ इसी फ़ोन पर बिना इंटरनेट चलते हैं। सवालों के जवाब के लिए ऑनलाइन AI चाहिए।"
+                else "Reading text, recognising objects and graphs work on this phone with no internet. Answering questions needs the online AI."
+    }
+
     fun summary(): String = when (_nano.value) {
         Nano.READY -> "On-device LLM: $nanoModelName (ready). On-device vision: ML Kit labelling + text, OpenCV."
         Nano.DOWNLOADABLE -> "On-device LLM: Gemini Nano can be downloaded on this phone. On-device vision: ML Kit labelling + text, OpenCV."
