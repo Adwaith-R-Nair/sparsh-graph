@@ -114,7 +114,9 @@ An AI description tells the student what the graph says. Tracing lets the studen
 | Pitch of a continuous tone | Height of the curve at the finger's horizontal position |
 | Stereo position of the tone | Where the finger is from left to right |
 | A distinct short pattern | The finger has reached a peak or a trough |
-| A soft click | The finger has crossed an axis |
+| One long buzz | The line crosses the x axis here |
+| One short vibration | The finger has left the graph |
+| A soft click *(planned)* | The finger has crossed an axis |
 | Quickening pulses *(planned)* | The finger is getting closer to the feature it asked for. The prototype speaks directions instead |
 
 The full cue vocabulary, gestures and spoken phrases are in the [interaction design](docs/10-interaction-design.md).

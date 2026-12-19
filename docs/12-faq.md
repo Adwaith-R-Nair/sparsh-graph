@@ -58,7 +58,7 @@ Graphs with two or more curves, bar charts, pie charts, scatter plots, geometry 
 
 ### 13. Will it read out the numbers on my axes?
 
-Only when you have confirmed them. In the prototype, the phone reads the numbers near the axes and shows you its proposal on the photo. You check the four values (x at the left and right edges of the plot, y at the bottom and top), correct them if needed, and confirm. From then on the student hears numbers. Without your confirmation the student hears relative positions, such as "about a third of the way across", and can still trace the full shape. The wider plan is a second automatic reader, so that numbers could be spoken when two readers agree. That is not built.
+Only when you have confirmed them. In the prototype, the phone reads the numbers near the axes and shows you its proposal on the photo. You check four values, each at a yellow mark that sits on a number on the paper (two along x, two along y), correct them or move the marks if needed, and confirm. From then on the student hears numbers. Without your confirmation the student hears relative positions, such as "about a third of the way across", and can still trace the full shape. The wider plan is a second automatic reader, so that numbers could be spoken when two readers agree. That is not built.
 
 ### 14. How can I help it get a good result?
 

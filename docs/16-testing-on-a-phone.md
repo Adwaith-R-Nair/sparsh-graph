@@ -81,8 +81,9 @@ Then, for every check below: the check number, **pass**, **fail** or **not sure*
 | Line starts with | What it tells you |
 |---|---|
 | `Phone:` | Maker, model, Android version |
-| `Vibrator:` | Whether there is a motor, and whether it has amplitude control ("amplitude bands") or not ("pulse-rate bands") |
-| `Haptic primitives:` and `Landmark cue:` | Which short vibration effects the phone has |
+| `Vibrator:` | Whether there is a motor, and whether it has amplitude control: "yes (bands differ in strength and pulse rate)" or "no (bands differ in pulse rate only)" |
+| `Haptic primitives:` | Which short vibration effects the phone has |
+| `Cues:` | How the edge, peak, dip and axis cues are made: timed pulses on every phone |
 | `Audio out:` | The sample rate in Hz, the frames per burst, and whether the phone says it has low-latency audio |
 | `Display:` and `Display refresh:` | The screen density the app uses to turn millimetres into pixels, and the refresh rate |
 | `Event rate, last trace:` | How many finger positions per second arrived in the last trace: `touch` normally, `hover` with TalkBack on |
@@ -136,12 +137,12 @@ Write down: did the camera open, did the photo come back, was a curve found, doe
 If the app says "No camera app was found", write that down and use "Choose from gallery" with a photo taken beforehand.
 
 **Check 7. The teacher's numbers screen opens without a crash.**
-This is the check for the removed INTERNET permission. Write a few numbers along both axes of your drawing, take the photo again, and wait for the trace screen. Press and hold "Teacher", then tap "Check the numbers". The screen shows the photo with a yellow box around the plot. After "Reading the axis numbers..." one of two things happens. Either the four fields are filled in and the screen says the values were read from the photo, or it says "Not read reliably" and asks you to type the values. Both count as a pass. A crash, or a screen that stays on "Reading the axis numbers..." for more than a minute, is a fail.
+This is the check for the removed INTERNET permission. Write a few numbers along both axes of your drawing, take the photo again, and wait for the trace screen. Press and hold "Teacher", then tap "Check the numbers". The screen shows the photo with a yellow box around the plot. The screen first says "Reading the numbers on the paper...", then "Type the number written on the paper at each yellow mark". Blue rings show the numbers the app found. The four fields may all be filled in, or only those of one axis, or none. All three count as a pass. A crash, or a screen that stays on "Reading the numbers on the paper..." for more than a minute, is a fail.
 Write down: which of the two happened, whether the proposed values were right, and how long the reading took, roughly. If it crashed, follow section 10.
 
 **Check 8. Numbers are spoken only after Confirm.**
-Before confirming: tap "Back" on the numbers screen. Put a finger on the line, lift it, tap "More questions", then "Value at finger". The app must not speak any number. It should say that the numbers could not be read, and then give a rough position such as "about halfway up".
-Then press and hold "Teacher", tap "Check the numbers", type the four values (the axis value at each edge of the yellow box) and tap "Confirm these numbers". The app says "A teacher has checked the numbers." Ask "Value at finger" again. Now it should speak an x value and a y value.
+Before confirming: tap "Back" on the numbers screen. Put a finger on the line, lift it, tap "More questions", then "Value at finger". The app must not speak any number. It should say "A teacher has not checked the numbers on this graph yet.", and then give a rough position such as "about halfway up".
+Then press and hold "Teacher", tap "Check the numbers", type the four values (the number written on the paper at each of the four yellow marks; if a mark does not sit on a number, choose it in the "Move:" row and tap its place on the photo) and tap "Confirm these numbers". The app says "A teacher has checked the numbers." Ask "Value at finger" again. Now it should speak an x value and a y value.
 Write down: what was said before, what was said after, and whether the spoken values match the paper.
 
 **Check 9. Airplane mode.**
@@ -171,7 +172,7 @@ Write down: for each sentence that is wrong or unnatural, the file, the sentence
 ## 8. Touch and accessibility: checks 12 to 16
 
 **Check 12. The rescue word.**
-Open a practice shape. Trace along the line for a few seconds: the app should say nothing. Then move the finger well off the line, to where the vibration stops, and hold it still. After about a second the app should say one word: up, down, left or right (or its Hindi word). The word should point toward the line. Move back onto the line: a short high blip, and no more words. If you pressed "Stop" earlier, the rescue word is switched off until you press "Guide me" again.
+Open a practice shape. Trace along the line for a few seconds: the app should say nothing. Then move the finger well off the line, to where the vibration stops, and hold it still. After about a second the app should say one word: up, down, left or right (or its Hindi word). The word should point toward the line. Move back onto the line: a short high blip, and no more words. Now leave the line again, keep the finger down and press "Stop" with another finger: the words must stop. Lift, touch again away from the line, and the word comes back.
 Write down: was a word spoken, was it the right direction, was anything spoken while on the line.
 
 **Check 13. Guide me.**
@@ -231,7 +232,7 @@ These cover things that were built after the list in the build log was written.
 
 **Check 19. Buttons speak first.** On the home screen, make sure the switch reads "Student buttons: tap once to hear, again to use". Open a practice shape. Tap "Highest point" once: the app should speak only the button's name. Tap it again within 4 seconds: the app should answer. Tap a button once and wait 5 seconds, then tap again: it should speak the name again, not answer. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
 
-**Check 20. The teacher menu.** Tap "Teacher" once: the app says "Teacher menu. Press and hold to open." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Then press wrong numbers on purpose, twice in a row: the menu stays closed, and the next press and hold asks you to wait.
+**Check 20. The teacher menu.** Tap "Teacher" once: the app says "This button is for the teacher." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Then press wrong numbers on purpose, twice in a row: the menu stays closed, and the next press and hold asks you to wait.
 
 **Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
 

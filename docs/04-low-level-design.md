@@ -140,7 +140,7 @@ Tick reading does not start in parallel with curve extraction. It starts when a 
 
 ### Section 9: tests as built
 
-Unit tests, and screen tests that run on an emulator, exist. Golden-image tests do not exist: there are no real photos yet. In their place, 21 fast tests and a benchmark of about 600 photos run the real pipeline on drawings the test code makes itself. Counts and results are in the [build log](../BUILD_LOG.md). Latency, device and user tests have not been done. The current state is in the [test plan](06-test-plan.md).
+Unit tests, and screen tests that run on an emulator, exist. Golden-image tests do not exist: there are no real photos yet. In their place, a set of fast tests and a benchmark of about 600 photos run the real pipeline on drawings the test code makes itself. Counts and results are in the [build log](../BUILD_LOG.md). Latency, device and user tests have not been done. The current state is in the [test plan](06-test-plan.md).
 
 ## 1. Module layout (planned)
 

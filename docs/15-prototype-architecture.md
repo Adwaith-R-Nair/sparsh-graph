@@ -221,7 +221,7 @@ How the trace screen is laid out (`ui/TraceScreen.kt`):
 - The trace surface fills the left of the screen. Nothing is drawn over it. A thin status bar sits above it, and the last sentence the app spoke sits in a bar below it.
 - A panel of buttons, 284 dp wide, is on the right, after a 12 dp gap with nothing in it. The panel never scrolls. "Stop" is always in its top left corner and "Teacher" in its top right.
 - The other buttons are on two pages. The first page: "Play sound", "Describe graph", "Highest point", "Lowest point", "Where am I", "Guide me", "My turn to draw" and "More questions". The second page: "Crosses x axis", "How many peaks", "Up or down", "Value at finger", "Way to the peak" and "First questions".
-- A tap on "Teacher" only speaks "Teacher menu. Press and hold to open." A press and hold opens a sight check: find the number shown, among three, twice in a row. It does not say which round was wrong, its numbers are hidden from a screen reader, and after two failed checks the next one has to wait. Then a menu opens with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". It closes by itself after 45 seconds. This keeps a student from opening the teacher's screens by accident. It is a hurdle, not a lock: somebody who wants to get past it by luck can.
+- A tap on "Teacher" only speaks "This button is for the teacher." The words "hold to open" are printed on the button, not spoken. A press and hold opens a sight check: find the number shown, among three, twice in a row. It does not say which round was wrong, its numbers are hidden from a screen reader, and after two failed checks the next one has to wait. Then a menu opens with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". It closes by itself after 45 seconds. This keeps a student from opening the teacher's screens by accident. It is a hurdle, not a lock: somebody who wants to get past it by luck can.
 
 Tap-to-hear is a setting on the home screen, on by default (`SessionViewModel.tapToHear`). It is for a student who cannot see the buttons and has no screen reader running. When TalkBack's touch exploration is on, the app does not add its own first tap, because TalkBack already speaks a button on touch and uses it on a double tap.
 
@@ -259,7 +259,7 @@ Where the rule is enforced:
 | `Resolvers.numbersAllowed` in `core/qa/Resolvers.kt` | True only when `scene.state == VERIFIED`. Every answer that could contain an axis value asks it first |
 | `SceneInvariants.validate` | Reports a `VERIFIED` scene that does not have two teacher-confirmed axes |
 
-When numbers are not allowed, the answer gives a position in one of nine everyday bands ("near the left edge", "about a third of the way across", "about halfway up"). "Value at finger" also says first that the numbers could not be read. The trace screen shows a line of text with the reason, taken from `core/gate/GateReason.kt`: a practice shape, no axes found, too few numbers read, numbers that do not agree, or not yet confirmed.
+When numbers are not allowed, the answer gives a position in one of nine everyday bands ("near the left edge", "about a third of the way across", "about halfway up"). "Value at finger" also says first that a teacher has not checked the numbers on this graph yet. The trace screen shows a line of text with the reason, taken from `core/gate/GateReason.kt`: a practice shape, no axes found, too few numbers read, numbers that do not agree, or not yet confirmed.
 
 Tests that prove it. All but the last are in `app/src/test/java/app/sparsh/graph/core/`:
 
@@ -284,7 +284,7 @@ Two limits of the gate as built, for whoever changes it next:
 
 | Flag | On means | Off means |
 |---|---|---|
-| `GUIDED_TRACE` | Spoken finger guidance: the "Guide me" start finder, and one rescue word when the finger has been off the line for about a second. "Stop" silences the guidance until "Guide me" is pressed again | The "Guide me" button is disabled and no guidance word is spoken |
+| `GUIDED_TRACE` | Spoken finger guidance: the "Guide me" start finder, and one rescue word when the finger has been off the line for about a second. "Stop" silences the guidance for the finger that is down; the rescue word can come again at the next touch | The "Guide me" button is disabled and no guidance word is spoken |
 | `SAY_AND_SHOW` | A line of text below the trace surface shows the last sentence the app spoke, for a sighted helper | No such line |
 | `PRESENTER_CHIPS` | A short text in the status bar shows the current band, pitch and mode, for demo recordings | No such text |
 
@@ -312,7 +312,7 @@ Run all commands from the repository root. The build needs JDK 25 and Android SD
 | Kind | Where | Needs | Command |
 |---|---|---|---|
 | Unit tests (23 files) | `app/src/test/java/` | A laptop. No phone, no emulator, no OpenCV | `./gradlew :app:testDebugUnitTest` |
-| Vision tests (21) | `app/src/visionTest/kotlin/`, run by the small project in `tools/vision-check/` | A laptop. Desktop OpenCV is downloaded by Gradle | `./gradlew -p tools/vision-check test` |
+| Vision tests | `app/src/visionTest/kotlin/`, run by the small project in `tools/vision-check/` | A laptop. Desktop OpenCV is downloaded by Gradle | `./gradlew -p tools/vision-check test` |
 | Photo benchmark (about 600 drawn photos) | Same folder, `RobustnessBenchmarkTest.kt` | A laptop, a few minutes | `./gradlew -p tools/vision-check bench` |
 | Screen tests | `app/src/androidTest/` | A phone, or an emulator with `-Pemulator` | `./gradlew :app:connectedDebugAndroidTest` |
 | Lint | Whole app | A laptop | `./gradlew :app:lintDebug` |
@@ -322,7 +322,7 @@ Run all commands from the repository root. The build needs JDK 25 and Android SD
 What each kind covers:
 
 - **Unit tests** cover the checks on teacher input in `ui/TeacherScreens.kt` and everything in `core/`: curve maths, scene rules, trace mapping, the trace engine with a fake tone and a fake vibration, the guidance rules, question answers, the number gate, feature finding, chaining, line erasing and draw-back scoring. `TraceEngineTest` lives in `core/trace/` in the test tree although `TraceEngine` itself is in the `trace/` package.
-- **Vision tests** run the real `CurvePipeline` on 22 test photos that the test code draws itself (`Sketch.kt`): plain paper, ruled paper, graph paper, chalk on a dark board, a page turned 5 degrees, a curve drawn in four strokes, two curves (must be refused), axes only (must be refused), a nearly black photo (must be refused). Each run writes pictures of every stage and a `results.txt` to `tools/vision-check/build/vision-debug/`. One extraction value can be tried over the whole set with `-Dparams=`, for example `./gradlew -p tools/vision-check test -Dparams=threshC=15`.
+- **Vision tests** run the real `CurvePipeline` on test photos that the test code draws itself (`Sketch.kt`): plain paper, ruled paper, graph paper, chalk on a dark board, a page turned 5 degrees, a curve drawn in four strokes, two curves (must be refused), axes only (must be refused), a nearly black photo (must be refused), a line dropped from a peak to the x axis, a word beside the end of the curve, a tangent, a dying wave. The build log has the current count. Each run writes pictures of every stage and a `results.txt` to `tools/vision-check/build/vision-debug/`. One extraction value can be tried over the whole set with `-Dparams=`, for example `./gradlew -p tools/vision-check test -Dparams=threshC=15`.
 - These photos are computer-made drawings, not photographs. Passing means the code runs and the geometry is right. It does not mean the starting values suit real paper, real light or a real phone camera.
 - **Screen tests** drive the real app on an emulator or a phone: opening drawings and practice shapes, every question before and after a teacher confirms, the sight check, the numbers screen, touch on the trace surface, and 160 photos read in a row. They were added after 0.1.0 and have run on an emulator only. They cannot judge how vibration feels or how the voice sounds.
 - **The photo benchmark** scores the extraction on harder drawn photos: shadows, tilt, blur, glare, perspective, clutter and several pens. It counts correct curves, honest refusals and wrong curves that were accepted. The last number matters most.

@@ -22,7 +22,7 @@ The 0.1.0 prototype has a smaller language than the one planned below. This sect
 |---|---|
 | 1 One meaning per channel | Kept, with one exception by design: finger guidance is spoken, so speech also carries a direction |
 | 2 Continuous cues for shape, short cues for events | Kept |
-| 3 Speech stays out of the way | Mostly kept. While the finger is on the line the app says nothing. A finger that has been out of range of the line for about a second hears one word. "Stop" silences this until "Guide me" is pressed again |
+| 3 Speech stays out of the way | Mostly kept. While the finger is on the line the app says nothing. A finger that has been out of range of the line for about a second hears one word. "Stop" silences the guidance for the finger that is down; the rescue word can come again at the next touch |
 | 4 Nothing spoken as fact unless verified | Kept, and stricter: only a teacher's confirmation unlocks numbers. The states are `VERIFIED` and `SHAPE_ONLY`. There is no per-axis status |
 | 5 Every gesture has a second route | Changed. There are no gestures to need a second route. Every action is a button, and there are no voice commands |
 
@@ -69,7 +69,7 @@ While the app speaks, the tone drops to 0.15 of its level, so the words are easi
 | Control strip with Play, Guide, Talk, Close | Changed: a panel of buttons on the right of the screen, on two pages |
 | Leaving the surface | The system back gesture, made twice within 4 seconds. The first one gives a vibration cue and says "Go back once more to leave." The edges of the trace surface are excluded from the system back gesture, as far as Android allows. A teacher can also press and hold "Teacher" and choose "Close this graph" |
 
-How a button is used without sight. With TalkBack off, the first tap on a button only speaks its name. A second tap on the same button within 4 seconds uses it. "Stop" always acts on the first tap. With TalkBack's touch exploration on, the app adds nothing: TalkBack speaks the button on touch and uses it on a double tap. A sighted presenter can switch the first tap off on the home screen. The "Teacher" button only speaks "Teacher menu. Press and hold to open." on a tap, so a student cannot open the teacher's screens by accident.
+How a button is used without sight. With TalkBack off, the first tap on a button only speaks its name. A second tap on the same button within 4 seconds uses it. "Stop" always acts on the first tap. With TalkBack's touch exploration on, the app adds nothing: TalkBack speaks the button on touch and uses it on a double tap. A sighted presenter can switch the first tap off on the home screen. The "Teacher" button only speaks "This button is for the teacher." on a tap, so a student cannot open the teacher's screens by accident.
 
 With TalkBack on, one finger on the trace surface arrives as hover events, and the surface treats them as tracing. Its description, "Graph surface. Slide one finger slowly to feel the line.", is meant to be spoken once, on the first landing. The opening hint then adds "Move slowly. A fast swipe leaves the graph." None of this has been tried on a phone.
 

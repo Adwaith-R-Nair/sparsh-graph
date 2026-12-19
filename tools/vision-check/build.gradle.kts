@@ -33,7 +33,7 @@ tasks.withType<Test>().configureEach {
     }
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
-// The fast run: the 21 drawn cases, about half a minute.
+// The fast run: the drawn cases of CurvePipelineLaptopTest, about half a minute.
 tasks.test {
     filter { excludeTestsMatching("*RobustnessBenchmarkTest") }
 }
