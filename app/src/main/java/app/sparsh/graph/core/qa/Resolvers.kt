@@ -6,6 +6,8 @@ import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import sparsh.curve.CurveMath
 import sparsh.curve.Pt
 
@@ -15,6 +17,8 @@ import sparsh.curve.Pt
  */
 object Resolvers {
     private const val NEAR = 0.04f
+    /** A landmark this close in height to the true highest or lowest point is named in its place. */
+    private const val EXTREME_SNAP = 0.02f
 
     fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null): Answer {
         val fx = fingerXN?.takeIf { !it.isNaN() }
@@ -40,12 +44,19 @@ object Resolvers {
         scene.state == SceneState.VERIFIED &&
             scene.frame.xAxis?.confirmedBy == Source.TEACHER && scene.frame.yAxis?.confirmedBy == Source.TEACHER
 
-    /** The highest peak (or lowest trough); falls back to the highest or lowest curve point. */
+    /**
+     * The highest (or lowest) point of the whole line, ends included. A peak or trough landmark is never an
+     * end of the line, so the landmarks alone cannot answer this. When the highest peak (or lowest trough)
+     * landmark is as high (or low) as that point, within [EXTREME_SNAP], the landmark is returned instead,
+     * so the spoken place is the spot where the landmark cue is felt.
+     */
     fun extremePoint(scene: Scene, highest: Boolean): Pt? {
+        val pts = scene.curvePoints
+        val best = (if (highest) pts.maxByOrNull { it.y } else pts.minByOrNull { it.y }) ?: return null
         val role = if (highest) PointRole.PEAK else PointRole.TROUGH
         val marks = scene.landmarks.filter { it.role == role }.map { it.at }
-        val pool = marks.ifEmpty { scene.curvePoints }
-        return if (highest) pool.maxByOrNull { it.y } else pool.minByOrNull { it.y }
+        val mark = if (highest) marks.maxByOrNull { it.y } else marks.minByOrNull { it.y }
+        return if (mark != null && abs(mark.y - best.y) <= EXTREME_SNAP) mark else best
     }
 
     private fun Said.toAnswer(target: Pt? = null) = Answer(hi, en, target)
@@ -114,12 +125,18 @@ object Resolvers {
         if (fx == null) return Phrases.placeFinger.toAnswer()
         val c = scene.curves.firstOrNull { fx >= it.points.first().x - 0.005f && fx <= it.points.last().x + 0.005f }
             ?: return Phrases.noLineHere.toAnswer()
-        val h = 0.02f
-        val dy = CurveMath.yAt(c.points, fx + h) - CurveMath.yAt(c.points, fx - h)
-        return when {
+        // The piece of line under the finger: Describe.SLOPE_WINDOW wide, moved inwards at an end of the
+        // line, or the whole line when it is shorter than that. Describe.trend then gives the direction,
+        // the same rule the overview uses, so "Up or down" and "Describe graph" agree on a straight stretch.
+        val start = c.points.first().x
+        val end = c.points.last().x
+        val w = min(Describe.SLOPE_WINDOW, end - start)
+        val x0 = (fx - w / 2).coerceIn(start, max(start, end - w))
+        val dy = CurveMath.yAt(c.points, x0 + w) - CurveMath.yAt(c.points, x0)
+        return when (Describe.trend(dy, w)) {
             // "Here" means nothing to a listener: say whose position, and which way the line is read.
-            dy > 0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा ऊपर जाती है।", "At your finger, moving right, the line goes up.")
-            dy < -0.012f -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा नीचे जाती है।", "At your finger, moving right, the line goes down.")
+            1 -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा ऊपर जाती है।", "At your finger, moving right, the line goes up.")
+            -1 -> Answer("आपकी उँगली के पास, दाएँ चलने पर रेखा नीचे जाती है।", "At your finger, moving right, the line goes down.")
             else -> Answer("आपकी उँगली के पास रेखा लगभग समतल है।", "At your finger the line is about level.")
         }
     }
