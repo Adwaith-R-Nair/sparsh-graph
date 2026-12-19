@@ -25,6 +25,17 @@ class LiveNarrator(
         return d == null || diff(d, sig) > changed
     }
 
+    private var asked: IntArray? = null
+
+    /** A description of the frame [sig] has been asked for. */
+    fun asking(sig: IntArray) { asked = sig }
+
+    /**
+     * True when the camera now looks somewhere clearly different from the frame being described: what is being
+     * said (or is still on its way) is about something no longer in front, so it should stop at once.
+     */
+    fun movedAway(sig: IntArray): Boolean = asked?.let { diff(it, sig) > changed * 1.4f } == true
+
     /** The frame [sig] was described (or tried) at [nowMs]. */
     fun done(sig: IntArray, nowMs: Long) { described = sig; lastAt = nowMs }
 

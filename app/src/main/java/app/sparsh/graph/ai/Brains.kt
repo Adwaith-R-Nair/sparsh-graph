@@ -68,6 +68,22 @@ object Brains {
         return runCatching { brain.see(pic, system, question) }.getOrNull()?.also(onSentence)?.let { Reply(it, "cloud ${brain.model}") }
     }
 
+    /** A quick text answer: on-device model, else the fast cloud model. */
+    suspend fun textFast(system: String, user: String): String? {
+        OnDeviceAI.ask(system, user, timeoutMs = 3_000)?.takeIf { it.isNotBlank() }?.let { return it }
+        val brain = AppGraph.brain
+        if (!brain.active || !online()) return null
+        return runCatching { brain.chatFast(system, user) }.getOrNull()
+    }
+
+    /** A quick JSON look at a picture (finding a thing): on-device model, else the fast cloud model. */
+    suspend fun lookFast(system: String, image: Bitmap, jpeg: () -> String): String? {
+        OnDeviceAI.ask(system, "Look at the photo.", image, timeoutMs = 5_000)?.takeIf { it.isNotBlank() }?.let { return it }
+        val brain = AppGraph.brain
+        if (!brain.active || !online()) return null
+        return runCatching { brain.seeFast(jpeg(), system) }.getOrNull()
+    }
+
     /** True when some AI can answer: on the phone, or in the cloud. */
     val any: Boolean get() = OnDeviceAI.nanoReady || AppGraph.brain.active
 }

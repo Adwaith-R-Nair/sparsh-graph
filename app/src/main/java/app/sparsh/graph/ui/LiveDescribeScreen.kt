@@ -62,6 +62,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import app.sparsh.graph.core.aim.LiveNarrator
 import app.sparsh.graph.core.ai.Lens
+import app.sparsh.graph.core.aim.Finder
+import app.sparsh.graph.trace.HapticWords
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +90,12 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     var told by remember { mutableStateOf("") }
     var paused by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Which description is current: moving the camera to a new view makes the one being spoken (or still on its
+    // way) out of date, and it is dropped at once instead of describing what is no longer in front.
+    val gen = remember { object { var n = 0; var describing = false } }
+    // Finding a thing ("charger"): null when not finding.
+    var finding by remember { mutableStateOf<String?>(null) }
+    val vib = remember { context.getSystemService(Vibrator::class.java) }
     val analysisExec = remember { Executors.newSingleThreadExecutor() }
     val narrator = remember { LiveNarrator() }
     val said = remember { ArrayList<String>() }
@@ -108,12 +119,15 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     // The reply is streamed and each sentence is spoken as soon as it is whole, so the first words come quickly.
     fun describe(bmp: Bitmap, sig: IntArray?) {
         busy = true
+        val mine = ++gen.n
+        gen.describing = true
+        sig?.let { narrator.asking(it) }
         scope.launch {
             val now = SystemClock.elapsedRealtime()
             var first = true; var quiet = false
             val parts = ArrayList<String>()
             fun sentence(t: String) {
-                if (quiet || paused) return
+                if (quiet || paused || mine != gen.n || finding != null) return
                 if (first) {
                     first = false
                     // "SAME", or nearly what was said last time: say nothing for this view.
@@ -137,6 +151,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
                     t = (if (hindi) "इंटरनेट नहीं है, इसलिए कम बता पाऊँगा। " else "No internet, so I can say less. ") + t
                 sentence(t)
             }
+            if (mine != gen.n) return@launch   // the camera moved on; a newer view is being handled
             if (parts.isNotEmpty()) { said += parts.joinToString(" "); vm.log("agent:$who", "live describe", said.last()) }
             vm.log("timing", "live describe: done", "${SystemClock.elapsedRealtime() - now} ms")
             sig?.let { narrator.done(it, SystemClock.elapsedRealtime()) }
@@ -144,8 +159,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
         }
     }
 
-    val asker = app.sparsh.graph.ai.rememberVoiceAsker({ hindi }, { q ->
-        vm.log("voice", "live question", q)
+    fun answer(q: String) {
         busy = true
         picture { bmp ->
             scope.launch {
@@ -167,9 +181,92 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
                 busy = false
             }
         }
-    }) { busy = false; speech.speak("कुछ सुनाई नहीं दिया।", "I didn't hear a question.") }
+    }
+
+    suspend fun nextPicture(): Bitmap = suspendCancellableCoroutine { cont -> picture { if (cont.isActive) cont.resume(it) } }
+
+    var findAsker: app.sparsh.graph.ai.VoiceAsker? = null
+    // Find a thing: look about once a second while the user sweeps the phone, and guide with one word at a time.
+    fun startFinding(thing: String) {
+        val name = thing.trim().replace(Regex("(?i)^(my|the|a|an) "), "")
+        finding = name; gen.n++; gen.describing = false; busy = false
+        speech.speak("$name ढूँढ रहा हूँ। धीरे-धीरे फ़ोन घुमाइए।", "Looking for the $name. Turn the phone slowly.")
+        vm.log("live", "finding", name)
+        scope.launch {
+            launch { AppGraph.brain.warm() }
+            var wasFound = false; var lastCue: Finder.Cue? = null; var lastSaid = 0L; var misses = 0
+            delay(1200)
+            while (finding == name) {
+                val bmp = nextPicture()
+                val t0 = SystemClock.elapsedRealtime()
+                val reply = withTimeoutOrNull(6_000) { app.sparsh.graph.ai.Brains.lookFast(Finder.prompt(name), bmp) { toJpegBase64(bmp, 448, 60) } }
+                if (finding != name) break
+                if (reply == null) {
+                    app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> speech.speak(h, e) }
+                    finding = null; break
+                }
+                val spot = Finder.parse(reply) ?: continue
+                vm.log("timing", "find: look", "${SystemClock.elapsedRealtime() - t0} ms, ${if (spot.found) "x ${spot.x}, size ${spot.size}" else "not seen"}")
+                // One missed look is not "lost": the model can miss a frame while the phone moves.
+                if (!spot.found && wasFound && ++misses < 2) continue
+                if (spot.found) misses = 0
+                val cue = Finder.cue(spot, wasFound)
+                wasFound = spot.found
+                val now = SystemClock.elapsedRealtime()
+                val lost = cue == Finder.Cue.NOT_YET && lastCue != null && lastCue != Finder.Cue.NOT_YET
+                if (cue != lastCue || now - lastSaid > 6000) {
+                    val (h, e) = if (lost) ("खो गया। धीरे घुमाइए।" to "Lost it. Turn back slowly.") else Finder.words(cue, name, spot)
+                    speech.speak(h, e, interrupt = true); told = if (hindi) h else e; lastSaid = now
+                }
+                lastCue = if (cue == Finder.Cue.FOUND) Finder.cue(spot, true) else cue
+                Finder.nearness(spot).takeIf { it > 0 }?.let { HapticWords.near(vib, it) }
+            }
+        }
+    }
+    fun stopFinding() { finding = null; speech.stop(); speech.speak("ढूँढना बंद।", "Stopped looking."); narrator.reset() }
+
+    // Whatever the user says, the AI works out what they want: find a thing, ask about what is in view, describe,
+    // or stop; without the internet, simple word rules stand in. [fromFind]: they pressed "Find something".
+    fun understand(heard: String, fromFind: Boolean) {
+        vm.log("voice", "live heard", heard)
+        scope.launch {
+            val t0 = SystemClock.elapsedRealtime()
+            val want = withTimeoutOrNull(4_000) { app.sparsh.graph.ai.Brains.textFast(Finder.INTENT_PROMPT, heard) }?.let { Finder.want(it) }
+                ?: run {
+                    val thing = Finder.thing(heard)
+                    val findWords = Regex("(?i)find|where|search|look for|locate|ढूँढ|ढूंढ|कहाँ|कहां|dhund|kahan").containsMatchIn(heard)
+                    if (fromFind || findWords) Finder.Want("find", thing) else Finder.Want("ask", null)
+                }
+            vm.log("timing", "live: understood", "${SystemClock.elapsedRealtime() - t0} ms, ${want.action} ${want.thing ?: ""}")
+            when (want.action) {
+                "find" -> if (want.thing != null) startFinding(want.thing) else {
+                    speech.speak("क्या ढूँढूँ? जैसे, चार्जर।", "What should I find? For example, your charger."); delay(2300); findAsker?.ask()
+                }
+                "stop" -> if (finding != null) stopFinding() else { paused = true; speech.stop(); speech.speak("रोका।", "Paused.") }
+                "describe" -> { paused = false; narrator.reset(); gen.n++; busy = false; speech.speak("देख रहा हूँ।", "Looking.") }
+                else -> answer(heard)
+            }
+        }
+    }
+
+    val asker = app.sparsh.graph.ai.rememberVoiceAsker({ hindi }, { q -> understand(q, fromFind = false) }) {
+        busy = false; speech.speak("कुछ सुनाई नहीं दिया।", "I didn't hear a question.")
+    }
+    val findAskerReal = app.sparsh.graph.ai.rememberVoiceAsker({ hindi }, { thing -> understand(thing, fromFind = true) }) {
+        speech.speak("कुछ सुनाई नहीं दिया।", "I didn't hear what to find.")
+    }
+    findAsker = findAskerReal
+    LaunchedEffect(Unit) { AppGraph.debugHeard.collect { t -> understand(t, fromFind = false) } }
 
     fun onSig(sig: IntArray) {
+        if (finding != null) return
+        // The camera turned away from what is being described: stop talking about it now.
+        if (gen.describing && (busy || speech.speaking.value) && narrator.movedAway(sig)) {
+            gen.n++; gen.describing = false; busy = false
+            speech.stop(); told = ""
+            vm.log("live", "camera moved: stopped the old description")
+        }
+        if (!speech.speaking.value && !busy) gen.describing = false
         if (paused || busy || asker.listening) return
         if (narrator.onFrame(sig, SystemClock.elapsedRealtime(), busy = speech.speaking.value)) { busy = true; picture { describe(it, sig) } }
     }
@@ -217,10 +314,15 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
                     .padding(horizontal = 16.dp, vertical = 8.dp).verticalScroll(rememberScrollState()))
         }
         Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TwoLineButton("Ask about this", "इसके बारे में पूछिए", Modifier.weight(1.3f).fillMaxHeight(), strong = true, enabled = granted && !asker.listening, tag = "live_ask", glyph = GlyphKind.MIC) {
+            TwoLineButton("Ask about this", "इसके बारे में पूछिए", Modifier.weight(1.2f).fillMaxHeight(), strong = true, enabled = granted && !asker.listening && finding == null, tag = "live_ask", glyph = GlyphKind.MIC) {
                 speech.stop(); asker.ask()
             }
-            TwoLineButton(if (paused) "Resume" else "Pause", if (paused) "फिर शुरू" else "रोकिए", Modifier.weight(1f).fillMaxHeight(), tag = "live_pause", glyph = if (paused) GlyphKind.PLAY else GlyphKind.STOP) {
+            TwoLineButton(if (finding != null) "Stop finding" else "Find something", if (finding != null) "ढूँढना बंद" else "कुछ ढूँढिए", Modifier.weight(1.2f).fillMaxHeight(),
+                enabled = granted && !findAskerReal.listening, armed = finding != null, tag = "live_find", glyph = GlyphKind.GUIDE) {
+                if (finding != null) stopFinding()
+                else scope.launch { speech.speak("क्या ढूँढूँ?", "What should I find?"); delay(1300); findAskerReal.ask() }
+            }
+            if (finding == null) TwoLineButton(if (paused) "Resume" else "Pause", if (paused) "फिर शुरू" else "रोकिए", Modifier.weight(0.9f).fillMaxHeight(), tag = "live_pause", glyph = if (paused) GlyphKind.PLAY else GlyphKind.STOP) {
                 paused = !paused; speech.stop()
                 if (paused) speech.speak("रोका।", "Paused.") else { narrator.reset(); speech.speak("फिर से देख रहा हूँ।", "Looking again.") }
             }

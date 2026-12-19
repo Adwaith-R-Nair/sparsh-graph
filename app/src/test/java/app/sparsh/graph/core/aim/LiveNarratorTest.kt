@@ -33,3 +33,13 @@ class LiveNarratorTest {
     @Test fun offlineSaysWhatThePhoneKnows() =
         assertEquals("Looks like: Medicine, Paper. It says: Paracetamol 500 mg", LiveNarrator.offline(listOf("Medicine", "Paper"), "Paracetamol 500 mg", false))
 }
+
+class LiveNarratorMoveTest {
+    @Test fun turningToANewViewCountsAsMovedAway() {
+        val n = LiveNarrator()
+        val table = IntArray(192) { 120 }; val cup = IntArray(192) { if (it in 60..120) 30 else 120 }
+        n.asking(table)
+        org.junit.Assert.assertFalse(n.movedAway(IntArray(192) { 122 }))
+        org.junit.Assert.assertTrue(n.movedAway(cup))
+    }
+}

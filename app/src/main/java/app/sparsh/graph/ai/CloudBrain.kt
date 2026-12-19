@@ -90,6 +90,31 @@ class CloudBrain(context: Context) {
         full.toString()
     }
 
+    /** A short text answer from the fast model (understanding what the user said); no hidden reasoning. */
+    suspend fun chatFast(system: String, user: String, maxTokens: Int = 60): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("model", fastModel).put("temperature", 0).put("max_tokens", maxTokens)
+            .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", user)))
+        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        val c = open(body, 6_000)
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw IllegalStateException("AI service answered $code")
+        JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+    }
+
+    /** A short answer about one picture from the fast model, not streamed (for replies that are JSON). */
+    suspend fun seeFast(jpegBase64: String, system: String, maxTokens: Int = 80): String = withContext(Dispatchers.IO) {
+        val content = JSONArray().put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$jpegBase64")))
+        val body = JSONObject().put("model", fastModel).put("temperature", 0).put("max_tokens", maxTokens)
+            .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", content)))
+        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        val c = open(body, 8_000)
+        val code = c.responseCode
+        val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) throw IllegalStateException("AI service answered $code")
+        JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+    }
+
     private fun open(body: JSONObject, timeoutMs: Int): HttpURLConnection {
         val c = URL(BuildConfig.AI_BASE_URL.trimEnd('/') + "/chat/completions").openConnection() as HttpURLConnection
         c.requestMethod = "POST"
