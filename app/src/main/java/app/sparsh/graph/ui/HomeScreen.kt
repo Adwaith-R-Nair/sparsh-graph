@@ -171,6 +171,9 @@ fun HomeScreen(vm: SessionViewModel) {
             BigAction(GlyphKind.LEARN, "Learn to trace", "छूकर सीखिए", enabled = !busy, tag = "home_learn",
                 modifier = Modifier.weight(1f).fillMaxHeight()) { vm.learnToTrace() }
         }
+        // Point the phone and hear what is in front: a medicine strip, a sign, a room. Its own screen.
+        BigAction(GlyphKind.DESCRIBE, "Describe around me", "आसपास बताइए", enabled = !busy, tag = "home_live",
+            modifier = Modifier.fillMaxWidth()) { vm.go(Screen.LIVE) }
         // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
         if (openGraph != null && !busy) BigAction(
             GlyphKind.PLAY, "Back to the last graph", "पिछले ग्राफ़ पर वापस", tag = "home_last_graph",

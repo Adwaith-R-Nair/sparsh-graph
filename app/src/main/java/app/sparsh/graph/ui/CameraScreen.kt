@@ -56,6 +56,7 @@ import app.sparsh.graph.AppGraph
 import app.sparsh.graph.Screen
 import app.sparsh.graph.SessionViewModel
 import app.sparsh.graph.core.aim.AimRules
+import app.sparsh.graph.core.aim.CueSpeaker
 import app.sparsh.graph.trace.HapticWords
 import java.util.concurrent.Executors
 
@@ -82,15 +83,14 @@ fun CameraScreen(vm: SessionViewModel) {
     }
     LaunchedEffect(Unit) {
         if (!granted) ask.launch(Manifest.permission.CAMERA)
-        speech.speak("फ़ोन को बोर्ड या काग़ज़ की ओर कीजिए। मैं बताऊँगा कि कैसे घुमाना है, और फ़ोटो अपने आप लूँगा।",
-            "Point the phone at the board or the paper. I will tell you how to move it, and take the photo by myself.")
+        speech.speak("फ़ोन को काग़ज़ की ओर कीजिए। मैं बताऊँगा, और फ़ोटो अपने आप लूँगा।", "Point the phone at the paper. I'll guide you and take the photo.")
     }
 
     fun take() {
         if (taking) return
         taking = true
         HapticWords.arrived(vib)
-        speech.speak("फ़ोटो ली गई। पढ़ रहा हूँ।", "Photo taken. Reading it.")
+        speech.speak("फ़ोटो ली गई।", "Got it.")
         capture.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 val rot = image.imageInfo.rotationDegrees
@@ -104,20 +104,15 @@ fun CameraScreen(vm: SessionViewModel) {
         })
     }
 
-    // Aiming: what to say and when. A word is spoken when the cue changes, or repeated every 3 s; the photo is
-    // taken after the frame has been READY for about a second.
-    val state = remember { object { var last = AimRules.Cue.NOTHING; var lastSpoken = 0L; var readySince = 0L; var lastPulse = 0L } }
+    // Aiming: a word only when the advice really changes and holds steady (CueSpeaker), the vibration does the
+    // rest; the photo is taken after the frame has been READY for about a second.
+    val speaker = remember { CueSpeaker() }
+    val state = remember { object { var readySince = 0L; var lastPulse = 0L } }
     fun onLook(l: AimRules.Look) {
         if (taking) return
         val now = SystemClock.elapsedRealtime()
         cue = l.cue
-        if (l.cue != state.last || now - state.lastSpoken > 3000) {
-            if (!speech.speaking.value || l.cue != state.last) {
-                val (hi, en) = AimRules.words(l.cue)
-                speech.speak(hi, en); state.lastSpoken = now
-            }
-            state.last = l.cue
-        }
+        speaker.next(l.cue, now)?.let { c -> val (hi, en) = AimRules.words(c); speech.speak(hi, en) }
         val band = when (l.cue) { AimRules.Cue.READY -> 4; AimRules.Cue.HOLD_STILL -> 3; AimRules.Cue.CLOSER, AimRules.Cue.FURTHER -> 2; AimRules.Cue.NOTHING, AimRules.Cue.TOO_DARK -> 0; else -> 1 }
         if (band > 0 && now - state.lastPulse >= HapticWords.nearEveryMs(band) * 2) { state.lastPulse = now; HapticWords.near(vib, band) }
         if (l.cue == AimRules.Cue.READY) { if (state.readySince == 0L) state.readySince = now; if (now - state.readySince > 1100) take() }
@@ -156,13 +151,13 @@ fun CameraScreen(vm: SessionViewModel) {
             })
             Text(AimRules.words(cue).let { if (rememberHindi()) it.first else it.second }, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = OnBright,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Chalk).padding(horizontal = 16.dp, vertical = 8.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite })
+                    .clearAndSetSemantics { })
         }
         Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TwoLineButton("Take it now", "अभी लीजिए", Modifier.weight(1f).fillMaxHeight(), strong = true, enabled = granted && !taking, tag = "camera_take", glyph = GlyphKind.CAMERA) { take() }
         }
     }
-    DisposableEffect(Unit) { onDispose { runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }; analysisExec.shutdown() } }
+    DisposableEffect(Unit) { onDispose { speech.stop(); runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }; analysisExec.shutdown() } }
 }
 
 /** A 160 x 120 grey copy of the frame's brightness plane, turned upright, and what the aiming rules make of it. */

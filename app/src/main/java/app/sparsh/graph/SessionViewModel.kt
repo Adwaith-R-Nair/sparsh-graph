@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM, PRACTICE, PROGRESS, WELCOME, AI_LOG, PHONE_CHECK, CAMERA }
+enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM, PRACTICE, PROGRESS, WELCOME, AI_LOG, PHONE_CHECK, CAMERA, LIVE }
 
 /** What the app last said, kept so a sighted person can read it with the sound off. */
 data class Spoken(val hi: String, val en: String)

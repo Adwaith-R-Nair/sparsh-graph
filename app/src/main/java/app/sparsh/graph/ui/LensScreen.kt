@@ -171,7 +171,7 @@ fun LensScreen(vm: SessionViewModel) {
             app.sparsh.graph.ai.Earcons.stopThinking()
             thinking = false
             val a = got?.text?.let { Lens.parseAnswer(it) }
-            if (a == null) { app.sparsh.graph.ai.Earcons.error(); say("जवाब नहीं मिला। फिर से पूछिए।", "No answer came back. Please ask again.", "lens question failed"); return@launch }
+            if (a == null) { app.sparsh.graph.ai.Earcons.error(); app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> say(h, e, "lens question failed") }; return@launch }
             talk += question to a
             vm.log("agent:${got!!.who}", "lens answered", a.en)
             speech.speak(a.hi, a.en)
@@ -286,7 +286,7 @@ fun LensScreen(vm: SessionViewModel) {
 }
 
 /** The photo made small enough to send: the long side at most [maxSide] pixels, JPEG at quality 80. */
-private fun toJpegBase64(src: Bitmap, maxSide: Int): String {
+internal fun toJpegBase64(src: Bitmap, maxSide: Int): String {
     val k = maxSide.toFloat() / maxOf(src.width, src.height)
     val b = if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src
     val out = ByteArrayOutputStream()
@@ -295,7 +295,7 @@ private fun toJpegBase64(src: Bitmap, maxSide: Int): String {
 }
 
 /** The words in a photo, read by the text reader bundled in the app (works with no network). */
-private suspend fun readTextOnPhone(bmp: Bitmap): String = suspendCancellableCoroutine { cont ->
+internal suspend fun readTextOnPhone(bmp: Bitmap): String = suspendCancellableCoroutine { cont ->
     val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     client.process(InputImage.fromBitmap(bmp, 0))
         .addOnSuccessListener { if (cont.isActive) cont.resume(it.text) }

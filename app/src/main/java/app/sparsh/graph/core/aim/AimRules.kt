@@ -62,15 +62,15 @@ object AimRules {
 
     /** What to say for a cue, Hindi then English. */
     fun words(c: Cue): Pair<String, String> = when (c) {
-        Cue.NOTHING -> "बोर्ड या काग़ज़ की ओर फ़ोन कीजिए।" to "Point the phone at the board or the paper."
-        Cue.TOO_DARK -> "बहुत अँधेरा है। रोशनी की ओर जाइए।" to "Too dark. Move towards the light."
-        Cue.MOVE_LEFT -> "थोड़ा बाएँ।" to "Move left."
-        Cue.MOVE_RIGHT -> "थोड़ा दाएँ।" to "Move right."
-        Cue.MOVE_UP -> "थोड़ा ऊपर।" to "Move up."
-        Cue.MOVE_DOWN -> "थोड़ा नीचे।" to "Move down."
-        Cue.CLOSER -> "पास लाइए।" to "Closer."
-        Cue.FURTHER -> "थोड़ा पीछे।" to "Move back a little."
+        Cue.NOTHING -> "काग़ज़ नहीं दिख रहा।" to "I can't see the paper yet."
+        Cue.TOO_DARK -> "बहुत अँधेरा है।" to "Too dark."
+        Cue.MOVE_LEFT -> "बाएँ।" to "Left."
+        Cue.MOVE_RIGHT -> "दाएँ।" to "Right."
+        Cue.MOVE_UP -> "ऊपर।" to "Up."
+        Cue.MOVE_DOWN -> "नीचे।" to "Down."
+        Cue.CLOSER -> "पास।" to "Closer."
+        Cue.FURTHER -> "पीछे।" to "Back a little."
         Cue.HOLD_STILL -> "स्थिर रखिए।" to "Hold still."
-        Cue.READY -> "बढ़िया, स्थिर रखिए।" to "Good. Hold still."
+        Cue.READY -> "स्थिर रखिए।" to "Hold still."
     }
 }

@@ -250,7 +250,7 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
             app.sparsh.graph.ai.Earcons.stopThinking()
             thinking = false
             val obj = got?.text?.let { Agent.jsonObject(it) }
-            if (obj == null) { if (named != null) explain(named) else { app.sparsh.graph.ai.Earcons.error(); say("जवाब नहीं मिला।", "No answer came back. Please ask again.", "diagram question failed") }; return@launch }
+            if (obj == null) { if (named != null) explain(named) else { app.sparsh.graph.ai.Earcons.error(); app.sparsh.graph.ai.Brains.whyNoAnswer().let { (h, e) -> say(h, e, "diagram question failed") } }; return@launch }
             val action = Agent.field(obj, "action")?.uppercase().orEmpty()
             val part = Agent.field(obj, "part").orEmpty()
             vm.log("agent:${got.who}", "diagram: $action $part", Agent.field(obj, "en").orEmpty())

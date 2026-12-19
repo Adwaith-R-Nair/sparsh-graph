@@ -12,11 +12,30 @@ object Brains {
 
     data class Reply(val text: String, val who: String)
 
+    private var ctx: android.content.Context? = null
+    fun init(c: android.content.Context) { ctx = c.applicationContext }
+
+    /** True when the phone has a working internet connection (Wi-Fi or mobile data). */
+    fun online(): Boolean {
+        val cm = ctx?.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    /** Why no answer came, in words a user can act on: Hindi, English. */
+    fun whyNoAnswer(): Pair<String, String> = when {
+        OnDeviceAI.nanoReady -> "जवाब नहीं मिला। फिर से पूछिए।" to "I could not answer that. Please ask again."
+        !AppGraph.brain.active -> "ऑनलाइन AI बंद है। सेटिंग्स में चालू कीजिए।" to "The online AI is switched off. Turn it on in Settings to ask questions."
+        !online() -> "फ़ोन इंटरनेट से जुड़ा नहीं है। सवाल पूछने के लिए वाई-फ़ाई या मोबाइल डेटा चालू कीजिए।" to "Your phone is not connected to the internet. Turn on Wi-Fi or mobile data to ask questions."
+        else -> "जवाब आने में देर हुई। फिर से पूछिए।" to "The answer took too long. Please ask again."
+    }
+
     /** [allowCloud] false keeps the request on the phone: on-device model or nothing. */
     suspend fun text(system: String, user: String, allowCloud: Boolean = true): Reply? {
         OnDeviceAI.ask(system, user)?.takeIf { it.isNotBlank() }?.let { return Reply(it, "on-device ${OnDeviceAI.nanoModelName.ifBlank { "gemini-nano" }}") }
         val brain = AppGraph.brain
-        if (!brain.active || !allowCloud) return null
+        if (!brain.active || !allowCloud || !online()) return null
         return runCatching { brain.chatOnce(system, user) }.getOrNull()?.let { Reply(it, "cloud ${brain.model}") }
     }
 
@@ -27,7 +46,7 @@ object Brains {
         OnDeviceAI.ask(system, withHistory, image, timeoutMs = 20_000)?.takeIf { it.isNotBlank() }
             ?.let { return Reply(it, "on-device ${OnDeviceAI.nanoModelName.ifBlank { "gemini-nano" }}") }
         val brain = AppGraph.brain
-        if (!brain.active) return null
+        if (!brain.active || !online()) return null
         return runCatching { brain.see(jpeg(), system, question, history) }.getOrNull()?.let { Reply(it, "cloud ${brain.model}") }
     }
 

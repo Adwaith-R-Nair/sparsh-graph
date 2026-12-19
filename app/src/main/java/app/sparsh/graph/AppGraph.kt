@@ -1,5 +1,6 @@
 package app.sparsh.graph
 
+import app.sparsh.graph.ai.Brains
 import app.sparsh.graph.ai.OnDeviceAI
 import android.content.Context
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ object AppGraph {
     val debugHeard = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     fun init(app: Context) {
+        Brains.init(app)
         steps.onAdd = { android.util.Log.i("SparshSteps", "#${it.n} ${it.source}: ${it.action}" + if (it.detail.isEmpty()) "" else " (${it.detail})") }
         speech = TtsSpeechOut(app)
         tone = ToneEngine(app, cfg)
