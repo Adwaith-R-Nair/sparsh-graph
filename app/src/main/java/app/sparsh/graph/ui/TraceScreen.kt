@@ -1,5 +1,9 @@
 package app.sparsh.graph.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import app.sparsh.graph.trace.TraceEngine
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -94,11 +98,16 @@ private class Live {
     @Volatile var drawing = false
     @Volatile var guideOn = true
     var disposed = false
+    var fingerDown = false
+    /** Spoken after the screen has closed, when a student leaves with Back. */
+    var goodbye: Said? = null
     var sweep: Job? = null
     var curves: List<PathEl> = emptyList()
     var plotWmm = 0f
     var plotHmm = 0f
     val guide = GuideEngine()
+
+    fun cancelSweep() { sweep?.cancel(); sweep = null }
     var out: GuideOut = GuideOut { _, _ -> }
     var onStrokeEnd: () -> Unit = {}
 }
@@ -111,6 +120,13 @@ private fun yAtCurves(curves: List<PathEl>, x: Float): Float {
         if (x >= p[0].x - 0.005f && x <= p[p.size - 1].x + 0.005f) return CurveMath.yAt(p, x)
     }
     return Float.NaN
+}
+
+/** Asks the guide about the last finger place. t is in the time base of touch events. Does not allocate. */
+private fun Live.askGuide(engine: TraceEngine, t: Long, active: Boolean) {
+    val xn = engine.lastFingerXN
+    val yn = engine.lastFingerYN
+    guide.onFinger(xn * plotWmm, yn * plotHmm, yAtCurves(curves, xn) * plotHmm, engine.lastBand, t, active, out)
 }
 
 private fun word(d: Dir4): Phrases.Word = when (d) {
@@ -149,15 +165,32 @@ private const val GATE_MS = 10_000L
  */
 val GateTargetKey = SemanticsPropertyKey<Int>("GateTarget")
 
-/** The sight check in front of the teacher menu: one two digit number to find among three. */
-private class TeacherGate(val target: Int, val choices: List<Int>) {
+/** One round of the sight check in front of the teacher menu: a two digit number to find among three. */
+private class TeacherGate(val target: Int, val choices: List<Int>, val round: Int, val allRight: Boolean) {
+    /** The next round. Whether this choice was right is not shown until the last one, so a guess learns nothing. */
+    fun after(chosen: Int) = next(round + 1, allRight && chosen == target)
+
     companion object {
-        fun next(): TeacherGate {
+        const val ROUNDS = 2
+        fun next(round: Int = 1, allRight: Boolean = true): TeacherGate {
             val picked = (11..98).shuffled().take(3)
-            return TeacherGate(picked.random(), picked)
+            return TeacherGate(picked.random(), picked, round, allRight)
         }
     }
 }
+
+/** After this many failed checks in a row the next one has to wait, longer each time, so guessing does not pay. */
+private const val GATE_FREE_FAILS = 2
+private const val GATE_WAIT_MS = 15_000L
+
+/** How long the teacher menu stays open with nobody using it. */
+private const val MENU_MS = 45_000L
+
+/** A finger can rest without sending events, so the guide is also asked this often while one is down. */
+private const val GUIDE_TICK_MS = 120L
+
+/** The button panel never scrolls, so system text larger than this would push the Hindi names out of it. */
+private const val MAX_FONT_SCALE = 1.15f
 
 /**
  * The student's screen. The trace surface fills the left; nothing is drawn over it, so no label can take a
@@ -199,6 +232,8 @@ fun TraceScreen(vm: SessionViewModel) {
     var teacherMenu by remember { mutableStateOf(false) }
     // The teacher menu sits behind a check that needs sight: press the number shown, among three.
     var gate by remember { mutableStateOf<TeacherGate?>(null) }
+    var gateFails by remember { mutableStateOf(0) }
+    var gateClosedUntil by remember { mutableStateOf(0L) }
     var firedCell by remember { mutableStateOf<String?>(null) }
     var firedAt by remember { mutableStateOf(0L) }
 
@@ -243,7 +278,12 @@ fun TraceScreen(vm: SessionViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> tone.start()
-                Lifecycle.Event.ON_STOP -> { live.sweep?.cancel(); tone.stop(); haptic.stop() }
+                Lifecycle.Event.ON_STOP -> {
+                    // Speech too: the engine runs in its own process and would talk over a phone call.
+                    live.cancelSweep(); tone.stop(); haptic.stop(); speech.stop()
+                    live.fingerDown = false
+                    gate = null; teacherMenu = false
+                }
                 else -> {}
             }
         }
@@ -252,14 +292,27 @@ fun TraceScreen(vm: SessionViewModel) {
             lifecycleOwner.lifecycle.removeObserver(observer)
             live.disposed = true
             live.drawing = false
-            live.sweep?.cancel()
+            live.cancelSweep()
             live.guide.stop()
             tone.stop(); haptic.stop(); speech.stop()
             engine.detach()
+            live.goodbye?.let { speech.speak(it.hi, it.en) }
         }
     }
     LaunchedEffect(Unit) {
         speech.speaking.collect { tone.duck = if (it) AppGraph.cfg.duckWhileSpeaking else 1f }
+    }
+    // Guidance for a finger that rests: a timer on the view, because a still finger may send no events at all.
+    DisposableEffect(traceView) {
+        val v = traceView
+        val tick = object : Runnable {
+            override fun run() {
+                if (live.fingerDown && live.guideOn && !live.drawing && !speech.speaking.value) live.askGuide(engine, SystemClock.uptimeMillis(), true)
+                v?.postDelayed(this, GUIDE_TICK_MS)
+            }
+        }
+        v?.postDelayed(tick, GUIDE_TICK_MS)
+        onDispose { v?.removeCallbacks(tick) }
     }
     // The finger dot is pushed straight to the view, about 30 times a second, without recomposing the screen.
     LaunchedEffect(traceView) {
@@ -312,11 +365,13 @@ fun TraceScreen(vm: SessionViewModel) {
 
     fun ask(intent: Intent) {
         vm.log("user", "pressed: ${Phrases.label(intent).en}")
+        // Whatever comes next, a sweep asked for earlier must not start late or play under another answer.
+        live.cancelSweep()
         when (intent) {
             Intent.STOP -> {
                 // Stop means silence: the answer, the sweep and a running "Guide me" search. The quiet rescue for
                 // a finger that has lost the line stays on: it only speaks after the finger has been off the line.
-                speech.stop(); live.sweep?.cancel(); live.sweep = null
+                speech.stop()
                 live.guide.stop()
                 armed = null
                 if (drawMode) {
@@ -329,7 +384,6 @@ fun TraceScreen(vm: SessionViewModel) {
                 vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
             }
             Intent.PLAY_SWEEP -> {
-                live.sweep?.cancel()
                 if (engine.presenter.value.active) {
                     // A finger on the graph cancels the sweep at once, so it would say "Listen" and play nothing.
                     vm.say(Answer(ScreenPhrases.liftFinger.hi, ScreenPhrases.liftFinger.en), "play sound refused: finger down")
@@ -339,15 +393,18 @@ fun TraceScreen(vm: SessionViewModel) {
                 var job: Job? = null
                 job = scope.launch {
                     // Wait for the spoken "listen" to finish, so the sound is not played ducked under it.
-                    withTimeoutOrNull(6000) { speech.speaking.first { !it } }
-                    delay(200)
                     // Clear the reference only if it is still this sweep: a newer one may have replaced it.
-                    try { SweepPlayer(engine).play() } finally { if (live.sweep === job) live.sweep = null }
+                    try {
+                        // Still talking after this long: the sweep is dropped, not played under the speech.
+                        if (withTimeoutOrNull(6000) { speech.speaking.first { !it } } != null) {
+                            delay(200)
+                            SweepPlayer(engine).play()
+                        }
+                    } finally { if (live.sweep === job) live.sweep = null }
                 }
                 live.sweep = job
             }
             Intent.DRAW_BACK -> {
-                live.sweep?.cancel(); live.sweep = null     // the answer must not play while drawing from memory
                 live.guide.stop()
                 stroke = null; result = null
                 drawMode = true
@@ -387,7 +444,7 @@ fun TraceScreen(vm: SessionViewModel) {
 
     BackHandler {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastBack < ARM_MS) vm.go(Screen.HOME)
+        if (now - lastBack < ARM_MS) { live.goodbye = ScreenPhrases.graphClosed; vm.go(Screen.HOME) }
         else {
             lastBack = now
             haptic.landmark()      // a second channel, in case speech is not working
@@ -395,6 +452,8 @@ fun TraceScreen(vm: SessionViewModel) {
         }
     }
 
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))) {
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
             // Status bar: above the surface, never over it.
@@ -432,22 +491,19 @@ fun TraceScreen(vm: SessionViewModel) {
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
                         TraceView(ctx, AppGraph.cfg).also { traceView = it }.apply {
+                            contentDescription = if (phoneSpeaksHindi()) ScreenPhrases.surface.hi else ScreenPhrases.surface.en
                             onSized = { w, h -> viewSize = IntSize(w, h) }
                             // A fun interface, not a lambda with boxed arguments: nothing is allocated per event.
                             fingerListener = TraceView.FingerListener { x, y, t, active ->
-                                if (active && live.sweep != null) { live.sweep?.cancel(); live.sweep = null }
+                                live.fingerDown = active
+                                if (active && live.sweep != null) live.cancelSweep()
                                 engine.onFinger(x, y, t, active)
                                 if (live.drawing) {
                                     if (!active) live.onStrokeEnd()
                                 } else if (live.guideOn && (!active || !speech.speaking.value)) {
                                     // While the app is speaking the engine is not asked at all, so a word that
                                     // could not be said is not counted as said. A lift always goes through.
-                                    val xn = engine.lastFingerXN
-                                    val yn = engine.lastFingerYN
-                                    live.guide.onFinger(
-                                        xn * live.plotWmm, yn * live.plotHmm,
-                                        yAtCurves(live.curves, xn) * live.plotHmm,
-                                        engine.lastBand, t, active, live.out)
+                                    live.askGuide(engine, t, active)
                                 }
                             }
                         }
@@ -505,16 +561,20 @@ fun TraceScreen(vm: SessionViewModel) {
                                 onLongClickLabel = "open the teacher menu",
                                 onLongClick = {
                                     vm.log("teacher", "asked for the teacher menu")
-                                    gate = TeacherGate.next()
-                                    vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
+                                    if (SystemClock.elapsedRealtime() < gateClosedUntil) {
+                                        vm.say(Answer(ScreenPhrases.teacherGateWait.hi, ScreenPhrases.teacherGateWait.en), "teacher check is waiting")
+                                    } else {
+                                        gate = TeacherGate.next()
+                                        vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
+                                    }
                                 },
                                 // The hint does not say how the menu opens: that is written on the button, for a person who can see it.
                                 onClick = { vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint") })
                             .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
                         contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clearAndSetSemantics { }) {
-                            Text(l.en, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                            Text("hold to open", fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
+                            Text(l.en, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("hold to open", fontSize = 12.sp, lineHeight = 14.sp, color = Color.White, textAlign = TextAlign.Center)
                         }
                     }
                 })
@@ -530,6 +590,7 @@ fun TraceScreen(vm: SessionViewModel) {
                             enabled = Flags.GUIDED_TRACE, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
                             press("btn_guide_me", l, immediate = false) {
                                 vm.log("user", "pressed: Guide me")
+                                live.cancelSweep()
                                 if (live.drawing) {
                                     // Spoken, not greyed out: a disabled button is silent, and silence reads as a missed tap.
                                     vm.say(Answer(ScreenPhrases.finishDrawingFirst.hi, ScreenPhrases.finishDrawingFirst.en), "refused while drawing")
@@ -574,6 +635,8 @@ fun TraceScreen(vm: SessionViewModel) {
         }
     }
 
+    }
+
     gate?.let { g ->
         // Closes by itself: a student who opened it by accident is not left with a dead screen.
         LaunchedEffect(g) {
@@ -589,7 +652,7 @@ fun TraceScreen(vm: SessionViewModel) {
                     // The number is not exposed to a screen reader, and the buttons are named only by position,
                     // so this step cannot be passed by listening. Confirming numbers needs a person who can
                     // read the photo, and this is where the app makes sure of it.
-                    Text("To open the teacher menu, press ${g.target}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    Text("${g.round} of ${TeacherGate.ROUNDS}: to open the teacher menu, press ${g.target}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clearAndSetSemantics { testTag = "gate_prompt"; set(GateTargetKey, g.target) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         g.choices.forEachIndexed { i, n ->
@@ -597,9 +660,19 @@ fun TraceScreen(vm: SessionViewModel) {
                                 Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(Panel)
                                     .testTag("gate_choice_$i")
                                     .clickable(role = Role.Button) {
-                                        gate = null
-                                        if (n == g.target) { vm.log("teacher", "opened the teacher menu"); teacherMenu = true }
-                                        else {
+                                        val done = g.after(n)
+                                        if (g.round < TeacherGate.ROUNDS) gate = done
+                                        else if (done.allRight) {
+                                            gate = null; gateFails = 0
+                                            vm.log("teacher", "opened the teacher menu")
+                                            teacherMenu = true
+                                            vm.say(Answer(ScreenPhrases.teacherMenuOpen.hi, ScreenPhrases.teacherMenuOpen.en), "teacher menu open")
+                                        } else {
+                                            gate = null
+                                            gateFails++
+                                            if (gateFails >= GATE_FREE_FAILS) {
+                                                gateClosedUntil = SystemClock.elapsedRealtime() + GATE_WAIT_MS * (gateFails - GATE_FREE_FAILS + 1)
+                                            }
                                             vm.log("teacher", "teacher check failed")
                                             vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher check failed")
                                         }
@@ -615,6 +688,11 @@ fun TraceScreen(vm: SessionViewModel) {
     }
 
     if (teacherMenu) {
+        LaunchedEffect(Unit) {
+            delay(MENU_MS)
+            teacherMenu = false
+            vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher menu timed out")
+        }
         AlertDialog(
             onDismissRequest = { teacherMenu = false },
             confirmButton = {},

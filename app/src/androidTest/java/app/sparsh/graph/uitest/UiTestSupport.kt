@@ -70,8 +70,8 @@ fun bundledSampleNames(): List<String> = try {
     KNOWN_SAMPLES
 }
 
-/** How many times the tests try the teacher check when they cannot read which number it asks for. */
-const val TEACHER_CHECK_TRIES = 30
+/** More rounds than the teacher check will ever have: a check still open after this many is stuck. */
+const val TEACHER_CHECK_MAX_ROUNDS = 6
 
 /**
  * True when the status chip says the graph is shape only and numbers are not spoken. The wording has
@@ -288,62 +288,37 @@ abstract class SparshUiTest {
             .firstOrNull()?.config?.getOrNull(GateTargetKey) == number
     }
 
-    /** Presses a choice that is NOT the asked number. Returns false when the check could not be read. */
-    protected fun pressAWrongTeacherChoice(): Boolean {
-        show("btn_teacher").performTouchInput { longClick() }
-        waitFor("the teacher check after a long press on btn_teacher") { tagExists("gate_choice_0") }
-        val target = teacherCheckTarget() ?: return false
-        val right = teacherCheckChoiceShowing(target) ?: return false
-        clickTag("gate_choice_${(right + 1) % 3}")
-        waitFor("the teacher check to close after a wrong choice") { !tagExists("gate_choice_0") }
-        return true
+    /**
+     * Presses one choice in every round of the teacher check, the right one or a wrong one. The check never says
+     * which round was wrong, so it always has to be played to its end.
+     */
+    private fun playTeacherCheck(right: (round: Int) -> Boolean) {
+        var rounds = 0
+        while (tagExists("gate_choice_0")) {
+            if (++rounds > TEACHER_CHECK_MAX_ROUNDS) throw AssertionError("The teacher check did not end after $TEACHER_CHECK_MAX_ROUNDS rounds.")
+            val target = teacherCheckTarget() ?: throw AssertionError("The test could not read the number the teacher check asks for.")
+            val shown = teacherCheckChoiceShowing(target) ?: throw AssertionError("No choice shows the number $target the teacher check asks for.")
+            clickTag("gate_choice_${if (right(rounds)) shown else (shown + 1) % 3}")
+            composeRule.waitForIdle()
+        }
     }
 
-    /**
-     * Opens the teacher dialog with a long press on the teacher button.
-     *
-     * The app may first show a sight check: three numbers, one of which is asked for. When the test can
-     * read which one, it presses that. When it cannot (the numbers are hidden from the semantics tree), it
-     * presses a choice and, after a wrong one, asks again: each try is right one time in three, so
-     * [TEACHER_CHECK_TRIES] tries fail by chance about once in 190 000 runs.
-     */
-    protected fun openTeacherDialog() {
-        var guesses = 0
-        repeat(TEACHER_CHECK_TRIES) { attempt ->
-            show("btn_teacher").performTouchInput { longClick() }
-            waitFor("the teacher check (tag gate_choice_0) or the teacher dialog (tag teacher_cancel) after a long press on btn_teacher") {
-                tagExists("teacher_cancel") || tagExists("gate_choice_0")
-            }
-            if (tagExists("teacher_cancel")) return
+    private fun openTeacherCheck() {
+        show("btn_teacher").performTouchInput { longClick() }
+        waitFor("the teacher check (tag gate_choice_0) after a long press on btn_teacher") { tagExists("gate_choice_0") }
+    }
 
-            val target = teacherCheckTarget()
-            val known = target?.let { teacherCheckChoiceShowing(it) }
-            val choice = known ?: (attempt % 3)
-            if (known == null) guesses++
-            val mark = lastStepNumber()
-            clickTag("gate_choice_$choice")
-            try {
-                composeRule.waitUntil(3_000) {
-                    tagExists("teacher_cancel") || stepsSince(mark).any { it.action.contains("check failed") }
-                }
-            } catch (e: ComposeTimeoutException) {
-                Log.w(TAG, "teacher check: neither the dialog nor a failure after choice $choice; trying again")
-            }
-            if (tagExists("teacher_cancel")) {
-                if (guesses > 0) Log.i(TAG, "teacher check passed after ${attempt + 1} tries ($guesses by guessing)")
-                return
-            }
-            if (known != null) {
-                throw AssertionError(
-                    "The teacher check asked for $target, choice $choice shows it, but pressing it did not open " +
-                        "the teacher dialog. New steps: ${stepsSince(mark)}")
-            }
-            // A wrong choice closes the check. Make sure it is gone before the next long press.
-            waitFor("the teacher check to close after a wrong choice") { !tagExists("gate_choice_0") }
-        }
-        throw AssertionError(
-            "The teacher dialog did not open in $TEACHER_CHECK_TRIES tries at the teacher check. The test cannot " +
-                "read which number is asked for, so it has to guess; this many wrong guesses in a row is not chance.")
+    /** Opens the teacher check and plays it with a wrong number in the rounds where [right] is false. */
+    protected fun failTheTeacherCheck(right: (round: Int) -> Boolean = { false }) {
+        openTeacherCheck()
+        playTeacherCheck(right)
+    }
+
+    /** Opens the teacher dialog with a long press on the teacher button and the right number in every round. */
+    protected fun openTeacherDialog() {
+        openTeacherCheck()
+        playTeacherCheck { true }
+        waitFor("the teacher dialog (tag teacher_cancel) after the teacher check") { tagExists("teacher_cancel") }
     }
 
     // ---------------------------------------------------------------- opening a graph

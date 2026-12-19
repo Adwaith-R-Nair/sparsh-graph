@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
@@ -229,6 +230,15 @@ class TraceSurfaceTest : SparshUiTest() {
             gap < 3500)
         waitFor("the home screen after a second Back $gap ms after the first") { vm.screen.value == Screen.HOME }
         composeRule.onNodeWithText("Sparsh Graph").assertIsDisplayed()
+        // A graph left by mistake is still there, with any numbers a teacher confirmed.
+        val scene = vm.scene.value
+        assertNotNull(scene)
+        clickTag("home_last_graph")
+        waitForScreen(Screen.TRACE)
+        assertSame(scene, vm.scene.value)
+        Espresso.pressBackUnconditionally()
+        Espresso.pressBackUnconditionally()
+        waitForScreen(Screen.HOME)
         assertEquals("Back twice must return home, not close the app.",
             Lifecycle.State.RESUMED, composeRule.activityRule.scenario.state)
     }
@@ -258,11 +268,22 @@ class TraceSurfaceTest : SparshUiTest() {
     }
 
     @Test
-    fun teacherCheck_aWrongChoiceKeepsTheMenuClosed() {
+    fun teacherCheck_oneWrongRoundKeepsTheMenuClosed() {
         openPracticeShape(0)
-        assertTrue("The test could not read the teacher check, so it cannot choose a wrong number.", pressAWrongTeacherChoice())
-        assertFalse("A wrong choice at the teacher check must not open the teacher menu.", tagExists("teacher_cancel"))
+        failTheTeacherCheck { round -> round != 1 }
+        assertFalse("A wrong first round must not open the teacher menu.", tagExists("teacher_cancel"))
         assertEquals(Screen.TRACE, vm.screen.value)
+    }
+
+    @Test
+    fun teacherCheck_guessingIsSlowedDown() {
+        openPracticeShape(0)
+        failTheTeacherCheck()
+        failTheTeacherCheck()
+        val mark = lastStepNumber()
+        show("btn_teacher").performTouchInput { longClick() }
+        waitFor("a spoken answer to the third long press") { stepsSince(mark).any { it.action == "spoke: teacher check is waiting" } }
+        assertFalse("After two failed checks the next one has to wait.", tagExists("gate_choice_0"))
     }
 
     @Test
