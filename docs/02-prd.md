@@ -8,7 +8,7 @@ Sparsh Graph is an Android app that turns a photo of a single-curve graph into s
 
 ## 1a. In the prototype
 
-A first prototype, version 0.1.0, exists as code. It builds, and its tests pass on a laptop: the build log records 78 unit tests and 21 extraction tests on computer-made drawings, all passing (8 more unit tests have been added since). It has not been installed on a phone, no real photo has been run through it, and no blind user has tried it. The record of what was built and measured is [`BUILD_LOG.md`](../BUILD_LOG.md). The code map is the [prototype architecture](15-prototype-architecture.md).
+A first prototype, version 0.1.0, exists as code. It builds, its unit tests and its extraction tests on computer-made drawings pass on a laptop, and its screen tests pass on an Android emulator. The build log holds the current counts. It has not been installed on a phone, no real photo has been run through it, and no blind user has tried it. The record of what was built and measured is [`BUILD_LOG.md`](../BUILD_LOG.md). The code map is the [prototype architecture](15-prototype-architecture.md).
 
 The requirements in section 5 are the plan. This table says where the prototype stands on each one.
 

@@ -13,14 +13,32 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 ### Added
 
 - Build: the Gradle property `-Pemulator` adds the x86_64 libraries, so the app can run on a laptop emulator. Without it the APK is still 64-bit ARM only.
-- Build: the Compose user interface test libraries, for tests on a phone or an emulator. No such test exists yet.
+- Tests: screen tests that drive the real app on an emulator or a phone, and a benchmark of about 600 harder computer-made photos (`./gradlew -p tools/vision-check bench`).
+- Teacher: the teacher menu is behind a sight check, one number to find among three, so a student cannot confirm axis numbers alone by accident.
+- Teacher: a typed scale that disagrees with two or more numbers read from the paper is questioned before it is accepted.
+- Trace: a peak, a dip and a crossing of the x axis each have their own vibration cue.
+- Trace: the app falls back to sound when battery saver is likely to be dropping vibration.
+- Home: a switch for the spoken language.
+- Photo: a sheet of paper on a table is separated from the table, and a leaning y axis is found in a photo taken at an angle.
 - Docs: the [prototype architecture](docs/15-prototype-architecture.md), a guide to [testing on a phone](docs/16-testing-on-a-phone.md), decision records 0008 to 0012, and this changelog.
 
 ### Changed
 
+- Photo: the app now refuses, instead of guessing, when no axis is found, when the two long lines do not meet like axes, when part of the curve seems to be missing, and when the three tapped points cannot be two axes.
+- Privacy: a photo taken for the app is deleted from its cache once it has been read. The `ACCESS_NETWORK_STATE` permission is removed, so vibration is the only Android permission left.
 - Docs: each design document now has an "In the prototype" section that says what is built, what is different and what is deferred.
 - Docs: the business model is stated as a hypothesis (free for students, a yearly fee per school paid by CSR programmes and foundations). No customer has been approached.
 - Docs: `CONTRIBUTING.md` now holds the build commands, the commit convention and the code rules.
+
+### Fixed
+
+- Highest and lowest point now look at the whole line, ends included.
+- Questions about the finger use the place where it rested, not where it left the graph.
+- The number gate no longer accepts three or four axis labels when one of them was misread.
+- Landmark cues were never played, because Android drops a short vibration while a repeating one runs.
+- "Value at finger" on an unconfirmed graph says at once that no value can be given.
+- A failed second read of a photo no longer throws away a graph that was already working.
+- A sentence is tried again when the speech engine is briefly unavailable.
 
 ## [0.1.0] - 2026-12-19
 

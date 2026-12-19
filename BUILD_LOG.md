@@ -99,6 +99,33 @@ reviewer tried to refute each finding. 57 findings, 50 survived. The ones that m
 - An extra tap cut off an answer; changing page and stopping drawing were silent; Play sound with a
   finger on the graph said "Listen" and played nothing.
 
+## Sat 19 Dec 2026, 08:30: harder photos, and fixes from review round 1 merged
+
+Still no real phone and no real photo.
+
+Photo reading, scored on 635 computer-made photos (17 drawings, 46 kinds of trouble: shadow, tilt, blur,
+glare, clutter, pencil, ruled and graph paper, a dark or patterned table, a thumb in the picture and
+combinations). Command: `./gradlew -p tools/vision-check bench -Dbench.threads=1`.
+
+| Result | Before (623 photos) | Now (635 photos) |
+|---|---|---|
+| Correct curve | 378 | 580 |
+| Asked for a retake | 160 | 54 (26 of them have no axes at all, so a retake is the right answer) |
+| Wrong curve accepted | 85 | 1 |
+
+In 27 of the 580 correct curves an axis was missing or more than 3 percent of the plot height away (39 in
+the earlier run). These are mostly photos taken at a steep angle. The two runs do not hold exactly the
+same photos, and the photos were also used to tune the code, so expect real photos to do worse.
+
+- Weak spots: glossy whiteboards (19 of 26 refused) and a camera tilted enough for 8 to 12 percent
+  perspective. The one wrong curve is an S shape on hand-drawn grid lines that lost its flat ends.
+- The benchmark program sometimes died inside desktop OpenCV 4.9 when it read four photos at once. The
+  cause is not known. It has not happened with one photo at a time, which is how the app works. On the
+  emulator, with the app's own OpenCV 4.14, 160 photos in a row were read without a fault (159 curves, 1
+  retake). That run is now a screen test.
+- On the emulator a bundled drawing takes 640 to 750 ms from photo to curve.
+- 36 on-device tests pass on the emulator in 222 seconds.
+
 ## Not yet checked on a phone
 
 Nothing has run on a real phone. The emulator runs above cover "does it start, does it crash, what
@@ -114,9 +141,9 @@ First run:
 - [ ] A test drawing opens and its curve can be traced.
 - [ ] Take a photo of a real drawing in dark marker on plain paper: the camera app opens, the photo
       comes back, the curve is found. Note the stage times from Diagnostics.
-- [ ] Teacher: numbers opens, the axis numbers are proposed or the screen says they were not read,
+- [ ] "Check the numbers" in the teacher menu opens, the axis numbers are proposed or the screen says they were not read,
       and the app does not crash (this is the check for the removed INTERNET permission).
-- [ ] After Confirm, "Value here" speaks a number. Before Confirm it refuses.
+- [ ] After Confirm, "Value at finger" speaks a number. Before Confirm it refuses.
 - [ ] Airplane mode on: all of the above still work.
 
 Speech:

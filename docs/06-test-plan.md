@@ -12,9 +12,9 @@ When this plan was written there was no code. Sections 1 to 13 are still the pla
 
 | Level | Planned | State today |
 |---|---|---|
-| 1 Unit | JUnit tests of pure Kotlin logic | Exists. 86 tests in 13 files under `app/src/test/java/`. The build log records 78 of them, with 0 failures on a laptop. The other 8 (`TeacherInputTest`) were added after that entry, and their result is not in the build log yet. Run with `./gradlew :app:testDebugUnitTest` |
-| 2 Golden image | 30 or more labelled real photos | Does not exist. There are no real photos yet. In its place, 21 tests run the real extraction pipeline on 22 test photos that the test code draws itself. 0 failures on a laptop. Run with `./gradlew -p tools/vision-check test` |
-| 3 Instrumented | Tests that run on a phone or emulator | None in version 0.1.0. `app/src/androidTest/` holds no test files. The Compose test libraries are in the build file and the screens carry test tags, so such tests can be added |
+| 1 Unit | JUnit tests of pure Kotlin logic | Exists, in 23 files under `app/src/test/java/`. The current count and result are in the [build log](../BUILD_LOG.md). Run with `./gradlew :app:testDebugUnitTest` |
+| 2 Golden image | 30 or more labelled real photos | Does not exist. There are no real photos yet. In its place, 21 fast tests run the real extraction pipeline on photos that the test code draws itself (`./gradlew -p tools/vision-check test`), and a benchmark scores it on about 600 harder drawn photos with shadows, tilt, blur, glare and clutter (`./gradlew -p tools/vision-check bench`). Results are in the [build log](../BUILD_LOG.md) |
+| 3 Instrumented | Tests that run on a phone or emulator | Exist since the changes after 0.1.0, in `app/src/androidTest/`. They have run on an Android emulator only, never on a phone. Counts are in the [build log](../BUILD_LOG.md) |
 | 4 Manual on-device | Checklists | Not started. The first checklist is [testing on a phone](16-testing-on-a-phone.md) |
 | 5 User sessions | With blind testers | Not started. No participant has been recruited |
 

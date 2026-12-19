@@ -28,7 +28,7 @@ When the register in section 2 was written, nothing had been built. Its likeliho
 
 | ID | What the build changed |
 |---|---|
-| R01 | Still the top technical risk, and now sharper. Extraction passes 21 tests on computer-made drawings. It has not seen one real photo. The planned messy photo set does not exist yet |
+| R01 | Still the top technical risk, and now sharper. Extraction passes its tests and is scored on about 600 computer-made photos with shadows, tilt, blur, glare and clutter (results in the [build log](../BUILD_LOG.md)). It has not seen one real photo. The planned messy photo set does not exist yet |
 | R02 | A teacher can now mark the axes with three taps when detection fails. Ruled paper and graph paper pass on drawn test photos |
 | R03 | The two refusal rules are built and tested. One gap is known: a second curve that is clearly shorter than the first is dropped without a message. The trace screen draws the extracted curve, but not on top of the photo, so a sighted check on the phone means comparing the two by eye. The laptop tests do write overlay pictures |
 | R04 | The mitigation is different and stricter. No axis value is spoken until a teacher confirms both axes ([ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md)). The remaining risk is a teacher typing or accepting a wrong value (R39) |

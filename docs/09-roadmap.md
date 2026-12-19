@@ -21,7 +21,7 @@ Taken from the code and from [`BUILD_LOG.md`](../BUILD_LOG.md), whose first entr
 
 **What exists.** Photo in (the phone's own camera app, the gallery, bundled test drawings), curve extraction, trace with tone and vibration, one-word spoken finger guidance, answers in Hindi and English from buttons, the teacher's number gate, draw-back with a score, a diagnostics screen and a step log. Details are in the [prototype architecture](15-prototype-architecture.md).
 
-**What has been measured, on a laptop only.** 78 unit tests and 21 extraction tests on computer-made drawings, all passing, as recorded in the build log. Eight more unit tests have been added since, and their result is not in the build log yet. Lint with 0 errors.
+**What has been measured, on a laptop and an emulator only.** Unit tests, extraction tests on computer-made drawings and on-device screen tests on an Android emulator, with counts and dates in the [build log](../BUILD_LOG.md).
 
 **What has not happened.** The app has not been installed on a phone. No real photo has been read. No timing, delay, energy or temperature has been measured on a device. No one has tried it with eyes closed, with TalkBack, or as a blind user.
 

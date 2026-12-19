@@ -16,7 +16,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The phone needs Android 12 or later.
 
-The curve extraction can be checked on a laptop, with no phone, against drawn test photos:
+The curve extraction can be checked on a laptop, with no phone, against computer-made drawings:
 
 ```
 ./gradlew -p tools/vision-check test   # result pictures in tools/vision-check/build/vision-debug
@@ -40,7 +40,7 @@ type(scope): subject
 
 - **Subject:** in the imperative ("add", not "added" or "adds"), lower case, no full stop at the end, and the whole first line 72 characters or fewer.
 - **Types:** `feat` (a new capability), `fix` (a bug fix), `test` (tests only), `docs` (documents only), `build` (Gradle, dependencies, the manifest's build side), `refactor` (no change in behaviour), `perf` (faster or lighter, same behaviour), `chore` (anything else that does not change the app).
-- **Scopes:** `vision`, `trace`, `speech`, `ui`, `core`, `capture`, `docs`, `build`. Use the one that matches the folder you changed most. When the type and the scope would be the same word, write it once: `docs: ...` or `build: ...`.
+- **Scopes:** `vision`, `trace`, `speech`, `ui`, `core`, `capture`, `app`, `docs`, `build`. Use the one that matches the folder you changed most. When the type and the scope would be the same word, write it once: `docs: ...` or `build: ...`.
 - **Body:** add one when the reason is not obvious from the subject. Say why the change was needed, not what the diff already shows. Leave one blank line between the subject and the body.
 - **One logical change per commit.** A fix and the test that proves it belong together. A fix and an unrelated tidy-up do not.
 

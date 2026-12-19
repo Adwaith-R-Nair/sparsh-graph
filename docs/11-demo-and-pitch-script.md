@@ -43,7 +43,7 @@ Statements the speaker can make, because the code or the build log supports them
 - The APK holds no INTERNET permission, so Android itself blocks network use.
 - No generative model touches the curve.
 - No axis value is spoken unless a teacher has confirmed both axes, and unit tests enforce this.
-- 78 unit tests and 21 extraction tests on drawn test photos pass on a laptop, as recorded in the build log. Check the build log for the current count before quoting it.
+- Unit tests, extraction tests on computer-made drawings, and screen tests on an emulator pass. Take the counts from the [build log](../BUILD_LOG.md) on the day, and say "computer-made drawings", not "photos".
 
 ## 2. The 60-second demo
 

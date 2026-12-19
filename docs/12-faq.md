@@ -24,7 +24,7 @@ Not entirely. Exploring graphs by touch and sound is an existing area of accessi
 
 ### 5. What exists today?
 
-Design documents, an idea deck and a first prototype of the app (version 0.1.0). The prototype takes a photo from the phone's camera app or gallery, extracts one curve, lets a finger trace it with tone, stereo and vibration, gives one-word spoken guidance, answers a fixed set of questions in Hindi or English from buttons, speaks axis numbers only after a teacher confirms them, and scores a curve drawn back from memory. It has been tested on a laptop only: the build log records 78 unit tests, and 21 extraction tests on computer-made drawings, all passing. It has not been installed on a phone, no real photo has been read, nothing has been measured on a device and no blind user has tried it. The record is in [`BUILD_LOG.md`](../BUILD_LOG.md).
+Design documents, an idea deck and a first prototype of the app (version 0.1.0). The prototype takes a photo from the phone's camera app or gallery, extracts one curve, lets a finger trace it with tone, stereo and vibration, gives one-word spoken guidance, answers a fixed set of questions in Hindi or English from buttons, speaks axis numbers only after a teacher confirms them, and scores a curve drawn back from memory. It has been tested on a laptop and an Android emulator only: unit tests, extraction tests on computer-made drawings, and screen tests. It has not been installed on a phone, no real photo has been read, nothing has been measured on a device and no blind user has tried it. The record is in [`BUILD_LOG.md`](../BUILD_LOG.md).
 
 ### 6. What is the 20 second figure?
 

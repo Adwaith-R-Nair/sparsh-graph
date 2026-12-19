@@ -60,12 +60,13 @@ Built with JDK 25 and the Android SDK (platform 37.1, build tools 36); other JDK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The phone needs Android 12 or newer. The app asks for no permissions apart from vibration: it hands the photo step to the phone's own camera app. Images in `app/src/main/assets/samples/` appear on the home screen. The ones shipped today are computer-made test drawings, not real photos.
+The phone needs Android 12 or newer. The installed app holds one Android permission, vibration. Network access is removed from the build, and the photo step is handed to the phone's own camera app. Images in `app/src/main/assets/samples/` appear on the home screen. The ones shipped today are computer-made test drawings, not real photos.
 
 The curve extraction can also be run on a laptop with no phone:
 
 ```
-./gradlew -p tools/vision-check test   # result pictures in tools/vision-check/build/vision-debug
+./gradlew -p tools/vision-check test    # result pictures in tools/vision-check/build/vision-debug
+./gradlew -p tools/vision-check bench   # about 600 harder computer-made photos, a few minutes
 ```
 
 ## The problem
@@ -78,10 +79,12 @@ Read more in the [problem statement](docs/01-problem-statement.md).
 
 ## What the app does
 
+This section and the ones after it describe the full design. Steps that are not in the prototype yet are marked *(planned)*. What exists today is listed in [Prototype status](#prototype-status).
+
 1. **Capture.** The teacher or the student photographs a single-curve graph from the board, a notebook or a textbook.
 2. **Convert.** The phone extracts the curve and reads the axes, on the device. Target: under 20 seconds from photo to touch.
-3. **Trace.** The student moves one finger over the screen. Vibration grows stronger near the line, pitch rises with height, and stereo sound shifts left to right. Guide pulses lead the finger to a peak or a crossing.
-4. **Ask.** The student asks aloud, for example "where is the peak?", and hears the answer in Hindi.
+3. **Trace.** The student moves one finger over the screen. Vibration grows stronger near the line, pitch rises with height, and stereo sound shifts left to right. In the prototype, "Guide me" speaks directions that lead the finger to the start of the line. Guide pulses that lead to a peak or a crossing are *(planned)*.
+4. **Ask.** The student presses a question button, for example "Highest point", and hears the answer in Hindi or English. Asking aloud is *(planned)*.
 
 ```mermaid
 journey
@@ -112,7 +115,7 @@ An AI description tells the student what the graph says. Tracing lets the studen
 | Stereo position of the tone | Where the finger is from left to right |
 | A distinct short pattern | The finger has reached a peak or a trough |
 | A soft click | The finger has crossed an axis |
-| Quickening pulses ("guide me") | The finger is getting closer to the feature it asked for |
+| Quickening pulses *(planned)* | The finger is getting closer to the feature it asked for. The prototype speaks directions instead |
 
 The full cue vocabulary, gestures and spoken phrases are in the [interaction design](docs/10-interaction-design.md).
 
@@ -124,8 +127,8 @@ The full cue vocabulary, gestures and spoken phrases are in the [interaction des
 | Touchscreen | The canvas the finger traces on |
 | Linear haptic motor | Amplitude-driven vibration that marks the line |
 | Stereo speakers or earbuds | Pitch for height, pan for left-right position |
-| Microphone | Spoken questions in Hindi |
-| NPU / GPU | Runs the vision-language and speech models offline |
+| Microphone *(planned)* | Spoken questions in Hindi |
+| NPU / GPU *(planned)* | Runs the vision-language and speech models offline |
 
 Camera, touch surface and actuator in one device do the job of an embossing machine, in the classroom, during the lesson.
 
@@ -199,7 +202,7 @@ sequenceDiagram
 Four design rules shape everything else:
 
 1. **The shape is never generated.** A generative model never draws or alters the curve.
-2. **Numbers are verified or not spoken.** Two independent readers must agree, or a sighted person confirms.
+2. **Numbers are verified or not spoken.** In the prototype a sighted person must confirm both axes. A second independent reader is *(planned)*.
 3. **Offline by construction.** Every component runs on the phone.
 4. **Heavy work is brief.** Models run once per capture and are released; tracing itself is a light workload.
 
@@ -211,7 +214,7 @@ Exploring graphs by touch and sound is established accessibility research, and t
 
 - **Automatic conversion.** A photo of a hand-drawn curve becomes a touch and sound trace with no manual tracing or sighted authoring step.
 - **Fully offline** on an ordinary phone.
-- **Spoken questions in an Indian language**, answered from the extracted curve.
+- **Questions answered in an Indian language** from the extracted curve. The prototype takes questions from buttons; spoken questions are *(planned)*.
 
 Whether tracing helps more than a spoken description is something we will measure, not something we claim.
 
@@ -255,7 +258,9 @@ The study design is in the [user research and validation plan](docs/05-user-rese
 ## Known limits
 
 - Single-curve graphs only. One vibration motor cannot separate two overlapping lines.
-- The 20 second figure is a design target, not yet a measurement.
+- Every accuracy figure so far comes from computer-made drawings. No real photo has been scored, and the axis number reader has no accuracy figure at all.
+- Photos of glossy whiteboards are mostly refused, and a strongly tilted camera can shift the axes.
+- The 20 second figure is a design target, not yet a measurement on a phone.
 - Nothing here has been tested with blind users yet. That testing is part of the prototype plan.
 - The business model is a hypothesis; no funder or school has been approached.
 
@@ -277,6 +282,9 @@ The study design is in the [user research and validation plan](docs/05-user-rese
 | 12 | [FAQ](docs/12-faq.md) | Questions from evaluators, teachers, students and developers |
 | 13 | [Glossary](docs/13-glossary.md) | Technical and accessibility terms |
 | 14 | [Prior art and positioning](docs/14-prior-art-and-positioning.md) | Related work with sources, what is and is not new |
+| 15 | [Prototype architecture](docs/15-prototype-architecture.md) | What the prototype's code does, module by module |
+| 16 | [Testing on a phone](docs/16-testing-on-a-phone.md) | Step by step checks for the first runs on a real phone |
+| | [Changelog](CHANGELOG.md) | What changed, by version |
 | | [Diagram gallery](docs/diagrams.md) | All architecture and flow diagrams in one place |
 | | [Architecture decision records](docs/adr/README.md) | Why each key design choice was made |
 | | [Idea deck (PDF)](docs/Sparsh-Graph-Idea-Deck.pdf) | Three-page summary |
@@ -289,6 +297,7 @@ These are living documents and will be updated during the build.
 .
 ├── README.md
 ├── BUILD_LOG.md              what was built and measured, with dates
+├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── app/                      the Android app (Kotlin, Jetpack Compose)
 │   └── src/main/java/app/sparsh/graph/
@@ -300,7 +309,7 @@ These are living documents and will be updated during the build.
 │       └── ui/               screens
 ├── tools/vision-check/       runs the curve extraction on a laptop against drawn test photos
 └── docs/
-    ├── 01-problem-statement.md ... 14-prior-art-and-positioning.md
+    ├── 01-problem-statement.md ... 16-testing-on-a-phone.md
     ├── diagrams.md
     ├── adr/                  architecture decision records
     ├── assets/               illustrations (SVG)

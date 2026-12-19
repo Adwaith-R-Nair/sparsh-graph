@@ -310,8 +310,10 @@ Run all commands from the repository root. The build needs JDK 25 and Android SD
 
 | Kind | Where | Needs | Command |
 |---|---|---|---|
-| Unit tests (86 in 13 files) | `app/src/test/java/` | A laptop. No phone, no emulator, no OpenCV | `./gradlew :app:testDebugUnitTest` |
+| Unit tests (23 files) | `app/src/test/java/` | A laptop. No phone, no emulator, no OpenCV | `./gradlew :app:testDebugUnitTest` |
 | Vision tests (21) | `app/src/visionTest/kotlin/`, run by the small project in `tools/vision-check/` | A laptop. Desktop OpenCV is downloaded by Gradle | `./gradlew -p tools/vision-check test` |
+| Photo benchmark (about 600 drawn photos) | Same folder, `RobustnessBenchmarkTest.kt` | A laptop, a few minutes | `./gradlew -p tools/vision-check bench` |
+| Screen tests | `app/src/androidTest/` | A phone, or an emulator with `-Pemulator` | `./gradlew :app:connectedDebugAndroidTest` |
 | Lint | Whole app | A laptop | `./gradlew :app:lintDebug` |
 | Build the APK | | A laptop | `./gradlew :app:assembleDebug` |
 | On a phone | By hand | A phone with Android 12 or later | [Testing on a phone](16-testing-on-a-phone.md) |
@@ -321,9 +323,10 @@ What each kind covers:
 - **Unit tests** cover the checks on teacher input in `ui/TeacherScreens.kt` and everything in `core/`: curve maths, scene rules, trace mapping, the trace engine with a fake tone and a fake vibration, the guidance rules, question answers, the number gate, feature finding, chaining, line erasing and draw-back scoring. `TraceEngineTest` lives in `core/trace/` in the test tree although `TraceEngine` itself is in the `trace/` package.
 - **Vision tests** run the real `CurvePipeline` on 22 test photos that the test code draws itself (`Sketch.kt`): plain paper, ruled paper, graph paper, chalk on a dark board, a page turned 5 degrees, a curve drawn in four strokes, two curves (must be refused), axes only (must be refused), a nearly black photo (must be refused). Each run writes pictures of every stage and a `results.txt` to `tools/vision-check/build/vision-debug/`. One extraction value can be tried over the whole set with `-Dparams=`, for example `./gradlew -p tools/vision-check test -Dparams=threshC=15`.
 - These photos are computer-made drawings, not photographs. Passing means the code runs and the geometry is right. It does not mean the starting values suit real paper, real light or a real phone camera.
-- There are no automated tests that run on a phone or an emulator in 0.1.0. The folder `app/src/androidTest/` holds no test files. The Compose test libraries are in the build file, and the screens carry test tags (for example `btn_STOP` and `numbers_confirm`), ready for such tests.
+- **Screen tests** drive the real app on an emulator or a phone: opening drawings and practice shapes, every question before and after a teacher confirms, the sight check, the numbers screen, touch on the trace surface, and 160 photos read in a row. They were added after 0.1.0 and have run on an emulator only. They cannot judge how vibration feels or how the voice sounds.
+- **The photo benchmark** scores the extraction on harder drawn photos: shadows, tilt, blur, glare, perspective, clutter and several pens. It counts correct curves, honest refusals and wrong curves that were accepted. The last number matters most.
 
-Results on the laptop, from the build log entry of 19 December 2026: 78 unit tests with 0 failures, 21 vision tests with 0 failures, lint with 0 errors. Eight more unit tests (`TeacherInputTest`) were added after that entry, which makes 86 in the code. Their result is not in the build log yet. The mean curve error on the drawn photos was 0.0014 to 0.0032 of the plot height against a limit of 0.03.
+Counts and results, with dates, are in the [build log](../BUILD_LOG.md).
 
 ## 11. Related documents
 

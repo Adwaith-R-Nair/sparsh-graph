@@ -61,7 +61,7 @@ Now check the permissions, before opening the app:
 adb shell "dumpsys package app.sparsh.graph | grep permission"
 ```
 
-Write down every permission name in the output. `android.permission.VIBRATE` should be there. `android.permission.INTERNET`, `android.permission.CAMERA` and `android.permission.RECORD_AUDIO` should not be there. `android.permission.ACCESS_NETWORK_STATE` is expected: a library adds it, and it only lets the app ask whether a network exists. If `INTERNET` is in the list, stop and tell the team. It means the build is not the one described in [ADR 0009](adr/0009-no-internet-permission-in-the-apk.md).
+Write down every permission name in the output. `android.permission.VIBRATE` should be there. `android.permission.INTERNET`, `android.permission.ACCESS_NETWORK_STATE`, `android.permission.CAMERA` and `android.permission.RECORD_AUDIO` should not be there. A name that starts with `app.sparsh.graph` is the app's own internal one and is fine. If `INTERNET` is in the list, stop and tell the team. It means the build is not the one described in [ADR 0009](adr/0009-no-internet-permission-in-the-apk.md).
 
 ## 4. What to write down
 
