@@ -78,6 +78,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
 
+    // Kept here, not on the trace screen: leaving the graph and coming back must not clear the wait.
+    var gateFails = 0
+    var gateClosedUntil = 0L
+
     /**
      * Moves to another screen. Ignored while a photo is being read: the read ends by choosing the screen
      * itself, and a screen change in between would let its result land under a student's finger.

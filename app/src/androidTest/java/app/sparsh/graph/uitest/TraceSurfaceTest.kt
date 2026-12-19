@@ -93,6 +93,31 @@ class TraceSurfaceTest : SparshUiTest() {
         }
     }
 
+    /** Stop means silence for the finger that is down. The next touch is helped again. */
+    @Test
+    fun stop_silencesTheGuidanceForTheFingerThatIsDown() {
+        openPracticeShape(0)
+        fun words(mark: Int) = stepsSince(mark).count { it.source == "guide" && it.action.startsWith("said:") }
+        onStableSurface("Stop while a finger rests far from the curve") { s ->
+            val p = s.farPoint()
+            val first = lastStepNumber()
+            s.down(p.x, p.y)
+            try {
+                waitFor("a guidance word before Stop", 30_000) { words(first) > 0 }
+                ask(Intent.STOP)
+                val stopped = lastStepNumber()
+                // Silence can only be shown by listening for a while: longer than the guide leaves between two words.
+                SystemClock.sleep(STOP_LISTEN_MS)
+                assertEquals("Stop must quiet the guidance for the finger that is still down.", 0, words(stopped))
+            } finally { s.up() }
+            val again = lastStepNumber()
+            s.down(p.x, p.y)
+            try {
+                waitFor("a guidance word at the next touch", 30_000) { words(again) > 0 }
+            } finally { s.up() }
+        }
+    }
+
     @Test
     fun liftingTheFinger_putsTheBandBackToZero() {
         openPracticeShape(0)
@@ -304,6 +329,20 @@ class TraceSurfaceTest : SparshUiTest() {
     }
 
     @Test
+    fun teacherCheck_leavingTheGraphDoesNotClearTheWait() {
+        openPracticeShape(0)
+        failTheTeacherCheck()
+        failTheTeacherCheck()
+        onMain { vm.go(Screen.HOME) }
+        waitForScreen(Screen.HOME)
+        openPracticeShape(0)
+        val mark = lastStepNumber()
+        show("btn_teacher").performTouchInput { longClick() }
+        waitFor("a spoken answer to the long press") { stepsSince(mark).any { it.action == "spoke: teacher check is waiting" } }
+        assertFalse("The wait must still hold after leaving the graph.", tagExists("gate_choice_0"))
+    }
+
+    @Test
     fun teacherDialogClose_returnsHome() {
         openPracticeShape(0)
         openTeacherDialog()
@@ -348,5 +387,9 @@ class TraceSurfaceTest : SparshUiTest() {
             b
         }
         assertEquals("After recreation a finger on the line should be in the top band.", topBand, band)
+    }
+
+    private companion object {
+        const val STOP_LISTEN_MS = 8_000L
     }
 }

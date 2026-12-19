@@ -99,6 +99,8 @@ private class Live {
     @Volatile var guideOn = true
     var disposed = false
     var fingerDown = false
+    /** Set by Stop while a finger rests on the graph: no guidance for that finger until it has lifted. */
+    var quietUntilLift = false
     /** Spoken after the screen has closed, when a student leaves with Back. */
     var goodbye: Said? = null
     var sweep: Job? = null
@@ -124,6 +126,8 @@ private fun yAtCurves(curves: List<PathEl>, x: Float): Float {
 
 /** Asks the guide about the last finger place. t is in the time base of touch events. Does not allocate. */
 private fun Live.askGuide(engine: TraceEngine, t: Long, active: Boolean) {
+    if (!active) quietUntilLift = false
+    if (quietUntilLift) return
     val xn = engine.lastFingerXN
     val yn = engine.lastFingerYN
     guide.onFinger(xn * plotWmm, yn * plotHmm, yAtCurves(curves, xn) * plotHmm, engine.lastBand, t, active, out)
@@ -225,15 +229,13 @@ fun TraceScreen(vm: SessionViewModel) {
     var arrow by remember { mutableStateOf<String?>(null) }
     var arrowAt by remember { mutableStateOf(0L) }
     var lastBack by remember { mutableStateOf(0L) }
-    var guideOn by remember { mutableStateOf(Flags.GUIDED_TRACE) }   // the one-word rescue; Stop switches it off
+    var guideOn by remember { mutableStateOf(Flags.GUIDED_TRACE) }   // the one-word rescue; Stop quiets it for the finger that is down
     var page by remember { mutableStateOf(0) }
     var armed by remember { mutableStateOf<String?>(null) }
     var armedAt by remember { mutableStateOf(0L) }
     var teacherMenu by remember { mutableStateOf(false) }
     // The teacher menu sits behind a check that needs sight: press the number shown, among three.
     var gate by remember { mutableStateOf<TeacherGate?>(null) }
-    var gateFails by remember { mutableStateOf(0) }
-    var gateClosedUntil by remember { mutableStateOf(0L) }
     var firedCell by remember { mutableStateOf<String?>(null) }
     var firedAt by remember { mutableStateOf(0L) }
 
@@ -369,10 +371,11 @@ fun TraceScreen(vm: SessionViewModel) {
         live.cancelSweep()
         when (intent) {
             Intent.STOP -> {
-                // Stop means silence: the answer, the sweep and a running "Guide me" search. The quiet rescue for
-                // a finger that has lost the line stays on: it only speaks after the finger has been off the line.
+                // Stop means silence: the answer, the sweep, a running "Guide me" search, and the one-word rescue
+                // for the finger that is down now. The rescue comes back when that finger lifts and touches again.
                 speech.stop()
                 live.guide.stop()
+                live.quietUntilLift = live.fingerDown
                 armed = null
                 if (drawMode) {
                     leaveDraw()
@@ -412,7 +415,9 @@ fun TraceScreen(vm: SessionViewModel) {
                 engine.beginStroke()
                 vm.say(Resolvers.answer(intent, s, null), "draw-back started")
             }
-            else -> vm.say(Resolvers.answer(intent, s, engine.answerXN, engine.answerYN), Phrases.label(intent).en)
+            else -> vm.say(
+                Resolvers.answer(intent, s, engine.answerXN, engine.answerYN, Resolvers.Glass(live.plotWmm, live.plotHmm, AppGraph.cfg.radiiMm[0])),
+                Phrases.label(intent).en)
         }
     }
 
@@ -561,7 +566,7 @@ fun TraceScreen(vm: SessionViewModel) {
                                 onLongClickLabel = "open the teacher menu",
                                 onLongClick = {
                                     vm.log("teacher", "asked for the teacher menu")
-                                    if (SystemClock.elapsedRealtime() < gateClosedUntil) {
+                                    if (SystemClock.elapsedRealtime() < vm.gateClosedUntil) {
                                         vm.say(Answer(ScreenPhrases.teacherGateWait.hi, ScreenPhrases.teacherGateWait.en), "teacher check is waiting")
                                     } else {
                                         gate = TeacherGate.next()
@@ -590,6 +595,7 @@ fun TraceScreen(vm: SessionViewModel) {
                             enabled = Flags.GUIDED_TRACE, armed = armed == "btn_guide_me", tag = "btn_guide_me") {
                             press("btn_guide_me", l, immediate = false) {
                                 vm.log("user", "pressed: Guide me")
+                                live.quietUntilLift = false
                                 live.cancelSweep()
                                 if (live.drawing) {
                                     // Spoken, not greyed out: a disabled button is silent, and silence reads as a missed tap.
@@ -663,15 +669,15 @@ fun TraceScreen(vm: SessionViewModel) {
                                         val done = g.after(n)
                                         if (g.round < TeacherGate.ROUNDS) gate = done
                                         else if (done.allRight) {
-                                            gate = null; gateFails = 0
+                                            gate = null; vm.gateFails = 0
                                             vm.log("teacher", "opened the teacher menu")
                                             teacherMenu = true
                                             vm.say(Answer(ScreenPhrases.teacherMenuOpen.hi, ScreenPhrases.teacherMenuOpen.en), "teacher menu open")
                                         } else {
                                             gate = null
-                                            gateFails++
-                                            if (gateFails >= GATE_FREE_FAILS) {
-                                                gateClosedUntil = SystemClock.elapsedRealtime() + GATE_WAIT_MS * (gateFails - GATE_FREE_FAILS + 1)
+                                            vm.gateFails++
+                                            if (vm.gateFails >= GATE_FREE_FAILS) {
+                                                vm.gateClosedUntil = SystemClock.elapsedRealtime() + GATE_WAIT_MS * (vm.gateFails - GATE_FREE_FAILS + 1)
                                             }
                                             vm.log("teacher", "teacher check failed")
                                             vm.say(Answer(ScreenPhrases.teacherGateClosed.hi, ScreenPhrases.teacherGateClosed.en), "teacher check failed")
