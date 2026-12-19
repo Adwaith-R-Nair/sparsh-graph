@@ -47,6 +47,14 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 - A drawing of the right shape in the wrong place is now told so, instead of "a little low".
 - Marks on numbers written just outside the plot are used where they are, not moved to its edge.
 - Speech stops when the app goes to the background, and "Play sound" can no longer start late under another answer.
+- "Describe graph" names level stretches: "goes up, then stays about level" for a distance-time graph, and "goes up in steps" for a staircase.
+- A line dropped from a peak to the x axis no longer splits the peak in two, and a tangent no longer replaces the curve.
+- Words and numbers written close to the curve are no longer joined to it, and the last small waves of a dying wave are no longer cut off.
+- A single 0 in the corner, written for both axes, stands for the point where the axes cross.
+- "Where am I" measures the true distance to the line, so a finger touching a steep part is told it is on the line.
+- "Stop" also silences the guidance for the finger that is down. It comes back at the next touch.
+- The wait after two failed teacher checks holds when the graph is closed and opened again.
+- Hindi: the sentence for a drawing far from its place no longer says that the shape matches, and "near the top", "near the bottom" and "dips" are corrected.
 - The graph surface has its TalkBack description in Hindi on a Hindi phone, and large system text no longer pushes the button names out of the panel.
 
 ## [0.1.0] - 2026-12-19

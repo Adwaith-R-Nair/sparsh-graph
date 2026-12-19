@@ -126,6 +126,63 @@ same photos, and the photos were also used to tune the code, so expect real phot
 - On the emulator a bundled drawing takes 640 to 750 ms from photo to curve.
 - 36 on-device tests pass on the emulator in 222 seconds.
 
+## Sat 19 Dec 2026, 09:00: review round 2, and the first camera round trip on the emulator
+
+Still no real phone and no real photo.
+
+A second review of the whole app found 23 faults that stood up to a second look. The ones that mattered most:
+
+- "Up or down" near the ends of a narrow wave could name the direction on the far side of the peak. It
+  happened on the first bundled drawing.
+- Two lines that cross, or a closed shape, were accepted as one curve with a false peak. They are now refused.
+- "Fix axes" on a graph with its origin in the middle of the page lost the left half of the curve.
+- A finger held perfectly still off the line got no guidance, because a still finger may send no events.
+- The teacher check could be passed by guessing one time in three. It now has two rounds and a wait.
+
+Measured after the fixes:
+
+- 30 cases of drawn test photos pass on the laptop, eight of them new. Five of the eight gave a wrong or
+  partial curve with the old code.
+- The benchmark of 635 photos gives the same result as before: 580 correct, 54 retakes, 1 wrong curve. The
+  new refusals cost no photo in it.
+- 37 on-device tests pass on the emulator in 234 seconds.
+
+Tried by hand on the emulator:
+
+- Take a photo, accept it, come back: the photo is read, the empty scene is refused with a reason in both
+  languages, and the photo is gone from the app's cache.
+- Leave a graph with Back twice, then open it again from the home screen.
+- System text at 200 percent. One button name still wrapped and lost its Hindi line, so the cap on text size
+  in the button panel went from 1.15 to 1.05.
+- Draw it back with a fast stroke. The app said "Draw across the whole graph" although the stroke did cross
+  it: the scorer wanted at least 20 touch points. It now takes a stroke of 4 points or more.
+
+## Sat 19 Dec 2026, 09:35: review round 3
+
+Still no real phone and no real photo.
+
+A third review found 20 faults. Four of them came from the fixes of round 2. The ones that mattered most:
+
+- "Describe graph" never mentioned a level stretch. A distance-time graph that rises and then stands still was
+  described as only going up.
+- A line dropped from the peak to the x axis, as teachers draw to show a maximum, turned one peak into two.
+- A word or a number written close to the end of the curve was read as part of the curve, or made the app refuse it.
+- A short tangent could take the place of the curve where the two run together.
+- A single 0 written in the corner, for both axes, shifted the whole scale a little.
+- "Where am I" said "above" or "below" for a finger that was touching a steep part of the line.
+- The Hindi sentence for a drawing far from its place said that the shape matches, even with a low score.
+- "Stop" did not silence the guidance for a finger that was still down.
+
+Measured after the fixes:
+
+- 39 cases of drawn test photos pass on the laptop, nine of them new. Seven of the nine failed with the old
+  code. One of those, a very narrow spike, is still refused; the test now accepts a refusal there, but not a
+  wrong curve.
+- The benchmark of 635 photos gives the same totals as before: 580 correct, 54 retakes, 1 wrong curve.
+- 220 unit tests pass. 40 on-device tests pass on the emulator in 226 seconds.
+
+Not tested: the reading of a corner 0 from a photo. Only the rule that places it has tests.
+
 ## Not yet checked on a phone
 
 Nothing has run on a real phone. The emulator runs above cover "does it start, does it crash, what
