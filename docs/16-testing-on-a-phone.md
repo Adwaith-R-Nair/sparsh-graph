@@ -235,7 +235,7 @@ These cover things that were built after the list in the build log was written.
 
 **Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
 
-**Check 22. A photo that cannot be read does not leave the old graph behind.** Open a test drawing and trace it. Go home, then choose a photo with no graph in it from the gallery. The "Please take the photo again" screen appears and speaks a reason. Tap "Fix axes by tapping", then "Cancel". The app should go to the home screen. It should not show the earlier graph.
+**Check 22. A photo that cannot be read does not leave the old graph behind.** Open a test drawing and trace it. Go home, then choose a photo with no graph in it from the gallery. The "Please take the photo again" screen appears and speaks a reason. Tap "Fix axes by tapping", then "Cancel". The app should go back to the "Please take the photo again" screen. It should not show the earlier graph.
 
 ## 11. If the app crashes: capturing a log
 
