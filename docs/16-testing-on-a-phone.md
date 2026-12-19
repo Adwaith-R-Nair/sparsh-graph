@@ -134,11 +134,11 @@ Write down: for each of the four, opened or not. If the "Please take the photo a
 **Check 6. A real photo.**
 Draw two axes and one curve on plain white paper with a dark marker. On the home screen tap "Take a photo". The phone's own camera app opens. The first time, the phone may ask which camera app to use. Take the photo from straight above, with the whole graph in the frame, and accept it. The app shows "Reading the photo..." and then the trace screen.
 Write down: did the camera open, did the photo come back, was a curve found, does the traced shape match what you drew. Then open Diagnostics and copy the `Last extraction (ms):` line.
-If the app says "No camera app was found", write that down and use "Choose from gallery" with a photo taken beforehand.
+If the app says "No camera app was found", write that down and use "Choose from gallery" with a photo taken beforehand. On some Android versions the picker needs a press on "Done" after the photo is chosen.
 
 **Check 7. The teacher's numbers screen opens without a crash.**
 This is the check for the removed INTERNET permission. Write a few numbers along both axes of your drawing, take the photo again, and wait for the trace screen. Press and hold "Teacher", then tap "Check the numbers". The screen shows the photo with a yellow box around the plot. The screen first says "Reading the numbers on the paper...", then "Type the number written on the paper at each yellow mark". Blue rings show the numbers the app found. The four fields may all be filled in, or only those of one axis, or none. All three count as a pass. A crash, or a screen that stays on "Reading the numbers on the paper..." for more than a minute, is a fail.
-Write down: which of the two happened, whether the proposed values were right, and how long the reading took, roughly. If it crashed, follow section 10.
+Write down: which fields were filled in (all four, one axis, or none), whether the values were right, and how long the reading took, roughly. If it crashed, follow section 11.
 
 **Check 8. Numbers are spoken only after Confirm.**
 Before confirming: tap "Back" on the numbers screen. Put a finger on the line, lift it, tap "More questions", then "Value at finger". The app must not speak any number. It should say "A teacher has not checked the numbers on this graph yet.", and then give a rough position such as "about halfway up".
@@ -232,7 +232,7 @@ These cover things that were built after the list in the build log was written.
 
 **Check 19. Buttons speak first.** On the home screen, make sure the switch reads "Student buttons: tap once to hear, again to use". Open a practice shape. Tap "Highest point" once: the app should speak only the button's name. Tap it again within 4 seconds: the app should answer. Tap a button once and wait 5 seconds, then tap again: it should speak the name again, not answer. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
 
-**Check 20. The teacher menu.** Tap "Teacher" once: the app says "This button is for the teacher." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Then press wrong numbers on purpose, twice in a row: the menu stays closed, and the next press and hold asks you to wait.
+**Check 20. The teacher menu.** Tap "Teacher" once: the app says "This button is for the teacher." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Tap "Cancel". Now press and hold "Teacher" again and press a wrong number both times: the app says "Teacher menu closed." Do the whole check wrong once more, then press and hold again straight away: the app asks you to wait. After about 15 seconds the check opens again.
 
 **Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
 

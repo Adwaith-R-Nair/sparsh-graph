@@ -38,8 +38,8 @@ The 0.1.0 prototype has a smaller language than the one planned below. This sect
 | Silence | Built: no tone over a gap in the line or outside the plot |
 | Axis click, axis tick | Not built |
 | Peak pattern | Changed: one short vibration cue (two ticks) and a high blip, once per entry within 4 mm of the peak |
-| Trough pattern | Changed: the same vibration cue as a peak, with a low blip. The two are told apart by the blip only |
-| x axis crossing | Not in the plan as a pattern. The prototype gives the same vibration cue with no blip |
+| Trough pattern | Changed: three short pulses and a low blip. A peak has two pulses and a high blip |
+| x axis crossing | Not in the plan as a pattern. The prototype gives one long buzz with no blip |
 | Edge bump | Changed: one short vibration click when the finger leaves the plot, and the tone stops |
 | Ready chime | Not built. The app speaks "The graph is ready. Slide one finger slowly." |
 | Listening on, listening off | Do not apply. There is no microphone use |
@@ -61,7 +61,7 @@ While the app speaks, the tone drops to 0.15 of its level, so the words are easi
 
 | Planned in section 3 | In the prototype |
 |---|---|
-| One finger down and move: trace | Built. Only the first finger traces. If it lifts, the trace ends, even if another finger is still down |
+| One finger down and move: trace | Built. One finger traces at a time. If it lifts, the trace ends, even if another finger is still down. The next finger that lands traces |
 | Double tap: where am I | Not built. "Where am I" is a button |
 | Long press: start Guide me | Not built. "Guide me" is a button |
 | Two finger tap: play the sweep | Not built. "Play sound" is a button |
@@ -91,7 +91,7 @@ The phrase catalogue of section 6 is not used word for word. The sentences the a
 
 ### Relative positions
 
-Section 7 is built as written. The nine bands and their thresholds in `Phrases.bandIndex` match the table in section 7 exactly. Two things differ. The status is one value for the whole graph, so the mixed status case in section 7 (one axis verified, the other not) cannot happen. The state after a teacher confirms is `VERIFIED`, not `TEACHER_CONFIRMED`, and the sentence spoken then is "A teacher has checked the numbers." And the sentence the app says when numbers are not available is always "The numbers on this graph could not be read. Positions will be given approximately.", even when the true reason is that no teacher has confirmed them yet. The true reason is shown on screen as text.
+Section 7 is built as written. The nine bands and their thresholds in `Phrases.bandIndex` match the table in section 7 exactly. Two things differ. The status is one value for the whole graph, so the mixed status case in section 7 (one axis verified, the other not) cannot happen. The state after a teacher confirms is `VERIFIED`, not `TEACHER_CONFIRMED`, and the sentence spoken then is "A teacher has checked the numbers." And the sentence the app says when numbers are not available is always "A teacher has not checked the numbers on this graph yet. Positions will be given approximately." The detailed reason is shown on screen as text.
 
 ## 2. Cue vocabulary
 

@@ -236,7 +236,7 @@ flowchart TD
     C --> D["ScaleGate.fitAxis: straight-line fit per axis"]
     D --> E{"Both fits good enough to show?"}
     E -- "yes" --> F["Fields are filled with the proposal (confirmedBy = null)"]
-    E -- "no" --> G["Screen says the numbers were not read reliably. Only an axis with a good fit is filled in"]
+    E -- "no" --> G["Only an axis with a good fit is filled in. The teacher types the rest"]
     F --> H{"Teacher presses"}
     G --> H
     H -- "Confirm these numbers" --> I["Both AxisCal get confirmedBy = TEACHER"]
@@ -256,7 +256,7 @@ Where the rule is enforced:
 | `parseAxisValue` and the checks in `NumbersScreen`, in `ui/TeacherScreens.kt` | The button is enabled only when all four fields hold a number and the two values of each axis differ. "1,000" is refused, so it cannot be read as 1 |
 | `ScaleGate.mismatchedTicks` and `needsSecondLook` | A typed scale that disagrees with the numbers read from the paper needs a second, separate press |
 | `ScaleGate.decide` | Returns `VERIFIED` only when both axes have `confirmedBy == Source.TEACHER` |
-| `Resolvers.numbersAllowed` in `core/qa/Resolvers.kt` | True only when `scene.state == VERIFIED`. Every answer that could contain an axis value asks it first |
+| `Resolvers.numbersAllowed` in `core/qa/Resolvers.kt` | True only when `scene.state == VERIFIED` and both axes have `confirmedBy == TEACHER`. Every answer that could contain an axis value asks it first |
 | `SceneInvariants.validate` | Reports a `VERIFIED` scene that does not have two teacher-confirmed axes |
 
 When numbers are not allowed, the answer gives a position in one of nine everyday bands ("near the left edge", "about a third of the way across", "about halfway up"). "Value at finger" also says first that a teacher has not checked the numbers on this graph yet. The trace screen shows a line of text with the reason, taken from `core/gate/GateReason.kt`: a practice shape, no axes found, too few numbers read, numbers that do not agree, or not yet confirmed.
@@ -275,7 +275,7 @@ Tests that prove it. All but the last are in `app/src/test/java/app/sparsh/graph
 
 Two limits of the gate as built, for whoever changes it next:
 
-- The gate is one check on `scene.state`. `Resolvers.numbersAllowed` does not look at `confirmedBy` again, and `SceneInvariants.validate` is not run after the teacher confirms. Any new code that builds a `Scene` with state `VERIFIED` by another route would pass. Keep `confirmNumbers` the only writer.
+- The gate trusts `Source.TEACHER`, and `SceneInvariants.validate` is not run after the teacher confirms. Keep `confirmNumbers` the only code that writes it.
 - The gate covers axis values. It does not cover counts ("There are two peaks") or the draw-back score ("Match 80 percent"), which are spoken in any state. The digit test covers the answers from `Resolvers`, not the draw-back sentence.
 
 ## 8. Feature flags
@@ -303,7 +303,7 @@ Extraction values can also be changed without touching code. `vision/ExtractPara
 | A saved library of graphs | None. One graph at a time, in memory | |
 | More than one curve | Refused with "Two curves were found" | |
 
-A few pieces of unused code are left from the plan and can confuse a first reading: `core/qa/IntentMatcher.kt` (Hindi keywords to intents, used only by tests), `SpeechIn` and `NoSpeechIn` in `speech/Speech.kt`, `FakeExtractor` in `vision/Contracts.kt`, `ToneOut.muted` and `TraceEngine.suppressed`.
+Two unused switches are left from the plan and can confuse a first reading: `ToneOut.muted` and `TraceEngine.suppressed`.
 
 ## 10. Tests: where they live and how to run them
 
@@ -311,7 +311,7 @@ Run all commands from the repository root. The build needs JDK 25 and Android SD
 
 | Kind | Where | Needs | Command |
 |---|---|---|---|
-| Unit tests (23 files) | `app/src/test/java/` | A laptop. No phone, no emulator, no OpenCV | `./gradlew :app:testDebugUnitTest` |
+| Unit tests | `app/src/test/java/` | A laptop. No phone, no emulator, no OpenCV | `./gradlew :app:testDebugUnitTest` |
 | Vision tests | `app/src/visionTest/kotlin/`, run by the small project in `tools/vision-check/` | A laptop. Desktop OpenCV is downloaded by Gradle | `./gradlew -p tools/vision-check test` |
 | Photo benchmark (about 600 drawn photos) | Same folder, `RobustnessBenchmarkTest.kt` | A laptop, a few minutes | `./gradlew -p tools/vision-check bench` |
 | Screen tests | `app/src/androidTest/` | A phone, or an emulator with `-Pemulator` | `./gradlew :app:connectedDebugAndroidTest` |

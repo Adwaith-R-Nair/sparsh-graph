@@ -6,13 +6,13 @@ When this plan was written there was no code. Sections 1 to 13 are still the pla
 
 ## In the prototype
 
-*Added on 19 December 2026. Counts were taken from the test files. Results are from the entry of that date in [`BUILD_LOG.md`](../BUILD_LOG.md).*
+*Added on 19 December 2026. Counts and results are from the entry of that date in [`BUILD_LOG.md`](../BUILD_LOG.md).*
 
 ### What exists at each level
 
 | Level | Planned | State today |
 |---|---|---|
-| 1 Unit | JUnit tests of pure Kotlin logic | Exists, in 23 files under `app/src/test/java/`. The current count and result are in the [build log](../BUILD_LOG.md). Run with `./gradlew :app:testDebugUnitTest` |
+| 1 Unit | JUnit tests of pure Kotlin logic | Exists, under `app/src/test/java/`. The current count and result are in the [build log](../BUILD_LOG.md). Run with `./gradlew :app:testDebugUnitTest` |
 | 2 Golden image | 30 or more labelled real photos | Does not exist. There are no real photos yet. In its place, a set of fast tests runs the real extraction pipeline on photos that the test code draws itself (`./gradlew -p tools/vision-check test`), and a benchmark scores it on about 600 harder drawn photos with shadows, tilt, blur, glare and clutter (`./gradlew -p tools/vision-check bench`). Results are in the [build log](../BUILD_LOG.md) |
 | 3 Instrumented | Tests that run on a phone or emulator | Exist since the changes after 0.1.0, in `app/src/androidTest/`. They have run on an Android emulator only, never on a phone. Counts are in the [build log](../BUILD_LOG.md) |
 | 4 Manual on-device | Checklists | Not started. The first checklist is [testing on a phone](16-testing-on-a-phone.md) |
@@ -24,21 +24,32 @@ Lint also runs clean: `./gradlew :app:lintDebug` reports 0 errors.
 
 The module names in section 3 below are the planned ones. The code is organised differently (see the [prototype architecture](15-prototype-architecture.md)). This is the real list.
 
-| Test file, under `app/src/test/java/` | Tests | Covers |
-|---|---|---|
-| `sparsh/curve/CurveMathTest.kt` | 1 | Peaks, troughs, crossings, resampling, smoothing and distance measures, as one run of self checks |
-| `app/sparsh/graph/core/scene/SceneInvariantsTest.kt` | 5 | Every practice shape is valid. Broken scenes are reported, including a scene marked `VERIFIED` without teacher-confirmed axes. Coordinate conversions round-trip |
-| `app/sparsh/graph/core/extract/ChainingTest.kt` | 7 | Joining ink pieces into one curve, and the two refusal rules |
-| `app/sparsh/graph/core/extract/ColumnsTest.kt` | 2 | Gap filling and the column helpers |
-| `app/sparsh/graph/core/extract/LineEraserTest.kt` | 3 | Lines are erased without cutting a curve that crosses them |
-| `app/sparsh/graph/core/features/FeatureFinderTest.kt` | 4 | Peaks, troughs and x crossings |
-| `app/sparsh/graph/core/gate/ScaleGateTest.kt` | 6 | The straight-line fit of tick numbers, one misread tick being caught and named, the decide rules, and parsing of tick text |
-| `app/sparsh/graph/core/qa/ResolversTest.kt` | 8 | Every answer. No digit is spoken without confirmed numbers. A proposal alone does not unlock numbers |
-| `app/sparsh/graph/core/guide/GuideEngineTest.kt` | 7 | When a guidance word is given, and when the engine stays silent |
-| `app/sparsh/graph/core/trace/TraceMapperTest.kt` | 13 | Bands by distance, hysteresis, pitch from the curve's height, pan, gaps, landmarks |
-| `app/sparsh/graph/core/trace/TraceEngineTest.kt` | 11 | The trace engine with a fake tone and a fake vibration, including the sweep, draw mode, and one regression test for a fault found in review |
-| `app/sparsh/graph/core/score/DrawBackScorerTest.kt` | 11 | The draw-back score |
-| `app/sparsh/graph/ui/TeacherInputTest.kt` | 8 | What a teacher types or taps: plain numbers and a decimal comma are accepted, a thousands separator, words and empty text are refused, and axis taps on one spot, in the wrong order or slanted are refused |
+| Test file, under `app/src/test/java/` | Covers |
+|---|---|
+| `sparsh/curve/CurveMathTest.kt` | Peaks, troughs, crossings, resampling, smoothing and distance measures, as one run of self checks |
+| `app/sparsh/graph/core/scene/SceneInvariantsTest.kt` | Every practice shape is valid. Broken scenes are reported, including a scene marked `VERIFIED` without teacher-confirmed axes. Coordinate conversions round-trip |
+| `app/sparsh/graph/core/extract/ChainingTest.kt` | Joining ink pieces into one curve, and the two refusal rules |
+| `app/sparsh/graph/core/extract/ColumnsTest.kt` | Gap filling and the column helpers |
+| `app/sparsh/graph/core/extract/LineEraserTest.kt` | Lines are erased without cutting a curve that crosses them |
+| `app/sparsh/graph/core/features/FeatureFinderTest.kt` | Peaks, troughs and x crossings |
+| `app/sparsh/graph/core/gate/ScaleGateTest.kt` | The straight-line fit of tick numbers, one misread tick being caught and named, the decide rules, and parsing of tick text |
+| `app/sparsh/graph/core/qa/ResolversTest.kt` | Every answer. No digit is spoken without confirmed numbers. A proposal alone does not unlock numbers |
+| `app/sparsh/graph/core/guide/GuideEngineTest.kt` | When a guidance word is given, and when the engine stays silent |
+| `app/sparsh/graph/core/trace/TraceMapperTest.kt` | Bands by distance, hysteresis, pitch from the curve's height, pan, gaps, landmarks |
+| `app/sparsh/graph/core/trace/TraceEngineTest.kt` | The trace engine with a fake tone and a fake vibration, including the sweep, draw mode, and one regression test for a fault found in review |
+| `app/sparsh/graph/core/score/DrawBackScorerTest.kt` | The draw-back score |
+| `app/sparsh/graph/ui/TeacherInputTest.kt` | What a teacher types or taps: plain numbers and a decimal comma are accepted, a thousands separator, words and empty text are refused, and axis taps on one spot, in the wrong order or slanted are refused |
+| `app/sparsh/graph/core/extract/SkewTest.kt` | The turn of the page is measured from the axes, not from a long sloped stroke, and a leaning y axis is found |
+| `app/sparsh/graph/core/extract/HintCheckTest.kt` | Three tapped points are accepted only when they can be two axes |
+| `app/sparsh/graph/core/qa/ConsistencyTest.kt` | Two buttons never give two different answers about the same line |
+| `app/sparsh/graph/core/qa/LevelStretchTest.kt` | Level parts of a line in the overview, and a level top as the highest part |
+| `app/sparsh/graph/core/qa/SpokenNumbersTest.kt` | On a confirmed graph every spoken value is the true one. The same questions without confirmation speak no digit |
+| `app/sparsh/graph/core/qa/DigitsTest.kt` | Devanagari digits and the minus sign become plain ones, so a typed value is read correctly |
+| `app/sparsh/graph/core/qa/ExtremePointTest.kt` | Highest and lowest point over the whole line, ends included |
+| `app/sparsh/graph/core/qa/PhrasesNumberTest.kt` | A spoken value keeps enough decimals to tell places on a small axis apart |
+| `app/sparsh/graph/core/trace/ToneShapeTest.kt` | Low notes get quiet harmonics so a phone speaker can play them, and a blip still fits on top |
+| `app/sparsh/graph/core/trace/HapticSequencerTest.kt` | A fast crossing of the line is always felt, and cues and bands replace each other in the right order |
+| `app/sparsh/graph/core/trace/HapticPatternsTest.kt` | Nearer the line is stronger and faster, and the cues can be told apart by counting and by length |
 
 Planned unit tests in section 3 that have no counterpart, because the code they would test does not exist: the vision-language model parser (`TickReader` as planned), the two-reader reconciler, the question classifier, the phrasing numeral check, the library, and serialisation.
 

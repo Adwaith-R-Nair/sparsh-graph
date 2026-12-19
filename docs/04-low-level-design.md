@@ -129,7 +129,7 @@ Tick reading does not start in parallel with curve extraction. It starts when a 
 
 | Condition | Planned | As built |
 |---|---|---|
-| No axes found | Continue on the bounding box, tell the user | Continues on the box of the curve. The spoken opening line says only that the numbers could not be read. The exact reason ("no axes were found in the photo") is shown on screen as text |
+| No axes found | Continue on the bounding box, tell the user | Continues on the box of the curve. The spoken opening line says only that a teacher has not checked the numbers yet. The exact reason ("no axes were found in the photo") is shown on screen as text |
 | No single curve | Explain, offer a retake | Built. The reason is spoken and shown |
 | Readers disagree | Relative scale, offer confirmation | There is one reader. A poor fit is reported to the teacher, who can type the values |
 | Model fails to load | Skip tick reading | Does not apply. If text recognition fails, the teacher's fields stay empty |
