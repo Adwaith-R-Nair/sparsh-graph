@@ -139,6 +139,8 @@ fun SettingsScreen(vm: SessionViewModel) {
 
             Section(L("For teachers", "शिक्षकों के लिए"), "")
             row(L("Progress report", "प्रगति रिपोर्ट"), "settings_progress") { vm.go(Screen.PROGRESS) }
+            row(L("How the AI decided", "AI ने कैसे तय किया"), "settings_ailog") { vm.go(Screen.AI_LOG) }
+            row(L("Phone check", "फ़ोन की जाँच"), "settings_phonecheck") { vm.go(Screen.PHONE_CHECK) }
             row(L("Diagnostics", "जाँच"), "home_diagnostics") { vm.go(Screen.DIAGNOSTICS) }
         }
     }

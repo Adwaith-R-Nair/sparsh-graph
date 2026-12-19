@@ -88,19 +88,19 @@ def animal_cell():
             d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=INK)
     f.part("Cell membrane", (930, 470), (1020, 200), "The thin outer layer. It holds the cell together and lets food in and waste out.",
            "कोशिका की पतली बाहरी परत। यह कोशिका को बाँधे रखती है और भोजन अंदर, कचरा बाहर जाने देती है।", "कोशिका झिल्ली")
-    f.part("Nucleus", (665, 580), (1010, 330), "The control centre. It holds the DNA, the instructions for the cell.",
+    f.part("Nucleus", (522, 700), (130, 640), "The control centre. It holds the DNA, the instructions for the cell.",
            "कोशिका का नियंत्रण केंद्र। इसमें DNA होता है, जो कोशिका के निर्देश हैं।", "केंद्रक")
-    f.part("Nucleolus", (600, 640), (1030, 420), "A dark spot inside the nucleus that makes ribosomes.",
+    f.part("Nucleolus", (612, 646), (1060, 700), "A dark spot inside the nucleus that makes ribosomes.",
            "केंद्रक के अंदर का गहरा भाग, जो राइबोसोम बनाता है।", "केंद्रिका")
     f.part("Mitochondria", (380, 820), (180, 1080), "The power house. It turns food into energy for the cell.",
            "कोशिका का बिजलीघर। यह भोजन से ऊर्जा बनाता है।", "माइटोकॉन्ड्रिया")
-    f.part("Golgi body", (830, 520), (1040, 1000), "Packs and sends out proteins made by the cell.",
+    f.part("Golgi body", (840, 500), (1040, 340), "Packs and sends out proteins made by the cell.",
            "कोशिका में बने प्रोटीन को पैक करके आगे भेजता है।", "गॉल्जी काय")
-    f.part("Endoplasmic reticulum", (455, 540), (250, 330), "A network of tubes that carries materials and helps make proteins.",
+    f.part("Endoplasmic reticulum", (430, 576), (300, 250), "A network of tubes that carries materials and helps make proteins.",
            "नलियों का जाल जो सामान ले जाता है और प्रोटीन बनाने में मदद करता है।", "अंतःप्रद्रव्यी जालिका")
     f.part("Lysosome", (470, 450), (160, 440), "Breaks down waste and worn-out parts. The cleaner of the cell.",
            "कचरे और पुराने भागों को तोड़ता है। कोशिका का सफ़ाईकर्मी।", "लाइसोसोम")
-    f.part("Cytoplasm", (720, 830), (720, 1120), "The jelly that fills the cell. All the parts float in it.",
+    f.part("Cytoplasm", (560, 870), (560, 1110), "The jelly that fills the cell. All the parts float in it.",
            "कोशिका को भरने वाला जेली जैसा पदार्थ। सारे भाग इसमें तैरते हैं।", "कोशिकाद्रव्य")
     f.save()
 

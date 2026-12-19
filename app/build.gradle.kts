@@ -69,6 +69,9 @@ dependencies {
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.text.devanagari)
     implementation(libs.mlkit.labeling)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     implementation(libs.mlkit.genai.prompt)
 
     testImplementation(libs.junit)

@@ -18,20 +18,20 @@
   {
    "label": "Nucleus",
    "label_hi": "केंद्रक",
-   "x": 0.5542,
-   "y": 0.4833,
-   "lx": 0.8417,
-   "ly": 0.275,
+   "x": 0.435,
+   "y": 0.5833,
+   "lx": 0.1083,
+   "ly": 0.5333,
    "en": "The control centre. It holds the DNA, the instructions for the cell.",
    "hi": "कोशिका का नियंत्रण केंद्र। इसमें DNA होता है, जो कोशिका के निर्देश हैं।"
   },
   {
    "label": "Nucleolus",
    "label_hi": "केंद्रिका",
-   "x": 0.5,
-   "y": 0.5333,
-   "lx": 0.8583,
-   "ly": 0.35,
+   "x": 0.51,
+   "y": 0.5383,
+   "lx": 0.8833,
+   "ly": 0.5833,
    "en": "A dark spot inside the nucleus that makes ribosomes.",
    "hi": "केंद्रक के अंदर का गहरा भाग, जो राइबोसोम बनाता है।"
   },
@@ -48,20 +48,20 @@
   {
    "label": "Golgi body",
    "label_hi": "गॉल्जी काय",
-   "x": 0.6917,
-   "y": 0.4333,
+   "x": 0.7,
+   "y": 0.4167,
    "lx": 0.8667,
-   "ly": 0.8333,
+   "ly": 0.2833,
    "en": "Packs and sends out proteins made by the cell.",
    "hi": "कोशिका में बने प्रोटीन को पैक करके आगे भेजता है।"
   },
   {
    "label": "Endoplasmic reticulum",
    "label_hi": "अंतःप्रद्रव्यी जालिका",
-   "x": 0.3792,
-   "y": 0.45,
-   "lx": 0.2083,
-   "ly": 0.275,
+   "x": 0.3583,
+   "y": 0.48,
+   "lx": 0.25,
+   "ly": 0.2083,
    "en": "A network of tubes that carries materials and helps make proteins.",
    "hi": "नलियों का जाल जो सामान ले जाता है और प्रोटीन बनाने में मदद करता है।"
   },
@@ -78,10 +78,10 @@
   {
    "label": "Cytoplasm",
    "label_hi": "कोशिकाद्रव्य",
-   "x": 0.6,
-   "y": 0.6917,
-   "lx": 0.6,
-   "ly": 0.9333,
+   "x": 0.4667,
+   "y": 0.725,
+   "lx": 0.4667,
+   "ly": 0.925,
    "en": "The jelly that fills the cell. All the parts float in it.",
    "hi": "कोशिका को भरने वाला जेली जैसा पदार्थ। सारे भाग इसमें तैरते हैं।"
   }

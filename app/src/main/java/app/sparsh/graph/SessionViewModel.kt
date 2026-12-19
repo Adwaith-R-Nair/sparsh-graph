@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM, PRACTICE, PROGRESS, WELCOME }
+enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM, PRACTICE, PROGRESS, WELCOME, AI_LOG, PHONE_CHECK, CAMERA }
 
 /** What the app last said, kept so a sighted person can read it with the sound off. */
 data class Spoken(val hi: String, val en: String)
@@ -140,6 +140,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun discard(uri: Uri) {
         try { getApplication<Application>().contentResolver.delete(uri, null, null) } catch (e: Exception) { }
     }
+    /** A photo taken by the live camera, already in memory. */
+    fun loadBitmap(bmp: Bitmap, autoDiagram: Boolean = true) = loadWith("live camera photo", autoDiagram) { bmp }
     fun loadSample(name: String) = loadWith("sample $name") { PhotoLoader.loadAsset(getApplication(), "samples/$name") }
 
     private fun loadWith(what: String, autoDiagram: Boolean = false, decode: () -> Bitmap) {

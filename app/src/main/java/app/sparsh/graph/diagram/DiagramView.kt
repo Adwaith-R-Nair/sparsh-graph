@@ -165,7 +165,7 @@ class DiagramView(context: Context) : View(context) {
         val show = if (guideTo >= 0) guideTo else current
         if (show >= 0) {
             val (px, py) = toPx(d.parts[show].x, d.parts[show].y)
-            canvas.drawCircle(px, py, 9f * pxPerMm, ring)
+            canvas.drawCircle(px, py, 6f * pxPerMm, ring)
         }
         if (fingerDown) canvas.drawCircle(fx, fy, 5f * dm.density * 2, dot)
     }

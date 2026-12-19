@@ -151,7 +151,10 @@ fun HomeScreen(vm: SessionViewModel) {
         // A photo becomes a graph to trace when it holds one curve, otherwise a diagram to explore.
         BigAction(
             GlyphKind.CAMERA, "Photograph a graph or diagram", "ग्राफ़ या चित्र की फ़ोटो लीजिए", strong = true,
-            enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().height(124.dp)) { takePhoto() }
+            // The live camera tells a blind user how to aim and takes the photo itself; the phone's camera app is the fallback.
+            enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().height(124.dp)) {
+                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) vm.go(Screen.CAMERA) else takePhoto()
+            }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigAction(GlyphKind.PHOTO, "Open a picture", "तस्वीर खोलिए", enabled = !busy && !launching, tag = "home_gallery",
                 modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -207,6 +210,38 @@ fun PracticeScreen(vm: SessionViewModel) {
             Text(L("Practice", "अभ्यास"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.semantics { heading() })
         }
         Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // An equation from the book or the board, typed or spoken, becomes a graph to trace. Offline and exact.
+            Section(L("Type or say an equation", "समीकरण लिखिए या बोलिए"), L("Like y = x^2 - 4 or y = sin x. It becomes a graph to feel.", "जैसे y = x^2 - 4 या y = sin x। यह छूने लायक़ ग्राफ़ बन जाएगा।"))
+            var eq by remember { mutableStateOf("") }
+            var eqProblem by remember { mutableStateOf<String?>(null) }
+            fun draw(text: String) {
+                eqProblem = null
+                try {
+                    val sc = app.sparsh.graph.core.scene.Equation.scene(text)
+                    vm.log("user", "equation", text)
+                    vm.openFake(sc)
+                } catch (e: app.sparsh.graph.core.scene.Equation.Problem) {
+                    eqProblem = e.message; AppGraph.speech.speak("यह समीकरण पढ़ा नहीं जा सका।", e.message ?: "That equation could not be read.")
+                }
+            }
+            val eqAsker = app.sparsh.graph.ai.rememberVoiceAsker({ false }, { heard ->
+                val t = app.sparsh.graph.core.scene.Equation.fromSpeech(heard); eq = t; draw(t)
+            }) { AppGraph.speech.speak("कुछ सुनाई नहीं दिया।", "I did not hear an equation.") }
+            androidx.compose.material3.OutlinedTextField(value = eq, onValueChange = { eq = it; eqProblem = null }, singleLine = true,
+                label = { Text("y = ...") }, modifier = Modifier.fillMaxWidth().testTag("equation_field"),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { draw(eq) }))
+            Row(Modifier.fillMaxWidth().height(72.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TwoLineButton("Make the graph", "ग्राफ़ बनाइए", Modifier.weight(1f).fillMaxHeight(), strong = true, enabled = eq.isNotBlank(), tag = "equation_draw", glyph = GlyphKind.LEARN) { draw(eq) }
+                TwoLineButton("Say it", "बोलिए", Modifier.weight(1f).fillMaxHeight(), tag = "equation_say", glyph = GlyphKind.MIC) { eqAsker.ask() }
+            }
+            eqProblem?.let { Problem(it) }
+            Row(Modifier.fillMaxWidth().height(60.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("y = x^2 - 4", "y = sin x", "y = 2x + 1", "y = x^3 - 3x").forEachIndexed { i, ex ->
+                    TwoLineButton(ex.removePrefix("y = "), "", Modifier.weight(1f).fillMaxHeight(), tag = "equation_example_$i") { eq = ex; draw(ex) }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             Section(L("Graphs", "ग्राफ़"), L("Trace them, then press Quiz me in More questions.", "छूकर समझिए, फिर और प्रश्न में क्विज़ दबाइए।"))
             fakes.forEachIndexed { i, scene ->
                 val title = scene.title?.text ?: "Shape"
@@ -248,7 +283,10 @@ private fun DiagramThumb(name: String) {
             runCatching { context.assets.open("diagrams/$name.png").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }?.asImageBitmap() }.getOrNull()
         }
     }
-    bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(Chalk)) }
+    // Inverted like the diagram itself: white lines on black, no glare in a black list.
+    bmp?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))) }
 }
 
 /** A large action: an icon, an English name and a Hindi name. Outlined, or solid yellow for the main one. */

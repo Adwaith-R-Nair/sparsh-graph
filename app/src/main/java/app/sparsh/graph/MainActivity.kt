@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
                         Screen.PRACTICE -> { BackHandler { vm.go(Screen.HOME) }; PracticeScreen(vm) }
                         Screen.PROGRESS -> { BackHandler { vm.go(Screen.SETTINGS) }; ProgressScreen(vm) }
                         Screen.WELCOME -> WelcomeScreen(vm)
+                        Screen.CAMERA -> { BackHandler { vm.go(Screen.HOME) }; app.sparsh.graph.ui.CameraScreen(vm) }
+                        Screen.AI_LOG -> { BackHandler { vm.go(Screen.SETTINGS) }; app.sparsh.graph.ui.AiLogScreen(vm) }
+                        Screen.PHONE_CHECK -> { BackHandler { vm.go(Screen.SETTINGS) }; app.sparsh.graph.ui.PhoneCheckScreen(vm) }
                     }
                 }
             }

@@ -5,6 +5,11 @@
     <!-- CAMERA is deliberately not declared: photos come from the system camera app. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- The camera, for the live camera that tells a blind user how to aim ("move left, closer, hold still") and
+         takes the photo by itself. Asked for the first time it opens; the phone's own camera app stays as a fallback. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- The microphone, asked for only when the user first presses "Ask a question". -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

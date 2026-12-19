@@ -21,6 +21,10 @@ object FakeScenes {
     private fun curve(x0: Float, x1: Float, n: Int = N, f: (Float) -> Float): List<Pt> =
         List(n) { i -> val x = x0 + (x1 - x0) * i / (n - 1); Pt(x, f(x).coerceIn(0f, 1f)) }
 
+    /** A built-in graph from curves in 0-to-1 plot coordinates (y up). Used by equations as well as the shapes below. */
+    fun fromPaths(title: String, paths: List<List<Pt>>, xAxisYN: Float?, yAxisXN: Float? = 0f): Scene =
+        scene(title, paths, xAxisYN).let { it.copy(frame = it.frame.copy(yAxisXN = yAxisXN)) }
+
     private fun scene(title: String, paths: List<List<Pt>>, xAxisYN: Float?): Scene {
         val els = ArrayList<Element>()
         paths.forEachIndexed { i, p -> els += PathEl("c${i + 1}", PathRole.CURVE, p) }
