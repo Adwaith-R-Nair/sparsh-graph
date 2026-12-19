@@ -60,4 +60,20 @@ class FeatureFinderTest {
         assertEquals(0, count(found, PointRole.X_CROSSING))
         assertTrue(FeatureFinder.find(emptyList(), 0.5f).isEmpty())
     }
+
+    @Test
+    fun aTopWithASmallDentIsOnePeakAndARealDipMakesTwo() {
+        // one hump whose top is flat with a dent of 0.01 in the middle: two samples of the same height
+        fun hump(dent: Float) = List(201) { i ->
+            val x = 0.1f + 0.8f * i / 200
+            val y = minOf(0.8f, 0.2f + 1.2f * sin(PI.toFloat() * i / 200))
+            Pt(x, if (i in 95..105) y - dent else y)
+        }
+        val dented = FeatureFinder.find(listOf(PathEl("c1", PathRole.CURVE, hump(0.01f))), null)
+        assertEquals(1, count(dented, PointRole.PEAK))
+        assertEquals(0, count(dented, PointRole.TROUGH))
+        val twoHumps = FeatureFinder.find(listOf(PathEl("c1", PathRole.CURVE, hump(0.2f))), null)
+        assertEquals(2, count(twoHumps, PointRole.PEAK))
+        assertEquals(1, count(twoHumps, PointRole.TROUGH))
+    }
 }
