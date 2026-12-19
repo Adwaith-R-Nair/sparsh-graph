@@ -141,4 +141,27 @@ class ChainingTest {
         assertEquals(2, Chaining.chains(listOf(down, up.copy(left = 800, right = 1050)), w, h, p, axisRow).size)
         assertEquals(2, Chaining.chains(listOf(down, up), w, h, p.copy(axisJoinGapFrac = 0.0), axisRow).size)
     }
+
+    @Test
+    fun anArrowheadOnTheAxisIsNotJoinedToACurveThatLandsThere() {
+        val axis = 800f
+        val hill = piece(1, 200, 800) { axis - 4f * 600f * ((it - 200) / 600f) * (1 - (it - 200) / 600f) }
+        val head = Piece(2, 1040, 780, 1080, 820, 900, axis, axis)
+        val out = Chaining.pick(listOf(hill, head), w, h, axesBox, p, refWidth = 950, axisRow = axis)
+        assertTrue(out.toString(), out is ChainOutcome.Curve)
+        assertEquals(listOf(1), (out as ChainOutcome.Curve).pieces.map { it.id })
+        // a second hill that also starts on the axis is still the same curve
+        val next = piece(3, 900, 1090) { axis - 4f * 300f * ((it - 900) / 190f) * (1 - (it - 900) / 190f) }
+        val both = Chaining.pick(listOf(hill, next), w, h, axesBox, p, refWidth = 950, axisRow = axis)
+        assertEquals(listOf(1, 3), (both as ChainOutcome.Curve).pieces.map { it.id })
+    }
+
+    @Test
+    fun aPieceLeftOutThatCarriesTheCurveOnMeansItIsBroken() {
+        val left = piece(1, 200, 800) { 600f - 0.3f * (it - 200) }
+        val cutOff = piece(2, 812, w - 1) { 600f - 0.3f * (it - 200) }       // runs into the edge of the photo
+        assertEquals(ChainOutcome.BrokenCurve, Chaining.pick(listOf(left, cutOff), w, h, axesBox, p))
+        val thumb = piece(3, 812, w - 1) { 250f }                                // at the edge too, but not on the way
+        assertTrue(Chaining.pick(listOf(left, thumb), w, h, axesBox, p) is ChainOutcome.Curve)
+    }
 }

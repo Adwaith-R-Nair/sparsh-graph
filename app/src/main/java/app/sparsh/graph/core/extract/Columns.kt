@@ -83,6 +83,27 @@ object Columns {
     }
 
     /**
+     * Share of the inked columns of a thinned image in which the ink forms two or more strokes more than minGap
+     * empty rows apart. One curve has one stroke per column; two lines that cross, or a closed shape, have two
+     * over most of their width, and the median row of such a column lies on only one of them.
+     */
+    fun doubleShare(img: ByteArray, w: Int, h: Int, minGap: Int): Double {
+        var inked = 0
+        var double = 0
+        for (x in 0 until w) {
+            var last = -1
+            var two = false
+            for (y in 0 until h) {
+                if (img[y * w + x].toInt() == 0) continue
+                if (last >= 0 && y - last - 1 > minGap) two = true
+                last = y
+            }
+            if (last >= 0) { inked++; if (two) double++ }
+        }
+        return if (inked == 0) 0.0 else double.toDouble() / inked
+    }
+
+    /**
      * Otsu's threshold over the bins from..to (inclusive) of a 256-bin histogram: the value t that best splits
      * them into "at most t" and "above t". Returns from when the range holds fewer than two different values.
      */

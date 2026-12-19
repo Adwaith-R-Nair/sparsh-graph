@@ -51,4 +51,8 @@ data class ExtractParams(
     val axisJoinTolFrac: Double = 0.02,            // "on the x axis" = within this share of the height of its row
     val requireAnAxis: Boolean = true,             // without taps and without any axis found there is no plot to describe: retake
     val shearMinDeg: Double = 0.5,                 // upright lines leaning by at least this after levelling are stood up before the y axis is looked for
-    val shearMaxDeg: Double = 12.0)                // ... and by at most this; 0 = never
+    val shearMaxDeg: Double = 12.0,                // ... and by at most this; 0 = never
+    val axisLeaveFrac: Double = 0.06,              // a piece that never gets this far from the x axis (share of the height) is an arrowhead or a label, not curve
+    val doubleGapFrac: Double = 0.03,              // two strokes in one column this far apart (share of the height) are two lines
+    val doubleShareMax: Double = 0.12,             // more than this share of the curve's columns holding two lines: not one curve; 0 = not checked
+    val hintAxisTolFrac: Double = 0.04)            // a line found in the photo is the tapped axis only if it lies this close to it

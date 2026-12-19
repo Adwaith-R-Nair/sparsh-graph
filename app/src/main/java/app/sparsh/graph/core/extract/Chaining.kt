@@ -66,8 +66,10 @@ object Chaining {
                 val dy = abs(b.leftRow - (a.rightRow + heading)).toDouble()
                 // A curve that comes down to the x axis and runs along it for a while (a parabola touching it)
                 // is erased with the axis there: both pieces end on the axis row, however far apart.
+                // The arrowhead at the end of the axis also sits on that row, but it never leaves it.
                 val alongAxis = axisRow != null && gap > 0 && gap <= axisGapMax &&
-                    abs(a.rightRow - axisRow) <= axisTol && abs(b.leftRow - axisRow) <= axisTol
+                    abs(a.rightRow - axisRow) <= axisTol && abs(b.leftRow - axisRow) <= axisTol &&
+                    leavesAxis(a, axisRow, h, p) && leavesAxis(b, axisRow, h, p)
                 // a small overlap is normal where a steep stroke is cut by a horizontal line
                 if (!alongAxis && (gap > gapMax || gap < -gapMax || dy > dyMax)) continue
                 val cost = abs(gap) + if (alongAxis) abs(b.leftRow - a.rightRow).toDouble() else dy
@@ -78,6 +80,10 @@ object Chaining {
         return out
     }
 
+    /** True when the piece gets clearly away from the x axis somewhere, as a curve does and an arrowhead does not. */
+    private fun leavesAxis(pc: Piece, axisRow: Float, h: Int, p: ExtractParams): Boolean =
+        max(abs(pc.top - axisRow), abs(pc.bottom - axisRow)) > p.axisLeaveFrac * h
+
     private fun left(c: List<Piece>) = c.minOf { it.left }
     private fun right(c: List<Piece>) = c.maxOf { it.right }
     private fun width(c: List<Piece>) = right(c) - left(c) + 1
@@ -87,7 +93,9 @@ object Chaining {
      * A chain that is not small and lies beside the winner's x range is taken as the rest of the same curve
      * that could not be joined (washed out by glare, erased with a line): better to ask again than to return half.
      */
-    fun choose(chains: List<List<Piece>>, refWidth: Int, p: ExtractParams, h: Int = 0): ChainOutcome {
+    fun choose(
+        chains: List<List<Piece>>, refWidth: Int, p: ExtractParams, h: Int = 0, axisRow: Float? = null,
+        dropped: List<Piece> = emptyList(), w: Int = 0): ChainOutcome {
         val best = chains.maxByOrNull { width(it) } ?: return ChainOutcome.NoCurveWideEnough
         val bw = width(best)
         if (bw < p.minChainWidthFrac * refWidth) return ChainOutcome.NoCurveWideEnough
@@ -99,6 +107,7 @@ object Chaining {
         if (p.strayWidthFrac > 0.0) {
             for (c in chains) {
                 if (c === best) continue
+                if (axisRow != null && h > 0 && c.none { leavesAxis(it, axisRow, h, p) }) continue      // an arrowhead or an axis number
                 val wc = width(c)
                 val overlap = max(0, min(right(c), right(best)) - max(left(c), left(best)) + 1)
                 if (overlap > p.strayOverlap * wc) continue
@@ -118,12 +127,33 @@ object Chaining {
                 }
             }
         }
+        if (w > 0 && h > 0 && dropped.any { continues(best, it, w, h, p) }) return ChainOutcome.BrokenCurve
         return ChainOutcome.Curve(best)
+    }
+
+    /**
+     * True when a piece that was left out (outside the axes, or touching the edge of the photo) starts within a
+     * joining gap of an end of the curve, at the row the curve was heading for: it is the rest of the curve.
+     */
+    private fun continues(best: List<Piece>, d: Piece, w: Int, h: Int, p: ExtractParams): Boolean {
+        val gapMax = p.chainGapFrac * w
+        val dyMax = p.chainDyFrac * h
+        val last = best.maxBy { it.right }
+        val first = best.minBy { it.left }
+        val after = d.left - last.right
+        if (after > 0 && after <= gapMax && abs(d.leftRow - (last.rightRow + last.rightSlope * after)) <= dyMax) return true
+        val before = first.left - d.right
+        return before > 0 && before <= gapMax && abs(d.rightRow - (first.leftRow - first.leftSlope * before)) <= dyMax
     }
 
     /** Steps 1 to 4 in one call. refWidth is the width the curve is measured against. */
     fun pick(
         pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, refWidth: Int = w,
         axisRow: Float? = null): ChainOutcome =
-        choose(chains(candidates(pieces, w, h, axesBox, p), w, h, p, axisRow), refWidth, p, h)
+        candidates(pieces, w, h, axesBox, p).let { cands ->
+            val minArea = p.minPieceAreaFrac * w * h
+            val kept = cands.mapTo(HashSet()) { it.id }
+            val dropped = pieces.filter { it.area >= minArea && it.id !in kept }
+            choose(chains(cands, w, h, p, axisRow), refWidth, p, h, axisRow, dropped, w)
+        }
 }

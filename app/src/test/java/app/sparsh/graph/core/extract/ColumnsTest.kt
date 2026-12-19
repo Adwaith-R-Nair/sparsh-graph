@@ -54,4 +54,19 @@ class ColumnsTest {
         assertEquals(0, Columns.otsu(IntArray(256)))
         assertEquals(40, Columns.otsu(IntArray(256), 40, 80))
     }
+
+    @Test
+    fun doubleShareTellsTwoLinesFromOne() {
+        val w = 100
+        val h = 60
+        fun img(vararg rows: (Int) -> Int) = ByteArray(w * h).also { a -> for (f in rows) for (x in 0 until w) a[f(x) * w + x] = 1 }
+        assertEquals(0.0, Columns.doubleShare(img({ 30 }), w, h, 5), 1e-9)
+        assertEquals(0.0, Columns.doubleShare(ByteArray(w * h), w, h, 5), 1e-9)
+        // two lines that cross in the middle: apart by more than 5 empty rows in most columns
+        val cross = Columns.doubleShare(img({ 5 + it / 2 }, { 54 - it / 2 }), w, h, 5)
+        assertTrue("$cross", cross > 0.8)
+        // one steep stroke fills many rows of a column without a gap
+        val steep = ByteArray(w * h).also { a -> for (y in 0 until h) a[y * w + 50] = 1 }
+        assertEquals(0.0, Columns.doubleShare(steep, w, h, 5), 1e-9)
+    }
 }

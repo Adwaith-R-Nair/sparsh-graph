@@ -224,6 +224,13 @@ object CurvePipeline {
                     debug = PipelineDebug(work.clone(), bin.clone(), removed.clone(), ink.clone(), chosen)
                 }
                 Thinning.zhangSuen(crop, cw, ch)
+                if (params.doubleShareMax > 0.0 &&
+                    Columns.doubleShare(crop, cw, ch, (params.doubleGapFrac * h).toInt()) > params.doubleShareMax) {
+                    // lines that cross are one blob of ink, so the chain step cannot tell them apart
+                    clock.mark("thin")
+                    return PipelineResult(null, PipelineFailure.TWO_SIMILAR_CURVES, deskew, clock.done(), debug,
+                        "the ink holds two lines over a good part of its width")
+                }
                 val medians = Thinning.columnMedians(crop, cw, ch)
                 clock.mark("thin")
 
@@ -616,8 +623,14 @@ object CurvePipeline {
             }
             if (best != null) { bandX = best.first; bandY = best.second } else apart = true
         }
-        if (setH != null && bandX != null) setH.addTo(m, linesH, bandX, true, p)
-        if (setV != null && bandY != null) setV.addTo(m, linesV, bandY, false, p)
+        if (hint != null) {
+            // The teacher has pointed the axes out, so a line counts as one only where it was tapped. Anything
+            // else that is long and level may be a flat stretch of the curve.
+            bandX = setH?.let { onTapped(it.bands, hint.originY * workScale, hint.xEndY * workScale, hint.originX * workScale, hint.xEndX * workScale, h, p) }
+            bandY = setV?.let { onTapped(it.bands, hint.originX * workScale, hint.yEndX * workScale, hint.yEndY * workScale, hint.originY * workScale, w, p) }
+        }
+        setH?.addTo(m, linesH, bandX, true, p, if (hint == null) 0f else abs(hint.xEndX - hint.originX) * workScale)
+        setV?.addTo(m, linesV, bandY, false, p, if (hint == null) 0f else abs(hint.yEndY - hint.originY) * workScale)
         val foundX = bandX?.let { Axis(it.centre, it.from, it.to) }
         // a leaning y axis is reported where it meets the x axis: that is the origin
         val foundY = bandY?.let { Axis(colAt(it, foundX?.pos ?: ((h - 1) / 2f)).coerceIn(0f, (w - 1).toFloat()), it.from, it.to) }
@@ -651,9 +664,13 @@ object CurvePipeline {
         Imgproc.line(tapped, Point(ox.toDouble(), oy.toDouble()), Point(yx.toDouble(), yy.toDouble()), white, p.hintLineThickness)
         val xRow = ((oy + xy) / 2f).coerceIn(0f, (h - 1).toFloat())
         val yCol = ((ox + yx) / 2f).coerceIn(0f, (w - 1).toFloat())
-        val xAxis = Axis(xRow, min(ox, xx).roundToInt().coerceIn(0, w - 1), max(ox, xx).roundToInt().coerceIn(0, w - 1))
+        // The taps mark the right half of the x axis only. When the line in the photo runs on to the left of the
+        // origin, as with axes that cross in the middle, the curve may be there too.
+        val onLeft = bandX?.from?.toFloat()?.takeIf { min(ox, xx) - it > HINT_LEFT_FRAC * abs(xx - ox) }
+        val xFrom = min(min(ox, xx), onLeft ?: Float.MAX_VALUE)
+        val xAxis = Axis(xRow, xFrom.roundToInt().coerceIn(0, w - 1), max(ox, xx).roundToInt().coerceIn(0, w - 1))
         val yAxis = Axis(yCol, min(oy, yy).roundToInt().coerceIn(0, h - 1), max(oy, yy).roundToInt().coerceIn(0, h - 1))
-        val left = min(ox, min(xx, yx)).coerceIn(0f, (w - 1).toFloat())
+        val left = min(xFrom, yx).coerceIn(0f, (w - 1).toFloat())
         val right = max(ox, max(xx, yx)).coerceIn(0f, (w - 1).toFloat())
         val top = min(oy, min(xy, yy)).coerceIn(0f, (h - 1).toFloat())
         val bottom = max(oy, max(xy, yy)).coerceIn(0f, (h - 1).toFloat())
@@ -661,6 +678,18 @@ object CurvePipeline {
         // three taps show one quadrant; mirror it below the x axis so a curve that dips under it stays a candidate
         val mirrored = RectPx(left, top, right, min((h - 1).toFloat(), max(bottom, xRow + (xRow - top))))
         return Axes(linesH, linesV, minH, minV, tapped, xAxis, yAxis, box, mirrored, false, null)
+    }
+
+    /**
+     * The band that is the tapped axis: close to the line between the two taps and covering a good part of it.
+     * c0 and c1 are the taps' positions across the line, from and to along it, size the image size across it.
+     */
+    private fun onTapped(bands: List<Band>, c0: Float, c1: Float, from: Float, to: Float, size: Int, p: ExtractParams): Band? {
+        val tol = p.hintAxisTolFrac * size + abs(c1 - c0) / 2f
+        val lo = min(from, to)
+        val hi = max(from, to)
+        return bands.filter { abs(it.centre - (c0 + c1) / 2f) <= tol && min(it.to.toFloat(), hi) - max(it.from.toFloat(), lo) >= 0.3f * (hi - lo) }
+            .maxByOrNull { it.ink }
     }
 
     /** A row (or column) is part of a line when it holds at least this many line pixels. */
@@ -677,8 +706,13 @@ object CurvePipeline {
 
     /** The long lines of one direction. candidates are the bands long enough to be an axis, most ink first. */
     private class LineSet(val lines: Mat, val bands: List<Band>, val candidates: List<Band>, val longKernel: Boolean) {
-        /** Puts the axis band into mask, and with it every other band that is a ruling, a grid line or a sheet edge. */
-        fun addTo(m: Mats, mask: Mat, axis: Band, horizontal: Boolean, p: ExtractParams) {
+        /**
+         * Puts the axis band into mask, and with it every other band that is a ruling, a grid line or a sheet edge.
+         * Without an axis band (tapped axes that no line was found for) only lines about as long as the tapped
+         * axis are rulings. tappedLen is that length, 0 when nothing was tapped.
+         */
+        fun addTo(m: Mats, mask: Mat, axis: Band?, horizontal: Boolean, p: ExtractParams, tappedLen: Float) {
+            if (axis == null && tappedLen <= 0f) return
             val along = if (horizontal) mask.cols() else mask.rows()
             for (b in bands) {
                 val take = when {
@@ -686,6 +720,7 @@ object CurvePipeline {
                     // the short kernel also catches flat stretches of the curve, so only the axis band counts
                     !longKernel -> false
                     p.lineKeepFrac <= 0.0 -> true
+                    axis == null -> b.covered >= RULING_OF_TAPPED * tappedLen
                     // Long kernel: a ruling runs about as far as the axis does or is clearly thinner than it.
                     // A shorter level run as thick as a pen stroke is more likely a flat stretch of the curve
                     // (a plateau, a step); erasing it would leave half a curve that still looks complete.
@@ -848,6 +883,8 @@ object CurvePipeline {
     // ---- small helpers ----
 
     private const val MIN_PLOT_PX = 8f
+    private const val HINT_LEFT_FRAC = 0.1f          // an axis line this much longer to the left than tapped belongs to a graph with its origin inside
+    private const val RULING_OF_TAPPED = 0.95f
     private const val AXIS_TRIES = 6                        // how many of the strongest bands per direction may pair up as axes
     private const val SLOPE_SPAN = 8
     private const val SHEET_SHRINK = 4                      // the sheet is looked for on a quarter-size image

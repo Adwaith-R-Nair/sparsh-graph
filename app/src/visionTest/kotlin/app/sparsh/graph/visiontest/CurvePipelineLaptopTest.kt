@@ -24,6 +24,7 @@ import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Scalar
+import org.opencv.core.Size
 import org.opencv.imgcodecs.Imgcodecs
 import org.opencv.imgproc.Imgproc
 import sparsh.curve.CurveMath
@@ -76,7 +77,7 @@ class CurvePipelineLaptopTest {
         }
     }
 
-    private class Measured(val meanErr: Float, val maxErr: Float, val coverage: Float)
+    private class Measured(val meanErr: Float, val maxErr: Float, val coverage: Float, val excess: Float)
 
     private fun measure(scene: Scene, truth: List<Pt>): Measured {
         val f = scene.frame
@@ -93,7 +94,9 @@ class CurvePipelineLaptopTest {
             n++
         }
         val overlap = min(got.last().x, gt.last().x) - max(got.first().x, gt.first().x)
-        return Measured(if (n == 0) 1f else sum / n, worst, overlap / (gt.last().x - gt.first().x))
+        // how far the curve that was found runs on beyond the one that was drawn
+        val excess = max(0f, got.last().x - gt.last().x) + max(0f, gt.first().x - got.first().x)
+        return Measured(if (n == 0) 1f else sum / n, worst, overlap / (gt.last().x - gt.first().x), excess)
     }
 
     private fun save(name: String, photo: Mat, r: PipelineResult) {
@@ -320,6 +323,105 @@ class CurvePipelineLaptopTest {
         val s = Sketch(seed = 15)
         val truth = sine(s, thickness = 5)
         expectCurve("15_same_pen", s.photo(), truth, peaks = 3, troughs = 2, crossings = 5)
+    }
+
+    // ---- cases from the second review: each used to give a wrong or partial curve without a word ----
+
+    /** The app may refuse this drawing, but it must not accept a curve that is wrong or only part of the line. */
+    private fun expectCurveOrRefusal(name: String, photo: Mat, truth: List<Pt>, peaks: Int, troughs: Int, hint: PipelineHint? = null) {
+        val r = CurvePipeline.run(photo, hint, params, keepDebug = true)
+        try {
+            save(name, photo, r)
+            val scene = r.scene
+            if (scene == null) {
+                log("CASE $name: PASS refused with ${r.failure} ${r.note ?: ""}")
+                assertTrue(name, r.failure != PipelineFailure.INTERNAL_ERROR)
+                return
+            }
+            val m = measure(scene, truth)
+            val pk = scene.landmarks.count { it.role == PointRole.PEAK }
+            val tr = scene.landmarks.count { it.role == PointRole.TROUGH }
+            val ok = m.meanErr < 0.03f && m.coverage > 0.9f && m.excess < 0.05f && pk == peaks && tr == troughs
+            log("CASE $name: ${if (ok) "PASS" else "FAIL"} accepted meanErr=%.4f coverage=%.2f excess=%.2f peaks=%d/%d troughs=%d/%d"
+                .format(m.meanErr, m.coverage, m.excess, pk, peaks, tr, troughs))
+            assertTrue("$name: a wrong curve was accepted", ok)
+        } finally {
+            r.debug?.release()
+            photo.release()
+        }
+    }
+
+    @Test fun a22_twoLinesThatCross() {
+        val s = Sketch(seed = 22)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        s.curve(280.0, 1400.0) { x -> 900.0 - 620.0 * (x - 280.0) / 1120.0 }
+        s.curve(280.0, 1400.0) { x -> 280.0 + 620.0 * (x - 280.0) / 1120.0 }
+        expectFailure("22_crossing_lines", s.photo(), PipelineFailure.TWO_SIMILAR_CURVES)
+    }
+
+    @Test fun a23_aClosedShapeIsNotACurve() {
+        val s = Sketch(seed = 23)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        Imgproc.ellipse(s.img, Point(840.0, 560.0), Size(480.0, 300.0), 0.0, 0.0, 360.0, s.marker, 8, Imgproc.LINE_AA)
+        expectFailure("23_ellipse", s.photo(), PipelineFailure.TWO_SIMILAR_CURVES)
+    }
+
+    /** Axes that cross in the middle of the page, with the curve on both sides of the y axis. */
+    private fun fourQuadrants(s: Sketch): List<Pt> {
+        s.handLine(180.0, 900.0, 1500.0, 900.0)
+        s.handLine(840.0, 1080.0, 840.0, 120.0)
+        return s.curve(300.0, 1380.0) { x -> 840.0 - 620.0 * ((x - 840.0) / 540.0) * ((x - 840.0) / 540.0) }
+    }
+
+    @Test fun a24_originInTheMiddle() {
+        val s = Sketch(seed = 24)
+        val truth = fourQuadrants(s)
+        expectCurve("24_middle_origin", s.photo(), truth, peaks = 0, troughs = 1, crossings = 0)
+    }
+
+    @Test fun a25_fixAxesHintWithTheOriginInTheMiddle() {
+        val s = Sketch(seed = 24)
+        val truth = fourQuadrants(s)
+        val hint = PipelineHint(840f, 900f, 1500f, 900f, 840f, 120f)
+        expectCurve("25_hint_middle_origin", s.photo(), truth, peaks = 0, troughs = 1, crossings = 0, hint = hint)
+    }
+
+    @Test fun a26_fixAxesHintDoesNotEraseAPlateau() {
+        val s = Sketch(seed = 26)
+        s.handLine(200.0, 1050.0, 200.0, 140.0)
+        var x = 170.0
+        while (x < 1480.0) { s.handLine(x, 1020.0, x + 34.0, 1020.0, thickness = 3, amp = 0.3); x += 70.0 }     // a dashed x axis
+        val truth = s.curve(260.0, 1420.0, thickness = 10, amp = 1.5) { c -> if (c < 860.0) 940.0 - 540.0 * (c - 260.0) / 600.0 else 400.0 }
+        val hint = PipelineHint(200f, 1020f, 1480f, 1020f, 200f, 140f)
+        expectCurveOrRefusal("26_hint_plateau", s.photo(), truth, peaks = 0, troughs = 0, hint = hint)
+    }
+
+    @Test fun a27_aSolidArrowheadIsNotPartOfTheCurve() {
+        val s = Sketch(seed = 27)
+        s.handLine(170.0, 1000.0, 1460.0, 1000.0)
+        s.handLine(200.0, 1050.0, 200.0, 140.0)
+        val head = MatOfPoint(Point(1425.0, 974.0), Point(1425.0, 1026.0), Point(1482.0, 1000.0))
+        Imgproc.fillConvexPoly(s.img, head, s.pen)
+        head.release()
+        val truth = s.curve(215.0, 1135.0) { x -> 1000.0 - 760.0 * 4.0 * ((x - 215.0) / 920.0) * (1.0 - (x - 215.0) / 920.0) }
+        expectCurveOrRefusal("27_arrowhead", s.photo(), truth, peaks = 1, troughs = 0)
+    }
+
+    @Test fun a28_anAxisThatBendsAway() {
+        val s = Sketch(seed = 28)
+        s.handLine(200.0, 1060.0, 200.0, 140.0)
+        s.handLine(170.0, 600.0, 840.0, 600.0)
+        s.handLine(840.0, 600.0, 1480.0, 634.0)
+        val truth = s.curve(240.0, 240.0 + 2.5 * 460.0) { x -> 600.0 - 300.0 * Sketch.wave(x, 240.0, 460.0, 0.6) }
+        expectCurveOrRefusal("28_bent_axis", s.photo(), truth, peaks = 3, troughs = 2)
+    }
+
+    @Test fun a29_aThumbOverTheSecondStroke() {
+        val s = Sketch(seed = 29)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(260.0, 1420.0, liftsAt = listOf(900.0), liftPx = 14.0) { x -> 900.0 - 560.0 * (x - 260.0) / 1160.0 }
+        Imgproc.circle(s.img, Point(1610.0, 420.0), 250, Scalar(120.0, 140.0, 190.0), -1, Imgproc.LINE_AA)
+        expectCurveOrRefusal("29_thumb", s.photo(), truth, peaks = 0, troughs = 0)
     }
 
     @Test fun a16_veryWobblyAxes() {
