@@ -76,6 +76,8 @@ fun DiagnosticsScreen(vm: SessionViewModel) {
     val lines = remember {
         val extra = ArrayList<String>()
         extra += "OpenCV loaded: ${SparshApp.openCvLoaded}"
+        extra += app.sparsh.graph.ai.OnDeviceAI.summary()
+        extra += "Cloud AI: " + if (AppGraph.brain.configured) (if (AppGraph.brain.allowed) "on (${AppGraph.brain.model})" else "switched off") else "not set up"
         extra += AppGraph.speech.report
         extra += "Hindi offline voice: ${AppGraph.speech.hindiOffline}; speaking Hindi now: ${AppGraph.speech.speaksHindi}"
         if (vm.stageMillis.isNotEmpty()) extra += "Last extraction (ms): " + vm.stageMillis.entries.joinToString { "${it.key} ${it.value}" }

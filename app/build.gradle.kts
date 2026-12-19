@@ -1,3 +1,12 @@
+import java.util.Properties
+
+/** The cloud AI's address, model and key, from local.properties (never committed). Empty means: no cloud AI. */
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun aiProp(name: String): String = (localProps.getProperty(name) ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,6 +25,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "AI_BASE_URL", "\"${aiProp("ai.baseUrl")}\"")
+        buildConfigField("String", "AI_MODEL", "\"${aiProp("ai.model")}\"")
+        buildConfigField("String", "AI_API_KEY", "\"${aiProp("ai.apiKey")}\"")
         ndk {
             abiFilters += "arm64-v8a"   // one copy of OpenCV, not four
             // An emulator on a laptop is x86_64. Add it only when asked: ./gradlew -Pemulator ...
@@ -35,6 +47,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -55,6 +68,8 @@ dependencies {
     implementation(libs.opencv)
     implementation(libs.mlkit.text)
     implementation(libs.mlkit.text.devanagari)
+    implementation(libs.mlkit.labeling)
+    implementation(libs.mlkit.genai.prompt)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

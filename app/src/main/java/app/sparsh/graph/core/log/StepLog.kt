@@ -7,11 +7,15 @@ data class Step(val n: Int, val tMs: Long, val source: String, val action: Strin
 class StepLog(private val capacity: Int = 200) {
     private val steps = ArrayDeque<Step>()
     private var n = 0
+    /** Called with every new step; the app uses it to copy steps to the system log for testing. */
+    @Volatile var onAdd: ((Step) -> Unit)? = null
 
     @Synchronized
     fun add(tMs: Long, source: String, action: String, detail: String = "") {
         if (steps.size == capacity) steps.removeFirst()
-        steps.addLast(Step(++n, tMs, source, action, detail))
+        val st = Step(++n, tMs, source, action, detail)
+        steps.addLast(st)
+        onAdd?.invoke(st)
     }
 
     @Synchronized

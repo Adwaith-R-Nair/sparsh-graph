@@ -22,6 +22,8 @@ interface SpeechOut {
  * otherwise the English sentence, so the app never needs the network to talk.
  */
 class TtsSpeechOut(context: Context) : SpeechOut {
+    private val access = context.applicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+    private val appContext = context.applicationContext
     private val _speaking = MutableStateFlow(false)
     override val speaking: StateFlow<Boolean> = _speaking
     private val _hindiFound = MutableStateFlow(false)
@@ -50,6 +52,14 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         set(value) { _english.value = value; settings.edit().putBoolean(KEY_ENGLISH, value).apply() }
     /** True when answers are spoken in Hindi right now. */
     val speaksHindi: Boolean get() = hindiVoice != null && !preferEnglish
+
+    private val _rate = MutableStateFlow(settings.getFloat(KEY_RATE, 1.0f))
+    /** Speech speed: 0.8 slow, 1.0 normal, 1.4 fast, 1.8 very fast. Screen-reader users often listen fast. */
+    val rate: StateFlow<Float> = _rate
+    fun setRate(r: Float) { _rate.value = r; settings.edit().putFloat(KEY_RATE, r).apply(); if (ready) tts.setSpeechRate(r) }
+
+    /** True while TalkBack's touch exploration is on: then sentences go through TalkBack, in its voice and speed. */
+    val screenReaderOn: Boolean get() = access?.isTouchExplorationEnabled == true
     @Volatile private var lastId = ""
     private val lines = ArrayList<String>()
 
@@ -87,6 +97,7 @@ class TtsSpeechOut(context: Context) : SpeechOut {
             override fun onError(utteranceId: String?) { main.post { if (utteranceId == lastId) _speaking.value = false } }
             override fun onStop(utteranceId: String?, interrupted: Boolean) { main.post { if (utteranceId == lastId) _speaking.value = false } }
         })
+        tts.setSpeechRate(_rate.value)
         ready = true
         pending?.let { speak(it.first, it.second) }
         pending = null
@@ -95,6 +106,15 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     override fun speak(hi: String, en: String, interrupt: Boolean) = speakNow(hi, en, interrupt, attempt = 0)
 
     private fun speakNow(hi: String, en: String, interrupt: Boolean, attempt: Int) {
+        val useHindiText = !preferEnglish && hi.isNotBlank() && (hindiVoice != null || !ready)
+        if (screenReaderOn && attempt == 0) {
+            // TalkBack is talking already: a second voice on top of it is the worst thing for a blind user.
+            // The sentence goes to TalkBack, which reads it in the user's own voice and speed.
+            val text = if (useHindiText) hi else en
+            if (text.isBlank()) return
+            announce(text)
+            return
+        }
         if (!ready) { pending = hi to en; return }
         val useHindi = hindiVoice != null && !preferEnglish && hi.isNotBlank()
         val text = if (useHindi) hi else en
@@ -121,6 +141,21 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         main.postDelayed({ if (lastId == id) _speaking.value = false }, 3000L + 110L * text.length)
     }
 
+    @Suppress("DEPRECATION")
+    private fun announce(text: String) {
+        val am = access ?: return
+        if (!am.isEnabled) return
+        val e = android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
+        e.className = javaClass.name
+        e.packageName = appContext.packageName
+        e.text.add(text)
+        am.sendAccessibilityEvent(e)
+        // A short pause stands in for "speaking", so the tone ducks and guidance waits as it would for our own voice.
+        _speaking.value = true
+        val id = "a" + (++counter); lastId = id
+        main.postDelayed({ if (lastId == id) _speaking.value = false }, 600L + 60L * text.length)
+    }
+
     override fun stop() {
         pending = null
         lastId = ""          // also drops a sentence that is waiting to be tried again
@@ -131,6 +166,7 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     fun shutdown() { ready = false; tts.shutdown() }
 
     private companion object {
+        const val KEY_RATE = "rate"
         const val KEY_ENGLISH = "english"
         const val RETRIES = 3
         const val RETRY_MS = 600L

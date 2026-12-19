@@ -16,9 +16,10 @@ For what the prototype contains, see the [prototype architecture](../15-prototyp
 | [0006](0006-pitch-follows-curve-not-finger.md) | Pitch follows the curve, not the finger | Proposed | Pitch gives the curve's height at the finger's x position. Vibration gives distance to the line. |
 | [0007](0007-load-models-on-demand.md) | Load models on demand | Proposed | Models are loaded for conversion and then released. A CPU and GPU fallback is always available. |
 | [0008](0008-numbers-only-after-teacher-confirmation.md) | Numbers are spoken only after a teacher confirms them | Accepted | Text recognition only proposes axis values. A teacher confirms both axes before any axis value is spoken. Amends 0003. |
-| [0009](0009-no-internet-permission-in-the-apk.md) | The APK holds no INTERNET permission | Accepted | The manifest removes the permission that a library asks for, so Android itself blocks all network use. |
+| [0009](0009-no-internet-permission-in-the-apk.md) | The APK holds no INTERNET permission | Accepted | Superseded by 0013. The manifest removed the permission that a library asks for. |
 | [0010](0010-system-camera-app-for-capture.md) | The phone's own camera app takes the photo | Accepted | No in-app camera and no CAMERA permission. Photos come from the camera app, the gallery or bundled test drawings. |
 | [0011](0011-buttons-instead-of-voice-input.md) | Buttons instead of voice input in the prototype | Accepted | Questions are asked with on-screen buttons that speak their name on the first tap. There is no speech recognition and no microphone use. |
+| [0013](0013-voice-questions-with-a-checked-cloud-ai.md) | Voice questions, answered by a cloud AI that the app checks | Accepted | "Ask a question" listens; a cloud AI picks one of the app's actions or explains from the app's own facts; the app refuses unknown actions and invented numbers; offline phrases are the fallback. Supersedes 0009 and 0011. |
 | [0012](0012-row-and-column-line-eraser.md) | A row and column eraser removes axes and ruled lines | Accepted | Lines are erased only where the ink is as thin as the line, so the curve is not cut where it crosses them. Replaces the planned mask subtraction. |
 
 ## How these relate to the other documents

@@ -54,7 +54,8 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
     private val curvePaint = linePaint(COLOR_CURVE, 6f)
     private val strokePaint = linePaint(COLOR_STROKE, 5f)
     private val axisPaint = linePaint(COLOR_AXIS, 2f)
-    private val borderPaint = linePaint(COLOR_BORDER, 1f)
+    private val borderPaint = linePaint(COLOR_BORDER, 1.5f)
+    private val gridPaint = linePaint(COLOR_GRID, 1f)
     private val ringPaint = linePaint(COLOR_AXIS, 2f)
     private val landmarkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = COLOR_LANDMARK }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = COLOR_DOT }
@@ -163,6 +164,9 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
         val t = plot[1]
         val r = l + plot[2]
         val b = t + plot[3]
+        // A faint grid, like squared paper: it gives a sighted helper a sense of place and is too dim to compete with the line.
+        for (i in 1 until GRID_X) { val x = l + (r - l) * i / GRID_X; canvas.drawLine(x, t, x, b, gridPaint) }
+        for (i in 1 until GRID_Y) { val y = t + (b - t) * i / GRID_Y; canvas.drawLine(l, y, r, y, gridPaint) }
         canvas.drawRect(l, t, r, b, borderPaint)
 
         val sc = scene
@@ -343,15 +347,18 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
     }
 
     private companion object {
-        const val COLOR_GROUND = 0xFF101010.toInt()
-        const val COLOR_CURVE = 0xFFFFF59D.toInt()      // thick light line on a dark ground
-        const val COLOR_STROKE = 0xFF4DD0E1.toInt()
-        const val COLOR_AXIS = 0xFF9E9E9E.toInt()
-        const val COLOR_BORDER = 0xFF424242.toInt()
-        const val COLOR_LANDMARK = 0xFFFF7043.toInt()
+        // The night, high-contrast palette of the app's theme (ui/Theme.kt).
+        const val COLOR_GROUND = 0xFF000000.toInt()
+        const val COLOR_CURVE = 0xFFFFFFFF.toInt()      // thick white line on black: the strongest contrast, and calm
+        const val COLOR_STROKE = 0xFF40C4FF.toInt()
+        const val COLOR_AXIS = 0xFFC8C8C8.toInt()
+        const val COLOR_BORDER = 0xFF3D3D3D.toInt()
+        const val COLOR_GRID = 0xFF1C1C1C.toInt()
+        const val COLOR_LANDMARK = 0xFFFFD600.toInt()
+        const val GRID_X = 10
+        const val GRID_Y = 6
         const val COLOR_DOT = 0xFFFFFFFF.toInt()
         // Ring colour for band 0 (far) to band 4 (on the line).
-        val BAND_COLORS = intArrayOf(
-            0xFF757575.toInt(), 0xFF42A5F5.toInt(), 0xFF26C6DA.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt())
+        val BAND_COLORS = intArrayOf(0xFF6E6E6E.toInt(), 0xFFB0B0B0.toInt(), 0xFFD8D8D8.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFD600.toInt())
     }
 }

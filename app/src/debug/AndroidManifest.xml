@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: a receiver that lets a laptop hand the app a sentence as if it had been spoken, so the voice
+     features can be tested end to end over adb. Release builds do not contain it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name=".debug.DebugHeardReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="app.sparsh.graph.debug.HEARD" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

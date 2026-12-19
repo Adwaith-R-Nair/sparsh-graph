@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS }
+enum class Screen { HOME, TRACE, FIX_AXES, NUMBERS, RETAKE, DIAGNOSTICS, SETTINGS, LENS, DIAGRAM }
 
 /** What the app last said, kept so a sighted person can read it with the sound off. */
 data class Spoken(val hi: String, val en: String)
@@ -77,6 +77,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
+
+    /** The diagram being explored in Diagram mode, or null while choosing one. */
+    val diagram = kotlinx.coroutines.flow.MutableStateFlow<app.sparsh.graph.diagram.Diagram?>(null)
+
+    /** Set by "Learn to trace": the next graph opens with a short spoken lesson on what the cues mean. */
+    var learning = false
+
+    fun learnToTrace() {
+        learning = true
+        openFake(app.sparsh.graph.core.scene.FakeScenes.all()[2])
+    }
 
     /** Where the four marks stood and what was typed at them when the teacher confirmed: x1, x2, y1, y2, in working pixels. */
     class ConfirmedMarks(val places: List<Float>, val texts: List<String>)

@@ -190,10 +190,10 @@ class QuestionsAndNumberGateTest : SparshUiTest() {
         vm.tapToHear.value = true
         composeRule.waitForIdle()
 
-        // Another button, for contrast: its first tap is only named, so nothing is logged as pressed.
-        val peakName = Phrases.label(Intent.WHERE_PEAK)
+        // Another button on the dock, for contrast: its first tap is only named, so nothing is logged as pressed.
+        val peakName = Phrases.label(Intent.DESCRIBE)
         var mark = lastStepNumber()
-        clickTag("btn_WHERE_PEAK")
+        clickTag("btn_DESCRIBE")
         assertFalse(
             "With tap to hear on, the first tap on \"${peakName.en}\" must not act. New steps: ${stepsSince(mark)}",
             stepsSince(mark).any { it.action == "pressed: ${peakName.en}" })
