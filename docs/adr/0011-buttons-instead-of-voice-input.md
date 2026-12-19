@@ -21,7 +21,7 @@ In the prototype the student asks by pressing a button. There is no microphone u
 - Each question button maps to one value of the `Intent` enum (`app/src/main/java/app/sparsh/graph/core/qa/Intent.kt`). `Resolvers.answer` computes the answer from the scene. Answers are spoken with the phone's text to speech, in Hindi when an offline Hindi voice is installed and in English otherwise.
 - The manifest does not declare the `RECORD_AUDIO` permission.
 
-Two pieces of the voice path exist in the code and are not connected to anything the user can reach: a keyword matcher from Hindi words to intents (`core/qa/IntentMatcher.kt`, used only by unit tests) and an empty voice input interface (`SpeechIn` and `NoSpeechIn` in `speech/Speech.kt`).
+No part of the voice path is in the code. An unused keyword matcher and an empty voice input interface were removed on 19 December 2026.
 
 ## Alternatives considered
 

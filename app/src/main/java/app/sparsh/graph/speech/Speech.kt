@@ -17,19 +17,6 @@ interface SpeechOut {
     fun stop()
 }
 
-/** Voice input. Not shipped in the prototype round: buttons are the guaranteed path. */
-interface SpeechIn {
-    val available: Boolean
-    fun listen(onText: (String) -> Unit, onFail: () -> Unit)
-    fun stop()
-}
-
-class NoSpeechIn : SpeechIn {
-    override val available = false
-    override fun listen(onText: (String) -> Unit, onFail: () -> Unit) = onFail()
-    override fun stop() {}
-}
-
 /**
  * The phone's own text to speech. Speaks Hindi when an installed, offline Hindi voice exists,
  * otherwise the English sentence, so the app never needs the network to talk.
