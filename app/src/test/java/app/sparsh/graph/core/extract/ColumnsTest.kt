@@ -104,4 +104,30 @@ class ColumnsTest {
         assertEquals(1, Columns.swings(IntArray(80) { 7 + it / 4 }))
         assertTrue(Columns.swings(IntArray(80) { if (it / 8 % 2 == 0) 14 else 24 }) >= 8)
     }
+
+    @Test
+    fun aSideLineAtTheLastPointIsCutOff() {
+        // the curve climbs one row per column up to column 11; a leaning line then falls to the axis over two columns
+        val on = (0..11).map { it to (30 - it)..(30 - it) }.toTypedArray()
+        // the line may touch its last column for a few rows only, halfway down or at the axis
+        for ((fall, nub) in listOf(19..38 to 39..58, 19..58 to 36..40, 19..52 to 53..58)) {
+            val img = thin(14, 60, *on, 12 to fall, 13 to nub)
+            val rows = Columns.traceRows(img, 14, 60, axisRow = 58f, tall = 8, reach = 3)
+            assertEquals((0..11).map { 30 - it }, rows.toList().subList(0, 12))
+            assertEquals("$nub", -1, rows[13])
+            // and the same at the first point
+            val mirrored = ByteArray(img.size) { img[it / 14 * 14 + 13 - it % 14] }
+            assertEquals(rows.toList().reversed(), Columns.traceRows(mirrored, 14, 60, 58f, 8, 3).toList())
+        }
+    }
+
+    @Test
+    fun aStubOfTheAxisAtTheFootOfASideLineIsCutOffWithIt() {
+        // twelve columns of x axis on row 58, the side line in column 12, then the curve climbing away from row 30
+        val on = (0..11).map { it to 58..58 } + (12 to 30..58) + (13..40).map { it to (30 - (it - 12) / 2)..(30 - (it - 12) / 2) }
+        val rows = Columns.traceRows(thin(41, 60, *on.toTypedArray()), 41, 60, axisRow = 58f, tall = 14, reach = 3)
+        assertEquals(List(12) { -1 }, rows.toList().subList(0, 12))
+        assertEquals(30, rows[12])
+        assertEquals(30, rows[13])
+    }
 }

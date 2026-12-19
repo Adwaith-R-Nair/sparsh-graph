@@ -112,12 +112,15 @@ object Columns {
      * straight way from one to the other, and the nearest ink on that way is taken. This is done only where a
      * column holds several strokes, or one tall stroke that reaches the x axis; any other steep stroke belongs
      * to the curve. axisRow is in rows of img, reach is how near to it counts as reaching it.
+     * At the first or last point of the curve there is a certain column on one side only. A narrow side line there
+     * is cut off: the curve is carried on at its own slope, and columns with no ink near that way become empty.
      */
     fun traceRows(img: ByteArray, w: Int, h: Int, axisRow: Float?, tall: Int, reach: Int): IntArray {
         val out = IntArray(w) { -1 }
         val several = BooleanArray(w)
         val tallOnAxis = BooleanArray(w)
         val certain = BooleanArray(w)
+        val nearAxis = BooleanArray(w)
         val rows = IntArray(h)
         for (x in 0 until w) {
             var c = 0
@@ -129,7 +132,10 @@ object Columns {
                 if (c == 0 || y - rows[c - 1] > 1) { strokes++; start = y }
                 rows[c++] = y
                 longest = maxOf(longest, y - start + 1)
-                if (axisRow != null && y - start + 1 > tall && abs(y - axisRow) <= reach) tallOnAxis[x] = true
+                if (axisRow != null && abs(y - axisRow) <= reach) {
+                    nearAxis[x] = true
+                    if (y - start + 1 > tall) tallOnAxis[x] = true
+                }
             }
             if (c == 0) continue
             out[x] = rows[c / 2]
@@ -142,19 +148,58 @@ object Columns {
             var end = x
             var sideLine = false
             while (end < w && out[end] >= 0 && !certain[end]) { sideLine = sideLine || several[end] || tallOnAxis[end]; end++ }
-            val left = x - 1
+            var left = x - 1
+            // A wavy side line can touch one more column for a few rows only. Those few certain columns, with nothing
+            // beyond them, belong to it and not to the curve when the curve on the other side is at another height.
+            // The same goes for a stub of the x axis left at its foot, which can be a little longer.
+            var after = end
+            while (after < w && certain[after]) after++
+            var before = left
+            while (before >= 0 && certain[before]) before--
+            val scrapAfter = after > end && after - end < (if (nearAxis[end]) maxOf(tall, SLOPE_COLUMNS) else SLOPE_COLUMNS) && (after == w || out[after] < 0)
+            val scrapBefore = before < left && left - before < (if (nearAxis[left]) maxOf(tall, SLOPE_COLUMNS) else SLOPE_COLUMNS) && (before < 0 || out[before] < 0)
+            if (scrapAfter != scrapBefore && left >= 0 && end < w && certain[left] && certain[end] && abs(out[end] - out[left]) > tall) {
+                if (scrapAfter) {
+                    for (k in end until after) sideLine = sideLine || nearAxis[k]
+                    if (sideLine) end = after
+                } else {
+                    for (k in before + 1..left) sideLine = sideLine || nearAxis[k]
+                    if (sideLine) left = before
+                }
+            }
             if (sideLine && left >= 0 && end < w && certain[left] && certain[end]) {
-                for (k in x until end) {
+                for (k in left + 1 until end) {
                     val way = out[left] + (out[end] - out[left]).toFloat() * (k - left) / (end - left)
                     var nearest = -1
                     for (y in 0 until h) if (img[y * w + k].toInt() != 0 && (nearest < 0 || abs(y - way) < abs(nearest - way))) nearest = y
                     out[k] = nearest
                 }
+            } else if (sideLine && end - left - 1 <= tall) {
+                if (left >= 0 && certain[left] && (end == w || out[end] < 0)) carryOn(img, w, h, out, certain, left, left + 1 until end, tall)
+                else if (end < w && certain[end] && (left < 0 || out[left] < 0)) carryOn(img, w, h, out, certain, end, (end - 1) downTo left + 1, tall)
             }
             x = end
         }
         return out
     }
+
+    /** Carries the curve on from the certain column [from] over [cols], in that order, and empties what lies off its way. */
+    private fun carryOn(img: ByteArray, w: Int, h: Int, out: IntArray, certain: BooleanArray, from: Int, cols: IntProgression, tall: Int) {
+        val back = -cols.step
+        var far = from
+        while (abs(far + back - from) <= SLOPE_COLUMNS && far + back in 0 until w && certain[far + back]) far += back
+        val slope = if (far == from) 0f else (out[from] - out[far]).toFloat() / (from - far)
+        var cut = false
+        for (k in cols) {
+            val way = out[from] + slope * (k - from)
+            var nearest = -1
+            for (y in 0 until h) if (img[y * w + k].toInt() != 0 && (nearest < 0 || abs(y - way) < abs(nearest - way))) nearest = y
+            cut = cut || abs(nearest - way) > tall
+            out[k] = if (cut) -1 else nearest
+        }
+    }
+
+    private const val SLOPE_COLUMNS = 10
 
     /**
      * Share of the inked columns of a thinned image in which the ink forms two or more strokes more than minGap

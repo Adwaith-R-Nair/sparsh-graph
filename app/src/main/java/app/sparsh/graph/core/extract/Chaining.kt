@@ -36,12 +36,12 @@ sealed interface ChainOutcome {
 object Chaining {
 
     /** Big enough, and centred inside the axes box grown by the margin. No axes box: size only. */
-    fun candidates(pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams): List<Piece> {
+    fun candidates(pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, axis: AxisLine? = null): List<Piece> {
         val minArea = p.minPieceAreaFrac * w * h
         val mx = (p.axesBoxMarginFrac * w).toFloat()
         val my = (p.axesBoxMarginFrac * h).toFloat()
         return pieces.filter { pc ->
-            if (pc.area < minArea || isWriting(pc, w, p)) return@filter false
+            if (pc.area < minArea || isWriting(pc, pieces, w, h, p, axis)) return@filter false
             // a thumb, the table or the cut-off edge of the sheet: the drawing itself lies inside the photo
             if (p.dropBorderPieces && (pc.left <= 0 || pc.top <= 0 || pc.right >= w - 1 || pc.bottom >= h - 1)) return@filter false
             if (axesBox == null) return@filter true
@@ -101,10 +101,31 @@ object Chaining {
     }
 
     /** A word or a number beside the curve: strokes stand over each other, or the ink swells and shrinks letter by letter. */
-    private fun isWriting(pc: Piece, w: Int, p: ExtractParams): Boolean {
+    private fun isWriting(pc: Piece, all: List<Piece>, w: Int, h: Int, p: ExtractParams, axis: AxisLine?): Boolean {
         val columns = pc.right - pc.left + 1
         if (p.writingSplit <= 0.0 || columns >= p.writingWidthFrac * w) return false
-        return pc.split >= p.writingSplit || (pc.swings >= MIN_SWINGS && pc.swings * w >= p.writingSwings * columns)
+        if (pc.split >= p.writingSplit) return true
+        return pc.swings >= MIN_SWINGS && pc.swings * w >= p.writingSwings * columns && !carriesOnAcrossAxis(pc, all, w, h, p, axis)
+    }
+
+    /**
+     * True for the short end of a line that was cut where it crosses the x axis. Its cut end and an arrowhead can
+     * make it swell and shrink as a word does, but it starts on the axis, right where a wide piece stopped, and on
+     * the way that piece was going.
+     */
+    private fun carriesOnAcrossAxis(pc: Piece, all: List<Piece>, w: Int, h: Int, p: ExtractParams, axis: AxisLine?): Boolean {
+        if (axis == null) return false
+        val tol = p.axisJoinTolFrac * h
+        val gapMax = p.chainGapFrac * w
+        return all.any { q ->
+            if (q.id == pc.id || q.right - q.left < p.writingWidthFrac * w) return@any false
+            val after = pc.left - q.right
+            val before = q.left - pc.right
+            (abs(after) <= gapMax && abs(pc.leftRow - axis.row) <= tol && abs(q.rightRow - axis.row) <= tol &&
+                abs(pc.leftRow - (q.rightRow + q.rightSlope * after)) <= tol) ||
+                (abs(before) <= gapMax && abs(pc.rightRow - axis.row) <= tol && abs(q.leftRow - axis.row) <= tol &&
+                    abs(pc.rightRow - (q.leftRow - q.leftSlope * before)) <= tol)
+        }
     }
 
     private const val MIN_SWINGS = 4
@@ -177,10 +198,10 @@ object Chaining {
     fun pick(
         pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, refWidth: Int = w,
         axis: AxisLine? = null): ChainOutcome =
-        candidates(pieces, w, h, axesBox, p).let { cands ->
+        candidates(pieces, w, h, axesBox, p, axis).let { cands ->
             val minArea = p.minPieceAreaFrac * w * h
             val kept = cands.mapTo(HashSet()) { it.id }
-            val dropped = pieces.filter { it.area >= minArea && it.id !in kept && !isWriting(it, w, p) }
+            val dropped = pieces.filter { it.area >= minArea && it.id !in kept && !isWriting(it, pieces, w, h, p, axis) }
             choose(chains(cands, w, h, p, axis), refWidth, p, h, axis, dropped, w)
         }
 }

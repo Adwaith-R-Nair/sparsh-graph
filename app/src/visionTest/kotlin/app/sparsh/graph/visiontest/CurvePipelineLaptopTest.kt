@@ -415,6 +415,50 @@ class CurvePipelineLaptopTest {
         expectCurveOrRefusal("38_spike", s.photo(), truth, peaks = 1, troughs = 0)
     }
 
+    // ---- cases from the fourth review ----
+
+    /** The end of a speed-time line marked with a line down to the time axis, upright and leaning either way. */
+    @Test fun a39_aLineDroppedFromTheLastPoint() {
+        for ((i, lean) in listOf(0.0, 8.0, -8.0).withIndex()) {
+            val s = Sketch(seed = 39L + i)
+            s.axes(200.0, 1020.0, 1480.0, 140.0)
+            val truth = s.curve(260.0, 1160.0, amp = 1.0) { x -> 1000.0 - 500.0 * (x - 260.0) / 900.0 }
+            s.handLine(1160.0, 502.0, 1160.0 + lean, 1020.0, amp = 0.5)
+            expectCurve("39_drop_at_end_$i", s.photo(), truth, peaks = 0, troughs = 0, crossings = null, maxErr = 0.04f)
+        }
+    }
+
+    @Test fun a40_aLineDroppedFromTheFirstPoint() {
+        val s = Sketch(seed = 40)
+        s.axes(200.0, 1020.0, 1480.0, 140.0)
+        val truth = s.curve(420.0, 1380.0, amp = 1.0) { x -> 500.0 + 420.0 * (x - 420.0) / 960.0 }
+        s.handLine(420.0, 502.0, 414.0, 1020.0, amp = 0.5)
+        expectCurve("40_drop_at_start", s.photo(), truth, peaks = 0, troughs = 0, crossings = null, maxErr = 0.04f)
+    }
+
+    /** A gentle line in the axis pen that crosses the x axis and ends in an arrow. The part below must not vanish. */
+    @Test fun a41_anArrowedLineThatCrossesTheAxisNearItsEnd() {
+        for (seed in 41L..48L) {
+            val s = Sketch(seed = seed)
+            s.axes(200.0, 700.0, 1480.0, 140.0, 1060.0)
+            val slope = if (seed % 2 == 0L) 0.35 else 0.5
+            val end = 1000.0 + 90.0 + 5.0 * (seed - 41)
+            fun f(x: Double) = 700.0 + slope * (x - 1000.0)
+            val truth = s.curve(350.0, end, thickness = 5, amp = 1.0) { f(it) }
+            val a = Math.atan(slope)
+            for (b in listOf(-0.5, 0.5)) s.handLine(end, f(end), end - 32.0 * Math.cos(a + b), f(end) - 32.0 * Math.sin(a + b), amp = 0.3)
+            val photo = s.photo()
+            val r = CurvePipeline.run(photo, null, params, keepDebug = true)
+            try {
+                val m = r.scene?.let { measure(it, truth) }
+                val ok = m == null || m.coverage > 0.93f
+                log("CASE 41_arrowed_tail_$seed: ${if (ok) "PASS" else "FAIL"} ${r.failure ?: "accepted"} coverage=${m?.coverage}")
+                save("41_arrowed_tail_$seed", photo, r)
+                assertTrue("a shortened line was accepted, seed $seed: ${m?.coverage}", ok)
+            } finally { r.debug?.release(); photo.release() }
+        }
+    }
+
     // ---- cases from the second review: each used to give a wrong or partial curve without a word ----
 
     /** The app may refuse this drawing, but it must not accept a curve that is wrong or only part of the line. */

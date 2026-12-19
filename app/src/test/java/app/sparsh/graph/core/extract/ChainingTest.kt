@@ -188,4 +188,13 @@ class ChainingTest {
         val out = Chaining.pick(listOf(first, second, third), w, h, axesBox, p, refWidth = 950, axis = axis)
         assertEquals(listOf(1, 2, 3), (out as ChainOutcome.Curve).pieces.map { it.id })
     }
+
+    @Test
+    fun theArrowedEndOfALineCutAtTheAxisIsNotTakenForWriting() {
+        val axis = AxisLine(525f, 150, 1100)
+        val line = piece(1, 260, 748) { 525f + 0.4f * (it - 750) }.copy(leftSlope = 0.4f, rightSlope = 0.4f)
+        val end = piece(2, 757, 840) { 525f + 0.4f * (it - 750) }.copy(leftSlope = 0.4f, rightSlope = 0.4f, swings = 6, split = 0.1f)
+        val out = Chaining.pick(listOf(line, end), w, h, axesBox, p, refWidth = 950, axis = axis)
+        assertEquals(listOf(1, 2), (out as ChainOutcome.Curve).pieces.map { it.id })
+    }
 }
