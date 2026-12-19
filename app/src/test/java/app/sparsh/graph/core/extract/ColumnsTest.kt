@@ -2,6 +2,7 @@ package app.sparsh.graph.core.extract
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColumnsTest {
@@ -25,5 +26,32 @@ class ColumnsTest {
         assertNull(Columns.weightedMedian(DoubleArray(0), DoubleArray(0)))
         // one long segment outweighs two short ones
         assertEquals(5.0, Columns.weightedMedian(doubleArrayOf(-2.0, 5.0, 9.0), doubleArrayOf(1.0, 10.0, 1.0))!!, 0.0)
+    }
+
+    @Test
+    fun aGapWithBothEndsOnTheAxisIsFilledAlongIt() {
+        val gone = -1f
+        val rows = floatArrayOf(4f, 9.5f, gone, gone, gone, 10.4f, 3f, gone, gone, 10f, 10f, gone, gone, gone, gone, gone, gone, 10f)
+        val filled = Columns.fillAlongAxis(rows, axisRow = 10f, tol = 1f, maxGap = 5)
+        assertEquals(3, filled)
+        for (x in 2..4) assertEquals(10f, rows[x], 0f)
+        assertEquals(gone, rows[7], 0f)              // one neighbour is far from the axis
+        assertEquals(gone, rows[12], 0f)             // six columns is more than the allowed gap
+        assertEquals(0, Columns.fillAlongAxis(floatArrayOf(gone, gone, 10f), 10f, 1f, 5))
+    }
+
+    @Test
+    fun otsuSplitsTwoGroupsAndCanBeAskedForPartOfTheRange() {
+        val hist = IntArray(256)
+        hist[10] = 300; hist[12] = 200; hist[60] = 400; hist[64] = 100; hist[200] = 500; hist[210] = 500
+        val high = Columns.otsu(hist)
+        assertTrue("$high", high in 64 until 200)
+        val low = Columns.otsu(hist, 0, high)
+        assertTrue("$low", low in 12 until 60)
+        // fewer than two different values: nothing to split
+        val flat = IntArray(256).also { it[90] = 1000 }
+        assertEquals(0, Columns.otsu(flat))
+        assertEquals(0, Columns.otsu(IntArray(256)))
+        assertEquals(40, Columns.otsu(IntArray(256), 40, 80))
     }
 }

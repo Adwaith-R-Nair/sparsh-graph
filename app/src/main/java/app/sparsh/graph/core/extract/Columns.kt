@@ -60,4 +60,50 @@ object Columns {
         }
         return values[order.last()]
     }
+
+    /**
+     * rows as in fillGaps. A gap of at most maxGap empty columns whose two neighbours both lie within tol of
+     * axisRow is filled with axisRow: the curve ran along the axis there and was erased with it.
+     * Returns how many columns were filled.
+     */
+    fun fillAlongAxis(rows: FloatArray, axisRow: Float, tol: Float, maxGap: Int): Int {
+        var filled = 0
+        var prev = -1
+        for (x in rows.indices) {
+            if (rows[x] < 0f) continue
+            val gap = x - prev - 1
+            if (prev >= 0 && gap in 1..maxGap &&
+                kotlin.math.abs(rows[prev] - axisRow) <= tol && kotlin.math.abs(rows[x] - axisRow) <= tol) {
+                for (k in prev + 1 until x) rows[k] = axisRow
+                filled += gap
+            }
+            prev = x
+        }
+        return filled
+    }
+
+    /**
+     * Otsu's threshold over the bins from..to (inclusive) of a 256-bin histogram: the value t that best splits
+     * them into "at most t" and "above t". Returns from when the range holds fewer than two different values.
+     */
+    fun otsu(hist: IntArray, from: Int = 0, to: Int = 255): Int {
+        var total = 0L
+        var sum = 0.0
+        for (v in from..to) { total += hist[v]; sum += v.toDouble() * hist[v] }
+        if (total == 0L) return from
+        var best = from
+        var bestScore = -1.0
+        var n0 = 0L
+        var sum0 = 0.0
+        for (t in from until to) {
+            n0 += hist[t]
+            sum0 += t.toDouble() * hist[t]
+            val n1 = total - n0
+            if (n0 == 0L || n1 == 0L) continue
+            val d = sum0 / n0 - (sum - sum0) / n1
+            val score = n0.toDouble() * n1 * d * d
+            if (score > bestScore) { bestScore = score; best = t }
+        }
+        return best
+    }
 }

@@ -94,4 +94,51 @@ class ChainingTest {
         assertEquals(2, Chaining.chains(listOf(a, far), w, h, p).size)
         assertEquals(1, Chaining.chains(listOf(a, piece(4, 512, 800) { 310f }), w, h, p).size)
     }
+
+    @Test
+    fun aSecondStretchBesideTheCurveMeansTheCurveIsBroken() {
+        // the right-hand third of the curve could not be joined (washed out by glare): do not return the rest as if whole
+        val curve = piece(1, 200, 750) { 300f }
+        val rest = piece(2, 900, 1100) { 520f }
+        assertEquals(ChainOutcome.BrokenCurve, Chaining.pick(listOf(curve, rest), w, h, axesBox, p))
+        // the check can be switched off, and a small blob beside the curve is no reason to ask again
+        assertTrue(Chaining.pick(listOf(curve, rest), w, h, axesBox, p.copy(strayWidthFrac = 0.0)) is ChainOutcome.Curve)
+        assertTrue(Chaining.pick(listOf(curve, piece(3, 900, 960) { 520f }), w, h, axesBox, p) is ChainOutcome.Curve)
+    }
+
+    @Test
+    fun aShortPieceWhereTheCurveWasHeadingMeansTheCurveIsBroken() {
+        val curve = piece(1, 200, 750) { 300f }
+        // 61 px wide, 150 px further on, on the same row: too far to chain, too well placed to be a stray mark
+        assertEquals(ChainOutcome.BrokenCurve, Chaining.pick(listOf(curve, piece(2, 900, 960) { 305f }), w, h, axesBox, p))
+        // the same before the curve starts
+        val late = piece(3, 400, 1000) { 300f }
+        assertEquals(ChainOutcome.BrokenCurve, Chaining.pick(listOf(late, piece(4, 200, 260) { 295f }), w, h, axesBox, p))
+    }
+
+    @Test
+    fun piecesTouchingThePhotoBorderAreNotTheCurve() {
+        // a thumb in the corner or the edge of the table: wide, but it runs off the photo
+        val table = Piece(1, 0, 400, 900, 440, 30000, 420f, 420f)
+        assertEquals(ChainOutcome.NoCurveWideEnough, Chaining.pick(listOf(table), w, h, null, p))
+        assertTrue(Chaining.pick(listOf(table), w, h, null, p.copy(dropBorderPieces = false)) is ChainOutcome.Curve)
+        val bottom = Piece(2, 100, 860, 900, h - 1, 30000, 880f, 880f)
+        assertEquals(0, Chaining.candidates(listOf(bottom), w, h, null, p).size)
+    }
+
+    @Test
+    fun twoPiecesThatBothEndOnTheXAxisJoinAcrossIt() {
+        // a parabola that touches the x axis: the stretch lying on the axis was erased with it
+        val axisRow = 800f
+        val down = Piece(1, 200, 300, 450, 803, 4000, 300f, 799f, 0f, 1.5f)
+        val up = Piece(2, 650, 300, 900, 803, 4000, 801f, 300f, -1.5f, 0f)
+        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p).size)
+        assertEquals(1, Chaining.chains(listOf(down, up), w, h, p, axisRow).size)
+        val out = Chaining.pick(listOf(down, up), w, h, axesBox, p, axisRow = axisRow)
+        assertEquals(listOf(1, 2), (out as ChainOutcome.Curve).pieces.map { it.id })
+        // not when the ends are away from the axis, and not across more than the allowed gap
+        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p, 700f).size)
+        assertEquals(2, Chaining.chains(listOf(down, up.copy(left = 800, right = 1050)), w, h, p, axisRow).size)
+        assertEquals(2, Chaining.chains(listOf(down, up), w, h, p.copy(axisJoinGapFrac = 0.0), axisRow).size)
+    }
 }

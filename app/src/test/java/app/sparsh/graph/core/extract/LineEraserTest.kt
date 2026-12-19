@@ -62,4 +62,30 @@ class LineEraserTest {
         assertEquals(0, ink[10 * w + 101].toInt())
         for (x in 40..160) assertEquals(1, ink[63 * w + x].toInt())
     }
+
+    @Test
+    fun aFlatStretchOfTheCurveLyingOnARulingIsNotErasedWithIt() {
+        val ink = blank()
+        val lines = blank()
+        ink.hLine(50, 2)                            // the ruling, 2 px thick, across the whole width
+        lines.hLine(50, 2)
+        ink.hLine(47, 8, 60, 140)                   // a plateau of the curve drawn along it for 40 percent of the width
+        LineEraser.erase(ink, lines, w, h, horizontal = true, minLinePx = 30)
+        assertEquals(0, ink[50 * w + 10].toInt())
+        assertEquals(0, ink[51 * w + 190].toInt())
+        for (x in 60..140) for (y in 47..54) assertEquals("$x,$y", 1, ink[y * w + x].toInt())
+    }
+
+    @Test
+    fun thicknessIsMeasuredOnTheInkNotOnTheLineMask() {
+        val ink = blank()
+        val lines = blank()
+        ink.hLine(40, 6, 20, 180)                   // a 6 px stroke
+        lines.hLine(42, 1, 60, 120)                 // of which the detector kept a one-pixel sliver
+        assertEquals(6, LineEraser.thickness(ink, lines, w, h, horizontal = true, j0 = 42, j1 = 42))
+        assertEquals(0, LineEraser.thickness(ink, lines, w, h, horizontal = true, j0 = 80, j1 = 82))
+        val inkV = blank().also { it.vLine(100, 3) }
+        val linesV = blank().also { it.vLine(101, 1, 10, 100) }
+        assertEquals(3, LineEraser.thickness(inkV, linesV, w, h, horizontal = false, j0 = 101, j1 = 101))
+    }
 }

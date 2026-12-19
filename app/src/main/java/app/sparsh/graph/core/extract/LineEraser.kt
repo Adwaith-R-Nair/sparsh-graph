@@ -67,8 +67,11 @@ object LineEraser {
         }
         if (lineLengths.isEmpty()) return 0
         lineLengths.sort()
-        // the line's own thickness: most of its runs are this thick or thinner
-        val limit = lineLengths[(lineLengths.size * 3) / 4] + slack
+        // The line's own thickness: most of its runs are this thick or thinner. Where a flat stretch of the
+        // curve lies along the line for more than a quarter of it, "most" would already include the curve,
+        // so the limit also stays within one and a half times the typical (median) run.
+        val median = lineLengths[lineLengths.size / 2]
+        val limit = minOf(lineLengths[(lineLengths.size * 3) / 4], maxOf(median, 3 * median / 2)) + slack
         var cleared = 0
         for (r in runs) {
             val len = r[2] - r[1] + 1
@@ -78,5 +81,36 @@ object LineEraser {
             cleared += len
         }
         return cleared
+    }
+
+    /**
+     * How thick the line in the band of rows j0..j1 really is: the median length of the ink runs across the
+     * band that pass through a line pixel. Measured on the ink, not on the line mask, because the mask of a
+     * slightly wavy stroke is only the sliver of it that stays level. 0 when the band holds no line pixel.
+     * Same image layout as erase(); horizontal = true means the band is a group of rows.
+     */
+    fun thickness(ink: ByteArray, lines: ByteArray, w: Int, h: Int, horizontal: Boolean, j0: Int, j1: Int): Int {
+        require(ink.size == w * h && lines.size == w * h)
+        val alongN = if (horizontal) w else h
+        val acrossN = if (horizontal) h else w
+        val stepAcross = if (horizontal) w else 1
+        val stepAlong = if (horizontal) 1 else w
+        val lengths = ArrayList<Int>()
+        for (i in 0 until alongN) {
+            val base = i * stepAlong
+            var j = j0
+            while (j <= j1) {
+                if (lines[base + j * stepAcross].toInt() == 0 || ink[base + j * stepAcross].toInt() == 0) { j++; continue }
+                var a = j
+                while (a > 0 && ink[base + (a - 1) * stepAcross].toInt() != 0) a--
+                var b = j
+                while (b < acrossN - 1 && ink[base + (b + 1) * stepAcross].toInt() != 0) b++
+                lengths += b - a + 1
+                j = b + 1
+            }
+        }
+        if (lengths.isEmpty()) return 0
+        lengths.sort()
+        return lengths[lengths.size / 2]
     }
 }

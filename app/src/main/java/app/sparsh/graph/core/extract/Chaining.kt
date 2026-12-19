@@ -23,6 +23,8 @@ sealed interface ChainOutcome {
     }
     data object NoCurveWideEnough : ChainOutcome
     data object TwoSimilarCurves : ChainOutcome
+    /** A curve was found, but more ink of the same kind lies beside it: probably the rest of it, cut off. */
+    data object BrokenCurve : ChainOutcome
 }
 
 /** Picks the curve out of the ink blobs: a curve cut by an axis or grid line is several blobs in a row. */
@@ -35,6 +37,8 @@ object Chaining {
         val my = (p.axesBoxMarginFrac * h).toFloat()
         return pieces.filter { pc ->
             if (pc.area < minArea) return@filter false
+            // a thumb, the table or the cut-off edge of the sheet: the drawing itself lies inside the photo
+            if (p.dropBorderPieces && (pc.left <= 0 || pc.top <= 0 || pc.right >= w - 1 || pc.bottom >= h - 1)) return@filter false
             if (axesBox == null) return@filter true
             val cx = (pc.left + pc.right) / 2f
             val cy = (pc.top + pc.bottom) / 2f
@@ -46,9 +50,11 @@ object Chaining {
      * Greedy left-to-right joining. B joins the chain ending in A when the gap is small and B starts
      * where A was heading: across a break in a steep stroke the end rows themselves can be far apart.
      */
-    fun chains(cands: List<Piece>, w: Int, h: Int, p: ExtractParams): List<List<Piece>> {
+    fun chains(cands: List<Piece>, w: Int, h: Int, p: ExtractParams, axisRow: Float? = null): List<List<Piece>> {
         val gapMax = p.chainGapFrac * w
         val dyMax = p.chainDyFrac * h
+        val axisGapMax = p.axisJoinGapFrac * w
+        val axisTol = p.axisJoinTolFrac * h
         val out = ArrayList<ArrayList<Piece>>()
         for (b in cands.sortedBy { it.left }) {
             var best: ArrayList<Piece>? = null
@@ -58,9 +64,13 @@ object Chaining {
                 val gap = (b.left - a.right).toDouble()
                 val heading = if (gap > 0) (a.rightSlope + b.leftSlope) / 2f * gap.toFloat() else 0f
                 val dy = abs(b.leftRow - (a.rightRow + heading)).toDouble()
+                // A curve that comes down to the x axis and runs along it for a while (a parabola touching it)
+                // is erased with the axis there: both pieces end on the axis row, however far apart.
+                val alongAxis = axisRow != null && gap > 0 && gap <= axisGapMax &&
+                    abs(a.rightRow - axisRow) <= axisTol && abs(b.leftRow - axisRow) <= axisTol
                 // a small overlap is normal where a steep stroke is cut by a horizontal line
-                if (gap > gapMax || gap < -gapMax || dy > dyMax) continue
-                val cost = abs(gap) + dy
+                if (!alongAxis && (gap > gapMax || gap < -gapMax || dy > dyMax)) continue
+                val cost = abs(gap) + if (alongAxis) abs(b.leftRow - a.rightRow).toDouble() else dy
                 if (cost < bestCost) { bestCost = cost; best = c }
             }
             if (best != null) best.add(b) else out.add(arrayListOf(b))
@@ -72,8 +82,12 @@ object Chaining {
     private fun right(c: List<Piece>) = c.maxOf { it.right }
     private fun width(c: List<Piece>) = right(c) - left(c) + 1
 
-    /** Widest chain wins, unless it is too narrow or another chain over the same x range is nearly as wide. */
-    fun choose(chains: List<List<Piece>>, refWidth: Int, p: ExtractParams): ChainOutcome {
+    /**
+     * Widest chain wins, unless it is too narrow or another chain over the same x range is nearly as wide.
+     * A chain that is not small and lies beside the winner's x range is taken as the rest of the same curve
+     * that could not be joined (washed out by glare, erased with a line): better to ask again than to return half.
+     */
+    fun choose(chains: List<List<Piece>>, refWidth: Int, p: ExtractParams, h: Int = 0): ChainOutcome {
         val best = chains.maxByOrNull { width(it) } ?: return ChainOutcome.NoCurveWideEnough
         val bw = width(best)
         if (bw < p.minChainWidthFrac * refWidth) return ChainOutcome.NoCurveWideEnough
@@ -82,10 +96,34 @@ object Chaining {
             val overlap = min(right(c), right(best)) - max(left(c), left(best)) + 1
             if (overlap > p.twoCurveOverlap * bw && width(c) > p.twoCurveRatio * bw) return ChainOutcome.TwoSimilarCurves
         }
+        if (p.strayWidthFrac > 0.0) {
+            for (c in chains) {
+                if (c === best) continue
+                val wc = width(c)
+                val overlap = max(0, min(right(c), right(best)) - max(left(c), left(best)) + 1)
+                if (overlap > p.strayOverlap * wc) continue
+                if (wc >= p.strayWidthFrac * refWidth) return ChainOutcome.BrokenCurve
+                // a short piece counts only when it sits where the curve was heading when it stopped
+                if (h > 0 && wc >= p.strayAlignedWidthFrac * refWidth) {
+                    val first = best.minBy { it.left }
+                    val last = best.maxBy { it.right }
+                    val a = c.minBy { it.left }
+                    val b = c.maxBy { it.right }
+                    val dy = if (a.left > last.right) {
+                        abs(a.leftRow - (last.rightRow + last.rightSlope * (a.left - last.right)))
+                    } else if (b.right < first.left) {
+                        abs(b.rightRow - (first.leftRow - first.leftSlope * (first.left - b.right)))
+                    } else continue
+                    if (dy <= p.strayAlignedDyFrac * h) return ChainOutcome.BrokenCurve
+                }
+            }
+        }
         return ChainOutcome.Curve(best)
     }
 
     /** Steps 1 to 4 in one call. refWidth is the width the curve is measured against. */
-    fun pick(pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, refWidth: Int = w): ChainOutcome =
-        choose(chains(candidates(pieces, w, h, axesBox, p), w, h, p), refWidth, p)
+    fun pick(
+        pieces: List<Piece>, w: Int, h: Int, axesBox: RectPx?, p: ExtractParams, refWidth: Int = w,
+        axisRow: Float? = null): ChainOutcome =
+        choose(chains(candidates(pieces, w, h, axesBox, p), w, h, p, axisRow), refWidth, p, h)
 }

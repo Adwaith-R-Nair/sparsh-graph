@@ -27,4 +27,28 @@ data class ExtractParams(
     val chainGapFrac: Double = 0.03, val chainDyFrac: Double = 0.05,
     val minChainWidthFrac: Double = 0.40, val twoCurveRatio: Double = 0.80, val twoCurveOverlap: Double = 0.50,
     val gapFillFrac: Double = 0.03, val resampleN: Int = 512, val sgWindow: Int = 21,
-    val peakProminence: Float = 0.05f, val crossDeadband: Float = 0.01f)
+    val peakProminence: Float = 0.05f, val crossDeadband: Float = 0.01f,
+    // ---- added after the synthetic robustness benchmark; each can be switched off to compare ----
+    val polarityByDetail: Boolean = true,          // a dark photo is a board only if its thin detail is brighter than its surroundings
+    val skewClusterGapDeg: Double = 1.5,           // level segments further apart in angle than this are separate candidates for the page tilt
+    val skewMinShare: Double = 0.25,               // a candidate needs this share of the heaviest one's length; 0 = old rule, one median over all
+    val lineKeepFrac: Double = 0.6,                // a long level run is a ruling if it is this long compared to the axis; 0 = every run is
+    val lineThinFrac: Double = 0.75,               // ... or if it is thinner than this share of the axis thickness
+    val strayWidthFrac: Double = 0.12,             // ink this wide beside the curve's own x range means a broken curve; 0 = off
+    val strayOverlap: Double = 0.2,                // ... when at most this share of it lies inside the curve's x range
+    val hintMinFrac: Double = 0.1,                 // tapped axes must be this long and this straight, as a share of the photo; 0 = off
+    val axesMeetFrac: Double = 0.02,               // the two axes must cross or come this close (share of the width); 0 = not checked
+    val dropBorderPieces: Boolean = true,          // ink that touches the edge of the photo is never part of the curve
+    val strayAlignedWidthFrac: Double = 0.04,      // a smaller stray piece still counts when it lies where the curve was heading
+    val strayAlignedDyFrac: Double = 0.10,         // ... within this share of the height
+    val sheetMinFrac: Double = 0.20,               // a sheet on a table covers between this share of the photo ... ; 0 = never look for one
+    val sheetMaxFrac: Double = 0.92,               // ... and this share
+    val sheetMaxBorderFrac: Double = 0.30,         // and touches at most this share of the photo's outline
+    val sheetMinContrast: Double = 1.3,            // and is this many times brighter than what surrounds it
+    val sheetMinSolidity: Double = 0.90,           // and fills this share of its convex outline
+    val sheetMarginFrac: Double = 0.015,           // ink this close to the sheet's edge (share of the width) is dropped
+    val axisJoinGapFrac: Double = 0.25,            // two pieces that both end on the x axis are one curve across a gap this wide; 0 = off
+    val axisJoinTolFrac: Double = 0.02,            // "on the x axis" = within this share of the height of its row
+    val requireAnAxis: Boolean = true,             // without taps and without any axis found there is no plot to describe: retake
+    val shearMinDeg: Double = 0.5,                 // upright lines leaning by at least this after levelling are stood up before the y axis is looked for
+    val shearMaxDeg: Double = 12.0)                // ... and by at most this; 0 = never
