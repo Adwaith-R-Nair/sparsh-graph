@@ -67,7 +67,9 @@ fun HomeScreen(vm: SessionViewModel) {
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     // One launch at a time: a double tap must not open two cameras.
     var launching by rememberSaveable { mutableStateOf(false) }
-    var englishSpeech by rememberSaveable { mutableStateOf(AppGraph.speech.preferEnglish) }
+    val englishSpeech by AppGraph.speech.english.collectAsStateWithLifecycle()
+    val hindiFound by AppGraph.speech.hindiFound.collectAsStateWithLifecycle()
+    val openGraph by vm.scene.collectAsStateWithLifecycle()
     val camera = rememberLauncherForActivityResult(TakePictureWithGrant()) { ok ->
         launching = false
         val u = cameraUri
@@ -102,6 +104,9 @@ fun HomeScreen(vm: SessionViewModel) {
                 try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 catch (e: ActivityNotFoundException) { launching = false; vm.notice("No photo picker was found on this phone.") }
             }
+            // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
+            if (openGraph != null && !busy) TwoLineButton(
+                "Back to the last graph", "पिछले ग्राफ़ पर वापस", Modifier.fillMaxWidth(), tag = "home_last_graph") { vm.go(Screen.TRACE) }
             if (busy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(28.dp))
@@ -114,12 +119,11 @@ fun HomeScreen(vm: SessionViewModel) {
             TwoLineButton(
                 if (tapToHear) "Student buttons: tap once to hear, again to use" else "Student buttons: one tap (for a sighted presenter)",
                 "", Modifier.fillMaxWidth(), tag = "toggle_tap_to_hear") { vm.tapToHear.value = !tapToHear }
-            if (AppGraph.speech.hindiOffline) TwoLineButton(
+            if (hindiFound) TwoLineButton(
                 if (englishSpeech) "Answers are spoken in English" else "Answers are spoken in Hindi",
                 if (englishSpeech) "हिंदी के लिए दबाइए" else "Press for English",
                 Modifier.fillMaxWidth(), tag = "toggle_speech_language") {
-                englishSpeech = !englishSpeech
-                AppGraph.speech.preferEnglish = englishSpeech
+                AppGraph.speech.preferEnglish = !englishSpeech
                 AppGraph.speech.speak("अब उत्तर हिंदी में बोले जाएँगे।", "Answers will now be spoken in English.")
             }
             TextButton(onClick = { vm.go(Screen.DIAGNOSTICS) }, modifier = Modifier.testTag("home_diagnostics")) { Text("Diagnostics", color = Sky) }

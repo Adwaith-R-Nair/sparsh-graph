@@ -37,8 +37,10 @@ class NoSpeechIn : SpeechIn {
 class TtsSpeechOut(context: Context) : SpeechOut {
     private val _speaking = MutableStateFlow(false)
     override val speaking: StateFlow<Boolean> = _speaking
-    @Volatile override var hindiOffline: Boolean = false
-        private set
+    private val _hindiFound = MutableStateFlow(false)
+    /** Turns true when the engine has started and an offline Hindi voice exists, so a screen can follow it. */
+    val hindiFound: StateFlow<Boolean> = _hindiFound
+    override val hindiOffline: Boolean get() = _hindiFound.value
 
     private val _problem = MutableStateFlow<String?>(null)
     /** Set when the phone cannot speak at all, so a screen can say so in text. */
@@ -51,8 +53,14 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     private var counter = 0
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
-    /** Set by the home screen switch: speak English even when a Hindi voice exists. */
-    @Volatile var preferEnglish: Boolean = false
+    private val settings = context.applicationContext.getSharedPreferences("speech", Context.MODE_PRIVATE)
+    private val _english = MutableStateFlow(settings.getBoolean(KEY_ENGLISH, false))
+    /** English even when a Hindi voice exists. Kept on the phone, so it survives Android ending the app. */
+    val english: StateFlow<Boolean> = _english
+    /** Set by the home screen switch. */
+    var preferEnglish: Boolean
+        get() = _english.value
+        set(value) { _english.value = value; settings.edit().putBoolean(KEY_ENGLISH, value).apply() }
     /** True when answers are spoken in Hindi right now. */
     val speaksHindi: Boolean get() = hindiVoice != null && !preferEnglish
     @Volatile private var lastId = ""
@@ -80,16 +88,17 @@ class TtsSpeechOut(context: Context) : SpeechOut {
             .maxWithOrNull(compareBy<Voice> { if (it.locale.country == "IN") 1 else 0 }.thenBy { it.quality })
         hindiVoice = best("hi")
         englishVoice = best("en")
-        hindiOffline = hindiVoice != null
+        _hindiFound.value = hindiVoice != null
         val hiAll = voices.count { it.locale.language == "hi" }
         note("TTS engine: ${tts.defaultEngine}; voices: ${voices.size}; Hindi voices: $hiAll")
         note(if (hindiOffline) "Offline Hindi voice: ${hindiVoice?.name}" else "No offline Hindi voice: speaking English")
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) { _speaking.value = true }
-            override fun onDone(utteranceId: String?) { if (utteranceId == lastId) _speaking.value = false }
+            // Callbacks arrive on another thread, so a late one for a sentence that was already stopped is ignored.
+            override fun onStart(utteranceId: String?) { main.post { if (utteranceId == lastId) _speaking.value = true } }
+            override fun onDone(utteranceId: String?) { main.post { if (utteranceId == lastId) _speaking.value = false } }
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { if (utteranceId == lastId) _speaking.value = false }
-            override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId == lastId) _speaking.value = false }
+            override fun onError(utteranceId: String?) { main.post { if (utteranceId == lastId) _speaking.value = false } }
+            override fun onStop(utteranceId: String?, interrupted: Boolean) { main.post { if (utteranceId == lastId) _speaking.value = false } }
         })
         ready = true
         pending?.let { speak(it.first, it.second) }
@@ -135,6 +144,7 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     fun shutdown() { ready = false; tts.shutdown() }
 
     private companion object {
+        const val KEY_ENGLISH = "english"
         const val RETRIES = 3
         const val RETRY_MS = 600L
     }

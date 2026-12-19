@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.sparsh.graph.core.qa.ScreenPhrases
 import app.sparsh.graph.ui.DiagnosticsScreen
 import app.sparsh.graph.ui.FixAxesScreen
 import app.sparsh.graph.ui.HomeScreen
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
         // Android may end the app in the background and bring it back with nothing loaded. A student who was
         // tracing is then on the teacher's home screen without knowing it, so say so once.
         if (savedInstanceState?.getBoolean(KEY_GRAPH_OPEN) == true && vm.scene.value == null) {
-            AppGraph.speech.speak("ग्राफ़ बंद हो गया है। फ़ोन अपने शिक्षक को दीजिए।", "The graph has closed. Please give the phone to your teacher.")
+            AppGraph.speech.speak(ScreenPhrases.graphClosed.hi, ScreenPhrases.graphClosed.en)
         }
         setContent {
             SparshTheme {
