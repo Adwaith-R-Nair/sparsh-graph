@@ -19,6 +19,8 @@ object Resolvers {
     private const val NEAR = 0.04f
     /** A landmark this close in height to the true highest or lowest point is named in its place. */
     private const val EXTREME_SNAP = 0.02f
+    /** This close to a peak or a dip, in plot widths, the line is turning: neither up nor down is true. */
+    private const val TURN_ZONE = 0.012f
 
     fun answer(intent: Intent, scene: Scene, fingerXN: Float?, fingerYN: Float? = null): Answer {
         val fx = fingerXN?.takeIf { !it.isNaN() }
@@ -125,11 +127,19 @@ object Resolvers {
         if (fx == null) return Phrases.placeFinger.toAnswer()
         val c = scene.curves.firstOrNull { fx >= it.points.first().x - 0.005f && fx <= it.points.last().x + 0.005f }
             ?: return Phrases.noLineHere.toAnswer()
-        // The piece of line under the finger: Describe.SLOPE_WINDOW wide, moved inwards at an end of the
-        // line, or the whole line when it is shorter than that. Describe.trend then gives the direction,
-        // the same rule the overview uses, so "Up or down" and "Describe graph" agree on a straight stretch.
-        val start = c.points.first().x
-        val end = c.points.last().x
+        // The piece of line under the finger: Describe.SLOPE_WINDOW wide, kept between the two turning points
+        // (or ends of the line) on either side of the finger, so it can never reach over a peak and report the
+        // far side of it. Describe.trend then gives the direction, the same rule the overview uses, so
+        // "Up or down" and "Describe graph" agree on a straight stretch.
+        var start = c.points.first().x
+        var end = c.points.last().x
+        for (k in scene.landmarks) {
+            if (k.role != PointRole.PEAK && k.role != PointRole.TROUGH) continue
+            val x = k.at.x
+            if (x <= start || x >= end) continue
+            if (abs(x - fx) <= TURN_ZONE) return Answer("आपकी उँगली के पास रेखा लगभग समतल है।", "At your finger the line is about level.")
+            if (x < fx) start = x else end = x
+        }
         val w = min(Describe.SLOPE_WINDOW, end - start)
         val x0 = (fx - w / 2).coerceIn(start, max(start, end - w))
         val dy = CurveMath.yAt(c.points, x0 + w) - CurveMath.yAt(c.points, x0)

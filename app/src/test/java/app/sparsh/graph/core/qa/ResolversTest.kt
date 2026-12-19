@@ -2,6 +2,7 @@ package app.sparsh.graph.core.qa
 
 import app.sparsh.graph.core.scene.AxisCal
 import app.sparsh.graph.core.scene.FakeScenes
+import app.sparsh.graph.core.scene.PointRole
 import app.sparsh.graph.core.scene.Scene
 import app.sparsh.graph.core.scene.SceneState
 import app.sparsh.graph.core.scene.Source
@@ -11,6 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sparsh.curve.Pt
 
 class ResolversTest {
     private val digits = Regex("[0-9]")
@@ -109,5 +111,32 @@ class ResolversTest {
         assertEquals("2.5", Phrases.number(2.49, 10.0))
         assertEquals("0.25", Phrases.number(0.251, 1.0))
         assertEquals("0", Phrases.number(-0.001, 10.0))
+    }
+
+    /** A wave of several cycles is steep and narrow: the window around the finger must not reach over a crest. */
+    @Test
+    fun upOrDown_onANarrowWave_isTheDirectionUnderTheFinger() {
+        val wave = List(400) { i -> val x = 0.055f + 0.9f * i / 399f; Pt(x, 0.5f + 0.3f * kotlin.math.sin(2 * Math.PI * (x - 0.055) / 0.26 + 0.6).toFloat()) }
+        val s = TestGraphs.graph(wave)
+        val turns = s.landmarks.filter { it.role == PointRole.PEAK || it.role == PointRole.TROUGH }.map { it.at.x }
+        assertTrue("the wave should have several turns: $turns", turns.size >= 5)
+        for (i in 2 until wave.size - 2) {
+            val x = wave[i].x
+            if (turns.any { kotlin.math.abs(it - x) < 0.02f }) continue
+            val want = if (wave[i + 1].y > wave[i - 1].y) "goes up" else "goes down"
+            val said = Resolvers.answer(Intent.SLOPE_HERE, s, x).en
+            assertTrue("at x $x: $said, expected $want", want in said)
+        }
+        val first = Resolvers.answer(Intent.SLOPE_HERE, s, wave.first().x).en
+        assertTrue(first, "goes up" in first)
+    }
+
+    @Test
+    fun aLevelStretchIsCalledLevelInHindiToo() {
+        val said = Resolvers.answer(Intent.DESCRIBE, TestGraphs.graph(TestGraphs.pts(0f, 0.1f, 0.5f, 0.6f, 1f, 0.6f)), null)
+        val flat = Resolvers.answer(Intent.DESCRIBE, TestGraphs.graph(TestGraphs.pts(0f, 0.5f, 1f, 0.5f)), null)
+        assertTrue(flat.en, "stays about level" in flat.en)
+        assertTrue(flat.hi, "समतल" in flat.hi)
+        assertTrue(said.hi, "सीधी" !in said.hi)
     }
 }

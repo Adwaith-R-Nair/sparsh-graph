@@ -71,7 +71,7 @@ object Describe {
         } else {
             s.moves.forEachIndexed { i, m ->
                 if (i > 0) { hi.append(", फिर "); en.append(", then ") }
-                hi.append(when (m) { 1 -> "ऊपर जाती है"; -1 -> "नीचे आती है"; else -> "लगभग सीधी रहती है" })
+                hi.append(when (m) { 1 -> "ऊपर जाती है"; -1 -> "नीचे आती है"; else -> "लगभग समतल रहती है" })
                 en.append(when (m) { 1 -> "goes up"; -1 -> "comes down"; else -> "stays about level" })
             }
         }
