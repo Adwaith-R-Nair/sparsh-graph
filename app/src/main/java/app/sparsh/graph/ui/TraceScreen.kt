@@ -350,6 +350,37 @@ fun TraceScreen(vm: SessionViewModel) {
     }
     LaunchedEffect(arrowAt) { if (arrow != null) { delay(1500); arrow = null } }
 
+    // Two or three equations drawn together: say which line the finger is on when it moves to another one, and
+    // where the lines meet when the finger reaches that point (it also gets the landmark buzz).
+    LaunchedEffect(s) {
+        val names = s.curves.mapNotNull { it.label?.text }.distinct()
+        val meets = s.landmarks.filter { it.role == app.sparsh.graph.core.scene.PointRole.INTERSECTION }
+        if (names.size < 2 && meets.isEmpty()) return@LaunchedEffect
+        var lastRole: app.sparsh.graph.core.scene.PointRole? = null
+        var lastLine = -1
+        engine.presenter.collect { st ->
+            if (!st.active) { lastRole = null; return@collect }
+            val fx = engine.lastFingerXN; val fy = engine.lastFingerYN
+            if (fx.isNaN() || fy.isNaN()) return@collect
+            if (st.landmark == app.sparsh.graph.core.scene.PointRole.INTERSECTION && lastRole != st.landmark) {
+                val m = meets.minByOrNull { (it.at.x - fx) * (it.at.x - fx) + (it.at.y - fy) * (it.at.y - fy) }
+                if (m != null) vm.say(Answer("रेखाएँ यहाँ मिलती हैं: ${m.label?.text}।", "The lines meet here: ${m.label?.text}."), "lines meet")
+            }
+            lastRole = st.landmark
+            if (names.size > 1 && st.band >= AppGraph.cfg.answerMinBand && st.landmark == null) {
+                var best = -1; var bestD = Float.MAX_VALUE
+                for (c in s.curves) {
+                    val k = names.indexOf(c.label?.text ?: continue)
+                    for (p in c.points) { val d = (p.x - fx) * (p.x - fx) + (p.y - fy) * (p.y - fy); if (d < bestD) { bestD = d; best = k } }
+                }
+                if (best >= 0 && best != lastLine) {
+                    lastLine = best
+                    vm.say(Answer("रेखा ${best + 1}।", "Line ${best + 1}."), "on line ${best + 1}: ${names[best]}")
+                }
+            }
+        }
+    }
+
     SideEffect {
         live.guideOn = guideOn
         live.out = GuideOut { cue, dir ->
@@ -466,7 +497,7 @@ fun TraceScreen(vm: SessionViewModel) {
     /** What the app's own rules say about this graph now. The AI may use these words and nothing else. */
     fun facts(): String = buildString {
         val numbers = Resolvers.numbersAllowed(s)
-        appendLine(if (numbers) "Numbers: confirmed by a teacher; they may be spoken exactly as written below."
+        appendLine(if (numbers) "Numbers: exact (confirmed by a teacher, or drawn from an equation); they may be spoken exactly as written below."
                    else "Numbers: NOT confirmed by a teacher. Never say any number; give positions in words only.")
         appendLine("Graph title: ${s.title?.text ?: "a graph from a photo"}")
         val glass = Resolvers.Glass(live.plotWmm, live.plotHmm, AppGraph.cfg.radiiMm[0])
@@ -666,6 +697,7 @@ fun TraceScreen(vm: SessionViewModel) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val chip = when {
                         drawMode -> "Drawing: one stroke, left to right"
+                        s.state == SceneState.VERIFIED && s.frame.xAxis?.confirmedBy == app.sparsh.graph.core.scene.Source.SYNTHETIC -> "Exact numbers from the equation"
                         s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
                         else -> "Shape only, no numbers: ${reason.en}"
                     }

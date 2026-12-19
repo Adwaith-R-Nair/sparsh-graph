@@ -211,7 +211,7 @@ fun PracticeScreen(vm: SessionViewModel) {
         }
         Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // An equation from the book or the board, typed or spoken, becomes a graph to trace. Offline and exact.
-            Section(L("Type or say an equation", "समीकरण लिखिए या बोलिए"), L("Like y = x^2 - 4 or y = sin x. It becomes a graph to feel.", "जैसे y = x^2 - 4 या y = sin x। यह छूने लायक़ ग्राफ़ बन जाएगा।"))
+            Section(L("Type or say an equation", "समीकरण लिखिए या बोलिए"), L("Like y = x^2 - 4, or two at once: x + y = 5 and x - y = 1. It becomes a graph to feel.", "जैसे y = x^2 - 4, या दो एक साथ: x + y = 5 और x - y = 1। यह छूने लायक़ ग्राफ़ बन जाएगा।"))
             var eq by remember { mutableStateOf("") }
             var eqProblem by remember { mutableStateOf<String?>(null) }
             fun draw(text: String) {
@@ -240,6 +240,10 @@ fun PracticeScreen(vm: SessionViewModel) {
                 listOf("y = x^2 - 4", "y = sin x", "y = 2x + 1", "y = x^3 - 3x").forEachIndexed { i, ex ->
                     TwoLineButton(ex.removePrefix("y = "), "", Modifier.weight(1f).fillMaxHeight(), tag = "equation_example_$i") { eq = ex; draw(ex) }
                 }
+            }
+            // A pair of linear equations, solved by graph: the class 10 "graphical method".
+            TwoLineButton("Two lines: x + y = 5 and x − y = 1", "दो रेखाएँ: x + y = 5 और x − y = 1", Modifier.fillMaxWidth().height(64.dp), tag = "equation_example_pair") {
+                eq = "x + y = 5 and x - y = 1"; draw(eq)
             }
             Spacer(Modifier.height(4.dp))
             Section(L("Graphs", "ग्राफ़"), L("Trace them, then press Quiz me in More questions.", "छूकर समझिए, फिर और प्रश्न में क्विज़ दबाइए।"))

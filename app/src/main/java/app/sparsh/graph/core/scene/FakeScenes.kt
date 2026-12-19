@@ -22,21 +22,32 @@ object FakeScenes {
         List(n) { i -> val x = x0 + (x1 - x0) * i / (n - 1); Pt(x, f(x).coerceIn(0f, 1f)) }
 
     /** A built-in graph from curves in 0-to-1 plot coordinates (y up). Used by equations as well as the shapes below. */
-    fun fromPaths(title: String, paths: List<List<Pt>>, xAxisYN: Float?, yAxisXN: Float? = 0f): Scene =
-        scene(title, paths, xAxisYN).let { it.copy(frame = it.frame.copy(yAxisXN = yAxisXN)) }
+    /**
+     * [groups] gives each path the number of the line it belongs to (two equations drawn together); peaks,
+     * dips and crossings are found per line, and each path is labelled with [groupNames] when given.
+     * [crossings] are the points where lines meet, with the words to say there.
+     */
+    fun fromPaths(title: String, paths: List<List<Pt>>, xAxisYN: Float?, yAxisXN: Float? = 0f,
+                  groups: List<Int>? = null, groupNames: List<String>? = null, crossings: List<Pair<Pt, String>> = emptyList()): Scene =
+        scene(title, paths, xAxisYN, groups, groupNames, crossings).let { it.copy(frame = it.frame.copy(yAxisXN = yAxisXN)) }
 
-    private fun scene(title: String, paths: List<List<Pt>>, xAxisYN: Float?): Scene {
+    private fun scene(title: String, paths: List<List<Pt>>, xAxisYN: Float?, groups: List<Int>? = null,
+                      groupNames: List<String>? = null, crossings: List<Pair<Pt, String>> = emptyList()): Scene {
         val els = ArrayList<Element>()
-        paths.forEachIndexed { i, p -> els += PathEl("c${i + 1}", PathRole.CURVE, p) }
-        val all = paths.flatten()
+        val g = groups ?: List(paths.size) { 0 }
+        paths.forEachIndexed { i, p -> els += PathEl("c${i + 1}", PathRole.CURVE, p, label = groupNames?.getOrNull(g[i])?.let { Label(it, "en", Source.SYNTHETIC) }) }
         var k = 0
-        for (pk in CurveMath.findPeaks(all, 0.05f)) els += PointEl("k${++k}", PointRole.PEAK, Pt(pk.x, pk.y))
-        for (tr in CurveMath.findPeaks(all, 0.05f, invert = true)) els += PointEl("k${++k}", PointRole.TROUGH, Pt(tr.x, tr.y))
-        if (xAxisYN != null) {
-            for (cr in CurveMath.findCrossings(all, xAxisYN, 0.01f)) {
-                if (cr.type == FeatureType.X_CROSSING) els += PointEl("k${++k}", PointRole.X_CROSSING, Pt(cr.x, cr.y))
+        for (grp in g.distinct()) {
+            val all = paths.filterIndexed { i, _ -> g[i] == grp }.flatten()
+            for (pk in CurveMath.findPeaks(all, 0.05f)) els += PointEl("k${++k}", PointRole.PEAK, Pt(pk.x, pk.y))
+            for (tr in CurveMath.findPeaks(all, 0.05f, invert = true)) els += PointEl("k${++k}", PointRole.TROUGH, Pt(tr.x, tr.y))
+            if (xAxisYN != null) {
+                for (cr in CurveMath.findCrossings(all, xAxisYN, 0.01f)) {
+                    if (cr.type == FeatureType.X_CROSSING) els += PointEl("k${++k}", PointRole.X_CROSSING, Pt(cr.x, cr.y))
+                }
             }
         }
+        for ((at, words) in crossings) els += PointEl("k${++k}", PointRole.INTERSECTION, at, Label(words, "en", Source.SYNTHETIC))
         return Scene(
             kind = SceneKind.GRAPH, title = Label(title, "en", Source.SYNTHETIC),
             frame = frame.copy(xAxisYN = xAxisYN), elements = els, state = SceneState.SHAPE_ONLY)
