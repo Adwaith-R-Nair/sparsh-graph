@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.view.Display
@@ -44,7 +45,8 @@ object DiagnosticsReport {
                 out += "Vibrator: none. Audio-only cues are used."
             } else {
                 val amp = vib.hasAmplitudeControl()
-                out += "Vibrator: present, amplitude control " + (if (amp) "yes (amplitude bands)" else "no (pulse-rate bands)")
+                out += "Vibrator: present, amplitude control " +
+                    (if (amp) "yes (bands differ in strength and pulse rate)" else "no (bands differ in pulse rate only)")
                 val supported = vib.arePrimitivesSupported(*PRIMITIVES)
                 val durations = vib.getPrimitiveDurations(*PRIMITIVES)
                 val sb = StringBuilder("Haptic primitives:")
@@ -53,7 +55,14 @@ object DiagnosticsReport {
                     if (supported[i]) sb.append(durations[i]).append("ms") else sb.append("no")
                 }
                 out += sb.toString()
-                out += "Landmark cue: " + (if (supported[0]) "two ticks" else "predefined double click")
+                out += "Cues: timed pulses on every phone (edge 1, peak 2, dip 3, x axis crossing one long buzz)"
+                out += "Vibration usage: " +
+                    (if (Build.VERSION.SDK_INT >= 33) "accessibility" else "accessibility, sent as audio attributes (Android 12)")
+                val saver = app.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+                out += "Battery saver: " + yesNo(saver) + ". Vibration likely suppressed: " +
+                    (if (HapticRenderer.vibrationLikelySuppressed(app))
+                        "YES (battery saver is on and no accessibility service is running; an audible tick marks the line instead)"
+                     else "no")
             }
         }
 
