@@ -78,6 +78,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
 
+    /** Where the four marks stood and what was typed at them when the teacher confirmed: x1, x2, y1, y2, in working pixels. */
+    class ConfirmedMarks(val places: List<Float>, val texts: List<String>)
+
+    /** Shown again when a confirmed graph's numbers are opened, so the app's own reading cannot replace them unseen. */
+    var confirmedMarks: ConfirmedMarks? = null
+        private set
+
     // Kept here, not on the trace screen: leaving the graph and coming back must not clear the wait.
     var gateFails = 0
     var gateClosedUntil = 0L
@@ -102,6 +109,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _spoken.value = null
         hintGiven = false
         _scene.value = s
+        confirmedMarks = null
         log("user", "opened practice shape", s.title?.text ?: "")
         _screen.value = Screen.TRACE
     }
@@ -178,6 +186,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 val f = r.scene.frame
                 _gateReason.value = if (f.xAxisYN == null && f.yAxisXN == null) GateReason.NO_AXES else GateReason.NOT_CONFIRMED
                 _scene.value = r.scene
+                confirmedMarks = null
                 log("vision", "curve read from photo", "${r.scene.curves.size} path(s), ${r.scene.landmarks.size} landmark(s)")
                 _screen.value = Screen.TRACE
             }
@@ -200,6 +209,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** The previous graph must never stay traceable behind a photo that could not be read. */
     private fun clearGraph() {
         _scene.value = null
+        confirmedMarks = null
         _proposal.value = null
         _spoken.value = null
     }
@@ -247,12 +257,13 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The teacher typed or accepted the four axis values. Only now may numbers be spoken. */
-    fun confirmNumbers(x0: Double, x1: Double, y0: Double, y1: Double) {
+    fun confirmNumbers(x0: Double, x1: Double, y0: Double, y1: Double, marks: ConfirmedMarks? = null) {
         val s = _scene.value ?: return
         val x = AxisCal(x0, x1, Source.TEACHER)
         val y = AxisCal(y0, y1, Source.TEACHER)
         val state = ScaleGate.decide(curveFound = s.curves.isNotEmpty(), x = x, y = y)
         _scene.value = s.copy(frame = s.frame.copy(xAxis = x, yAxis = y), state = state)
+        confirmedMarks = marks
         log("teacher", "confirmed axis numbers", "x $x0 to $x1, y $y0 to $y1")
         if (state == SceneState.VERIFIED) AppGraph.speech.speak(Phrases.confirmed.hi, Phrases.confirmed.en)
         if (state == SceneState.VERIFIED) _spoken.value = Spoken(Phrases.confirmed.hi, Phrases.confirmed.en)
@@ -262,6 +273,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun keepShapeOnly() {
         val s = _scene.value ?: return
         _scene.value = s.copy(frame = s.frame.copy(xAxis = null, yAxis = null), state = SceneState.SHAPE_ONLY)
+        confirmedMarks = null
         _spoken.value = null      // the last sentence may hold numbers that are no longer allowed
         if (_gateReason.value != GateReason.TOO_FEW_TICKS && _gateReason.value != GateReason.TICKS_INCONSISTENT) {
             _gateReason.value = GateReason.NOT_CONFIRMED

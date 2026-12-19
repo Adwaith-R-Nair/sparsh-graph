@@ -231,6 +231,16 @@ class TeacherFlowTest : SparshUiTest() {
         assertTrue(
             "The spoken x $x does not match the finger position (expected about $expectedX, allowed $allowed).",
             abs(x - expectedX) <= allowed)
+
+        // Opened again, the screen must show what the teacher confirmed, not the app's own reading of the paper.
+        openTeacherDialog()
+        clickTag("teacher_numbers")
+        waitForScreen(Screen.NUMBERS)
+        composeRule.waitForIdle()
+        for ((tag, value) in listOf("field_x0" to "0", "field_x1" to "10", "field_y0" to "0", "field_y1" to "5")) {
+            val matcher = hasSetTextAction() and (hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag)))
+            composeRule.onNode(matcher).assertTextContains(value)
+        }
     }
 
     @Test

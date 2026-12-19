@@ -1,5 +1,6 @@
 package app.sparsh.graph.ui
 
+import app.sparsh.graph.core.scene.SceneState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,16 +176,19 @@ fun NumbersScreen(vm: SessionViewModel) {
     // Marks start a fifth of the way in from each end of the plot; the tick reader moves them onto numbers it read.
     val w = box.right - box.left
     val h = box.bottom - box.top
-    val x1 = remember(box) { Mark(box.left + 0.2f * w, "") }
-    val x2 = remember(box) { Mark(box.right - 0.2f * w, "") }
-    val y1 = remember(box) { Mark(box.bottom - 0.2f * h, "") }      // y1 is the lower mark
-    val y2 = remember(box) { Mark(box.top + 0.2f * h, "") }
+    // On a graph that is already confirmed they stand where the teacher left them, with the teacher's values.
+    val kept = remember(box) { vm.confirmedMarks.takeIf { s.state == SceneState.VERIFIED } }
+    fun startMark(i: Int, pos: Float) = if (kept == null) Mark(pos, "") else Mark(kept.places[i], kept.texts[i])
+    val x1 = remember(box) { startMark(0, box.left + 0.2f * w) }
+    val x2 = remember(box) { startMark(1, box.right - 0.2f * w) }
+    val y1 = remember(box) { startMark(2, box.bottom - 0.2f * h) }      // y1 is the lower mark
+    val y2 = remember(box) { startMark(3, box.top + 0.2f * h) }
     // A number written a little outside the yellow box is still a good place for a mark: the scale is carried
     // on from there. So marks are kept inside the photo, not inside the box, which would shift the scale.
     val maxCol = bmp.width * f.workScale
     val maxRow = bmp.height * f.workScale
     var moving by remember { mutableStateOf<String?>(null) }
-    var placedByReader by remember(box) { mutableStateOf(false) }
+    var placedByReader by remember(box) { mutableStateOf(kept != null) }
 
     LaunchedEffect(Unit) { if (proposal == null) vm.proposeTicks() }
     LaunchedEffect(proposal) {
@@ -355,7 +359,11 @@ fun NumbersScreen(vm: SessionViewModel) {
             TwoLineButton(if (warn && pressedOnce) "Confirm anyway" else "Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null,
                 strong = true, tag = "numbers_confirm") {
                 if (warn && !pressedOnce) pressedOnce = true
-                else vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1)
+                else {
+                    val four = listOf(x1, x2, y1, y2)
+                    vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1,
+                        SessionViewModel.ConfirmedMarks(four.map { it.pos }, four.map { it.text }))
+                }
             }
             TwoLineButton("Shape only, no numbers", "केवल आकार", Modifier.fillMaxWidth(), tag = "numbers_shape_only") { vm.keepShapeOnly() }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
