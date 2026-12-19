@@ -6,8 +6,10 @@ import app.sparsh.graph.core.extract.ChainOutcome
 import app.sparsh.graph.core.extract.Chaining
 import app.sparsh.graph.core.extract.Columns
 import app.sparsh.graph.core.extract.ExtractParams
+import app.sparsh.graph.core.extract.HintCheck
 import app.sparsh.graph.core.extract.LineEraser
 import app.sparsh.graph.core.extract.Piece
+import app.sparsh.graph.core.extract.Skew
 import app.sparsh.graph.core.features.FeatureFinder
 import app.sparsh.graph.core.scene.Element
 import app.sparsh.graph.core.scene.Frame
@@ -29,6 +31,8 @@ import kotlin.math.roundToInt
 import org.opencv.core.Core
 import org.opencv.core.CvType
 import org.opencv.core.Mat
+import org.opencv.core.MatOfInt
+import org.opencv.core.MatOfPoint
 import org.opencv.core.Point
 import org.opencv.core.Rect
 import org.opencv.core.Scalar
@@ -78,8 +82,16 @@ object CurvePipeline {
         var deskew = 0.0
         try {
             Mats().use { m ->
+                // taps that cannot be two axes would give a frame of nonsense: ask again instead
+                if (hint != null && params.hintMinFrac > 0.0 && !HintCheck.plausible(
+                        hint.originX, hint.originY, hint.xEndX, hint.xEndY, hint.yEndX, hint.yEndY,
+                        photo.cols(), photo.rows(), params.hintMinFrac)) {
+                    return PipelineResult(null, PipelineFailure.NO_CURVE_WIDE_ENOUGH, 0.0, clock.done(), null,
+                        "the three taps do not look like an origin, an x axis end and a y axis end")
+                }
                 // Steps 0 to 3
                 var work = workGrey(m, photo, params)
+                var white = whiteness(m, photo, work, params)
                 val w = work.cols()
                 val h = work.rows()
                 val workScale = w.toFloat() / photo.cols()
@@ -87,31 +99,69 @@ object CurvePipeline {
                     clock.mark("prep")
                     return PipelineResult(null, PipelineFailure.TOO_DARK, 0.0, clock.done(), null)
                 }
-                var bin = binarise(m, work, params)
+                var bin = binarise(m, work, white, params)
                 clock.mark("prep")
 
                 // Step 3b
+                var lean = 0.0                              // how far upright lines still lean once the photo is level
                 if (hint == null) {
-                    val angle = skewAngle(m, bin, params)
-                    if (angle != null && abs(angle) >= params.deskewMinDeg && abs(angle) <= params.deskewMaxDeg) {
-                        val turned = m.mat()
-                        rotate(work, turned, angle)
-                        work = turned
-                        bin = binarise(m, work, params)
-                        deskew = angle
+                    val tilt = skewAngle(m, bin, params)
+                    if (tilt != null) {
+                        val angle = tilt.level
+                        if (abs(angle) >= params.deskewMinDeg && abs(angle) <= params.deskewMaxDeg) {
+                            val turned = m.mat()
+                            rotate(work, turned, angle)
+                            if (white !== work) {
+                                val turnedWhite = m.mat()
+                                rotate(white, turnedWhite, angle)
+                                white = turnedWhite
+                            } else {
+                                white = turned
+                            }
+                            work = turned
+                            bin = binarise(m, work, white, params)
+                            deskew = angle
+                        }
+                        tilt.upright?.let { lean = it - deskew }
                     }
                 }
                 clock.mark("deskew")
 
                 // Steps 4 and 5: find the axes, then take every long line out of the ink
-                val axes = findAxes(m, bin, hint, workScale, params)
+                val axes = findAxes(m, bin, hint, workScale, lean, params)
+                if (hint == null && params.requireAnAxis && axes.x == null && axes.y == null) {
+                    clock.mark("axes")
+                    if (keepDebug) debug = PipelineDebug(work.clone(), bin.clone(), Mat.zeros(h, w, CvType.CV_8U),
+                        Mat.zeros(h, w, CvType.CV_8U), Mat.zeros(h, w, CvType.CV_8U))
+                    return PipelineResult(null, PipelineFailure.NO_CURVE_WIDE_ENOUGH, deskew, clock.done(), debug,
+                        "no axis was found, so there is no plot to place a curve in")
+                }
+                if (axes.apart) {
+                    clock.mark("axes")
+                    if (keepDebug) debug = PipelineDebug(work.clone(), bin.clone(), Mat.zeros(h, w, CvType.CV_8U),
+                        Mat.zeros(h, w, CvType.CV_8U), Mat.zeros(h, w, CvType.CV_8U))
+                    return PipelineResult(null, PipelineFailure.NO_CURVE_WIDE_ENOUGH, deskew, clock.done(), debug,
+                        "two long lines were found but they do not meet like axes")
+                }
                 val inkPx = ByteArray(w * h)
                 bin.get(0, 0, inkPx)
                 val linePx = ByteArray(w * h)
                 axes.linesH.get(0, 0, linePx)
                 LineEraser.erase(inkPx, linePx, w, h, true, axes.minLineH, params.lineSlack)
                 axes.linesV.get(0, 0, linePx)
-                LineEraser.erase(inkPx, linePx, w, h, false, axes.minLineV, params.lineSlack)
+                val shifts = axes.shiftV
+                if (shifts == null) {
+                    LineEraser.erase(inkPx, linePx, w, h, false, axes.minLineV, params.lineSlack)
+                } else {
+                    // the upright lines were found in an image with its rows shifted to stand them up:
+                    // erase there, then take the same pixels out of the real image
+                    val stood = Skew.shiftRows(inkPx, w, h, shifts, 1)
+                    val before = stood.copyOf()
+                    LineEraser.erase(stood, linePx, w, h, false, axes.minLineV, params.lineSlack)
+                    for (i in stood.indices) before[i] = if (before[i].toInt() != 0 && stood[i].toInt() == 0) 1 else 0
+                    val gone = Skew.shiftRows(before, w, h, shifts, -1)
+                    for (i in gone.indices) if (gone[i].toInt() != 0) inkPx[i] = 0
+                }
                 var cut = m.own(Mat(h, w, CvType.CV_8U))
                 cut.put(0, 0, inkPx)
                 val removed = m.mat()                       // what was taken out, for the debug view
@@ -137,7 +187,7 @@ object CurvePipeline {
                 labels.get(0, 0, labelPx)
                 val pieces = readPieces(stats, count, labelPx, w, h, params)
                 val refWidth = axes.x?.let { it.to - it.from + 1 } ?: w
-                val outcome = Chaining.pick(pieces, w, h, axes.candidateBox, params, refWidth)
+                val outcome = Chaining.pick(pieces, w, h, axes.candidateBox, params, refWidth, axes.x?.pos)
                 clock.mark("chain")
 
                 val chain = when (outcome) {
@@ -147,7 +197,8 @@ object CurvePipeline {
                             Mat.zeros(h, w, CvType.CV_8U))
                         val why = if (outcome is ChainOutcome.TwoSimilarCurves) PipelineFailure.TWO_SIMILAR_CURVES
                                   else PipelineFailure.NO_CURVE_WIDE_ENOUGH
-                        return PipelineResult(null, why, deskew, clock.done(), debug)
+                        val note = if (outcome is ChainOutcome.BrokenCurve) "a curve was found but more of it lies beside it, unjoined" else null
+                        return PipelineResult(null, why, deskew, clock.done(), debug, note)
                     }
                 }
 
@@ -179,6 +230,7 @@ object CurvePipeline {
                 // Step 8
                 val rows = FloatArray(w) { -1f }
                 for (cx in 1 until cw - 1) if (medians[cx] >= 0) rows[cx - 1 + x0] = (medians[cx] - 1 + y0).toFloat()
+                axes.x?.let { Columns.fillAlongAxis(rows, it.pos, (params.axisJoinTolFrac * h).toFloat(), (params.axisJoinGapFrac * w).toInt()) }
                 val runs = Columns.fillGaps(rows, (params.gapFillFrac * w).toInt()).filter { it.last - it.first >= 2 }
                 if (runs.isEmpty()) {
                     return PipelineResult(null, PipelineFailure.NO_CURVE_WIDE_ENOUGH, deskew, clock.done(), debug)
@@ -223,35 +275,56 @@ object CurvePipeline {
 
     // ---- steps 0 to 3 ----
 
-    private fun workGrey(m: Mats, photo: Mat, p: ExtractParams): Mat {
+    private fun eightBit(m: Mats, photo: Mat): Mat {
         require(!photo.empty()) { "empty photo" }
-        var src = photo
-        if (photo.depth() != CvType.CV_8U) {
-            src = m.mat()
-            photo.convertTo(src, CvType.CV_8U)
-        }
-        val channels = src.channels()
-        val grey = m.mat()
-        when {
-            channels == 1 -> src.copyTo(grey)
-            channels != 3 && channels != 4 -> throw IllegalArgumentException("photo has $channels channels")
-            p.useMinRgb -> {
-                // darkest of the three colour channels: a blue or red pen reads as dark as a black one
-                val planes = ArrayList<Mat>()
-                Core.split(src, planes)
-                planes.forEach { m.own(it) }
-                Core.min(planes[0], planes[1], grey)
-                Core.min(grey, planes[2], grey)
-            }
-            else -> Imgproc.cvtColor(src, grey, if (channels == 3) Imgproc.COLOR_BGR2GRAY else Imgproc.COLOR_RGBA2GRAY)
-        }
-        val longSide = max(grey.cols(), grey.rows())
-        if (longSide <= p.workLongSide) return grey
+        if (photo.depth() == CvType.CV_8U) return photo
+        val src = m.mat()
+        photo.convertTo(src, CvType.CV_8U)
+        return src
+    }
+
+    /** The darkest of the three colour channels. */
+    private fun minChannel(m: Mats, src: Mat): Mat {
+        val planes = ArrayList<Mat>()
+        Core.split(src, planes)
+        planes.forEach { m.own(it) }
+        val out = m.mat()
+        Core.min(planes[0], planes[1], out)
+        Core.min(out, planes[2], out)
+        return out
+    }
+
+    private fun shrink(m: Mats, full: Mat, p: ExtractParams): Mat {
+        val longSide = max(full.cols(), full.rows())
+        if (longSide <= p.workLongSide) return full
         val s = p.workLongSide.toDouble() / longSide
         val work = m.mat()
-        val size = Size(max(1.0, Math.rint(grey.cols() * s)), max(1.0, Math.rint(grey.rows() * s)))
-        Imgproc.resize(grey, work, size, 0.0, 0.0, Imgproc.INTER_AREA)
+        val size = Size(max(1.0, Math.rint(full.cols() * s)), max(1.0, Math.rint(full.rows() * s)))
+        Imgproc.resize(full, work, size, 0.0, 0.0, Imgproc.INTER_AREA)
         return work
+    }
+
+    private fun workGrey(m: Mats, photo: Mat, p: ExtractParams): Mat {
+        val src = eightBit(m, photo)
+        val channels = src.channels()
+        val grey = when {
+            channels == 1 -> m.mat().also { src.copyTo(it) }
+            channels != 3 && channels != 4 -> throw IllegalArgumentException("photo has $channels channels")
+            // darkest of the three colour channels: a blue or red pen reads as dark as a black one
+            p.useMinRgb -> minChannel(m, src)
+            else -> m.mat().also { Imgproc.cvtColor(src, it, if (channels == 3) Imgproc.COLOR_BGR2GRAY else Imgproc.COLOR_RGBA2GRAY) }
+        }
+        return shrink(m, grey, p)
+    }
+
+    /**
+     * How white each working pixel is: the darkest colour channel. Paper stays light in it even in shadow,
+     * while wood, cloth and skin, which have a colour, come out darker than in grey. Used to find the sheet.
+     * A grey photo has nothing more to offer than work itself.
+     */
+    private fun whiteness(m: Mats, photo: Mat, work: Mat, p: ExtractParams): Mat {
+        if (photo.channels() == 1 || p.useMinRgb) return work
+        return shrink(m, minChannel(m, eightBit(m, photo)), p)
     }
 
     private fun centreHistogram(m: Mats, grey: Mat): IntArray {
@@ -272,9 +345,10 @@ object CurvePipeline {
         Columns.percentile(centreHistogram(m, grey), 0.995) < p.tooDarkBelow
 
     /** Steps 1 to 3: polarity, flat background, adaptive threshold. Result: ink = 255. */
-    private fun binarise(m: Mats, grey: Mat, p: ExtractParams): Mat {
+    private fun binarise(m: Mats, grey: Mat, white: Mat, p: ExtractParams): Mat {
         var norm = grey
-        if (Columns.percentile(centreHistogram(m, grey), 0.5) < p.polarityMedianBelow) {
+        if (Columns.percentile(centreHistogram(m, grey), 0.5) < p.polarityMedianBelow &&
+            (!p.polarityByDetail || lightOnDark(m, grey, p))) {
             norm = m.mat()
             Core.bitwise_not(grey, norm)                    // chalk on a board becomes dark on light
         }
@@ -288,16 +362,176 @@ object CurvePipeline {
         val raw = m.mat()
         Imgproc.adaptiveThreshold(soft, raw, 255.0, Imgproc.ADAPTIVE_THRESH_GAUSSIAN_C,
             Imgproc.THRESH_BINARY_INV, max(3, odd(p.threshBlock)), p.threshC)
-        if (p.openSize < 2) return raw
-        val bin = m.mat()
-        Imgproc.morphologyEx(raw, bin, Imgproc.MORPH_OPEN, rect(m, p.openSize, p.openSize))
+        var bin = raw
+        if (p.openSize >= 2) {
+            bin = m.mat()
+            Imgproc.morphologyEx(raw, bin, Imgproc.MORPH_OPEN, rect(m, p.openSize, p.openSize))
+        }
+        if (norm === grey) {
+            // pen on paper: when the sheet lies on a table, nothing outside it is part of the drawing
+            sheetMask(m, white, bin, p)?.let { Core.bitwise_and(bin, it, bin) }
+        }
         return bin
+    }
+
+    /**
+     * A sheet of paper lying on something darker shows as one big bright region that is surrounded, inside the
+     * photo, by darker material. Returns a mask of the sheet, a little in from its edge so the edge and its
+     * shadow are left out, or null when the paper fills the photo or nothing sheet-like is found.
+     * Light falling off across a page or a shadow over half of it also gives a bright region, but that one
+     * has a soft edge or runs along the outline of the photo, and so does not count.
+     */
+    private fun sheetMask(m: Mats, white: Mat, bin: Mat, p: ExtractParams): Mat? {
+        if (p.sheetMinFrac <= 0.0) return null
+        val w = white.cols()
+        val h = white.rows()
+        val sw = max(8, w / SHEET_SHRINK)
+        val sh = max(8, h / SHEET_SHRINK)
+        val small = m.mat()
+        Imgproc.resize(white, small, Size(sw.toDouble(), sh.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+        val smooth = m.mat()                                 // pen strokes closed over, so the sheet is one solid region
+        Imgproc.morphologyEx(small, smooth, Imgproc.MORPH_CLOSE, ellipse(m, odd(max(3, p.bgKernel / SHEET_SHRINK))))
+        Imgproc.GaussianBlur(smooth, smooth, Size(5.0, 5.0), 0.0)
+        val px = ByteArray(sw * sh)
+        smooth.get(0, 0, px)
+        val hist = IntArray(256)
+        for (v in px) hist[v.toInt() and 0xFF]++
+        // Two cuts: bright against the rest, and within the rest once more. With a shadow across the sheet the
+        // second cut separates shadowed paper from table, so "above the second cut" is the whole sheet.
+        val high = Columns.otsu(hist)
+        val low = Columns.otsu(hist, 0, high)
+        for (cut in intArrayOf(low, high)) {
+            val above = m.mat()
+            Imgproc.threshold(smooth, above, cut.toDouble(), 255.0, Imgproc.THRESH_BINARY)
+            // bright patches of the table that hang on to the sheet (the light squares of a checked cloth) come off
+            val bright = m.mat()
+            val k = odd(max(3, sw / SHEET_OPEN))
+            Imgproc.morphologyEx(above, bright, Imgproc.MORPH_OPEN, rect(m, k, k))
+            val mask = sheetFrom(m, smooth, bright, w, h, p) ?: continue
+            if (cutsInk(m, bin, mask, p)) continue
+            return mask
+        }
+        return null
+    }
+
+    /** The largest bright region, if it looks like a sheet: its outline filled, at working size, shrunk by the margin. */
+    private fun sheetFrom(m: Mats, smooth: Mat, bright: Mat, w: Int, h: Int, p: ExtractParams): Mat? {
+        val sw = smooth.cols()
+        val sh = smooth.rows()
+        val labels = m.mat()
+        val stats = m.mat()
+        val centroids = m.mat()
+        val count = Imgproc.connectedComponentsWithStats(bright, labels, stats, centroids, 8, CvType.CV_32S)
+        val st = IntArray(count * 5)
+        stats.get(0, 0, st)
+        var best = -1
+        for (id in 1 until count) if (best < 0 || st[id * 5 + Imgproc.CC_STAT_AREA] > st[best * 5 + Imgproc.CC_STAT_AREA]) best = id
+        if (best < 0) return null
+        val area = st[best * 5 + Imgproc.CC_STAT_AREA].toDouble()
+        if (area < p.sheetMinFrac * sw * sh || area > p.sheetMaxFrac * sw * sh) return null
+
+        val lab = IntArray(sw * sh)
+        labels.get(0, 0, lab)
+        var onBorder = 0
+        for (x in 0 until sw) { if (lab[x] == best) onBorder++; if (lab[(sh - 1) * sw + x] == best) onBorder++ }
+        for (y in 0 until sh) { if (lab[y * sw] == best) onBorder++; if (lab[y * sw + sw - 1] == best) onBorder++ }
+        if (onBorder > p.sheetMaxBorderFrac * 2 * (sw + sh)) return null
+
+        val region = m.mat()
+        Core.compare(labels, Scalar(best.toDouble()), region, Core.CMP_EQ)
+        // a sheet edge is a sharp step: compare a thin ring just inside the region with one just outside it.
+        // Where the light merely falls off, or under a soft shadow, the two rings are nearly alike.
+        val near = rect(m, 5, 5)
+        val far = rect(m, 11, 11)
+        val a = m.mat()
+        val b = m.mat()
+        val insideRing = m.mat()
+        Imgproc.erode(region, a, near)
+        Imgproc.erode(region, b, far)
+        Core.subtract(a, b, insideRing)
+        val outsideRing = m.mat()
+        Imgproc.dilate(region, a, far)
+        Imgproc.dilate(region, b, near)
+        Core.subtract(a, b, outsideRing)
+        if (Core.countNonZero(insideRing) == 0 || Core.countNonZero(outsideRing) == 0) return null
+        if (Core.mean(smooth, insideRing).`val`[0] < p.sheetMinContrast * Core.mean(smooth, outsideRing).`val`[0]) return null
+
+        val contours = ArrayList<MatOfPoint>()
+        val hierarchy = m.mat()
+        val scratch = m.mat()
+        region.copyTo(scratch)
+        Imgproc.findContours(scratch, contours, hierarchy, Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
+        contours.forEach { m.own(it) }
+        val outline = contours.maxByOrNull { Imgproc.contourArea(it) } ?: return null
+        val hullIdx = m.own(MatOfInt())
+        Imgproc.convexHull(outline, hullIdx)
+        val pts = outline.toArray()
+        val scale = w.toDouble() / sw
+        val hull = hullIdx.toArray().map { Point(pts[it].x * scale, pts[it].y * scale) }
+        val hullSmall = m.own(MatOfPoint(*hullIdx.toArray().map { pts[it] }.toTypedArray()))
+        if (area < p.sheetMinSolidity * Imgproc.contourArea(hullSmall)) return null
+
+        val mask = m.own(Mat.zeros(h, w, CvType.CV_8U))
+        val poly = m.own(MatOfPoint(*hull.toTypedArray()))
+        Imgproc.fillConvexPoly(mask, poly, Scalar(255.0))
+        val margin = odd(max(3, (2 * p.sheetMarginFrac * w).toInt()))
+        val inner = m.mat()
+        // the photo's own outline is not a sheet edge, so the mask is not shrunk away from it
+        Imgproc.erode(mask, inner, rect(m, margin, margin), Point(-1.0, -1.0), 1, Core.BORDER_CONSTANT, Scalar(255.0))
+        return inner
+    }
+
+    /**
+     * True when a pen stroke runs from well inside the mask to well outside it. The drawing never crosses the
+     * edge of its sheet, so such a mask follows something else, most often the edge of a shadow on the page.
+     */
+    private fun cutsInk(m: Mats, bin: Mat, inner: Mat, p: ExtractParams): Boolean {
+        val w = bin.cols()
+        val h = bin.rows()
+        val margin = odd(max(3, (4 * p.sheetMarginFrac * w).toInt()))
+        val grown = m.mat()
+        Imgproc.dilate(inner, grown, rect(m, margin, margin))         // back out to the sheet edge and the same again beyond
+        val labels = m.mat()
+        val count = Imgproc.connectedComponents(bin, labels, 8, CvType.CV_32S)
+        val lab = IntArray(w * h)
+        labels.get(0, 0, lab)
+        val inPx = ByteArray(w * h)
+        inner.get(0, 0, inPx)
+        val grownPx = ByteArray(w * h)
+        grown.get(0, 0, grownPx)
+        val inside = IntArray(count)
+        val outside = IntArray(count)
+        for (i in lab.indices) {
+            val id = lab[i]
+            if (id == 0) continue
+            if (inPx[i].toInt() != 0) inside[id]++ else if (grownPx[i].toInt() == 0) outside[id]++
+        }
+        val enough = max(8, (p.sheetMarginFrac * w).toInt())
+        for (id in 1 until count) if (inside[id] >= enough && outside[id] >= enough) return true
+        return false
+    }
+
+    /**
+     * A dark photo is either chalk on a board or pen on paper in a dim room. The thin detail tells them apart:
+     * chalk strokes are brighter than what surrounds them, pen strokes darker. Noise adds the same to both sums.
+     */
+    private fun lightOnDark(m: Mats, grey: Mat, p: ExtractParams): Boolean {
+        val k = ellipse(m, p.bgKernel)
+        val closed = m.mat()
+        Imgproc.morphologyEx(grey, closed, Imgproc.MORPH_CLOSE, k)
+        val opened = m.mat()
+        Imgproc.morphologyEx(grey, opened, Imgproc.MORPH_OPEN, k)
+        val dark = m.mat()
+        Core.subtract(closed, grey, dark)
+        val bright = m.mat()
+        Core.subtract(grey, opened, bright)
+        return Core.sumElems(bright).`val`[0] > Core.sumElems(dark).`val`[0]
     }
 
     // ---- step 3b ----
 
     /** Tilt of the long near-horizontal lines, as the angle rotate() needs to level them. Null: no long lines. */
-    private fun skewAngle(m: Mats, bin: Mat, p: ExtractParams): Double? {
+    private fun skewAngle(m: Mats, bin: Mat, p: ExtractParams): Skew.Tilt? {
         val lines = m.mat()
         Imgproc.HoughLinesP(bin, lines, 1.0, Math.toRadians(p.houghThetaDeg), p.houghThreshold,
             bin.cols() * p.houghMinLenFrac, p.houghMaxGap)
@@ -305,19 +539,23 @@ object CurvePipeline {
         if (n == 0) return null
         val seg = IntArray(n * 4)
         lines.get(0, 0, seg)
-        val angles = ArrayList<Double>()
-        val weights = ArrayList<Double>()
-        for (i in 0 until n) {
-            val dx = (seg[i * 4 + 2] - seg[i * 4]).toDouble()
-            val dy = (seg[i * 4 + 3] - seg[i * 4 + 1]).toDouble()
-            var a = Math.toDegrees(atan2(dy, dx))
-            if (a > 90.0) a -= 180.0
-            if (a <= -90.0) a += 180.0
-            if (abs(a) <= p.deskewNearDeg) { angles += a; weights += hypot(dx, dy) }
-        }
         // rows grow downwards, so a line that drops to the right has a positive angle here and
         // needs a counter-clockwise turn, which is also positive for getRotationMatrix2D
-        return Columns.weightedMedian(angles.toDoubleArray(), weights.toDoubleArray())
+        if (p.skewMinShare <= 0.0) {
+            // the first rule: one length-weighted median over everything within deskewNearDeg of level
+            val angles = ArrayList<Double>()
+            val weights = ArrayList<Double>()
+            for (i in 0 until n) {
+                val dx = (seg[i * 4 + 2] - seg[i * 4]).toDouble()
+                val dy = (seg[i * 4 + 3] - seg[i * 4 + 1]).toDouble()
+                var a = Math.toDegrees(atan2(dy, dx))
+                if (a > 90.0) a -= 180.0
+                if (a <= -90.0) a += 180.0
+                if (abs(a) <= p.deskewNearDeg) { angles += a; weights += hypot(dx, dy) }
+            }
+            return Columns.weightedMedian(angles.toDoubleArray(), weights.toDoubleArray())?.let { Skew.Tilt(it, null) }
+        }
+        return Skew.pageTilt(seg, p.deskewNearDeg, p.skewClusterGapDeg, p.skewMinShare, p.axesMeetFrac * bin.cols())
     }
 
     // ---- step 4 ----
@@ -331,17 +569,58 @@ object CurvePipeline {
         val tapped: Mat?,              // the two tapped lines, only with a hint
         val x: Axis?, val y: Axis?,
         val box: RectPx?,              // bounding box of the two axis segments
-        val candidateBox: RectPx?)     // where a curve piece may be centred
+        val candidateBox: RectPx?,     // where a curve piece may be centred
+        val apart: Boolean,            // both axes were found but they neither cross nor touch
+        val shiftV: IntArray?)         // row shifts under which linesV was found (Skew.rowShifts), null = none
 
-    private fun findAxes(m: Mats, bin: Mat, hint: PipelineHint?, workScale: Float, p: ExtractParams): Axes {
+    private fun findAxes(m: Mats, bin: Mat, hint: PipelineHint?, workScale: Float, lean: Double, p: ExtractParams): Axes {
         val w = bin.cols()
         val h = bin.rows()
         val linesH = m.own(Mat.zeros(h, w, CvType.CV_8U))
         val linesV = m.own(Mat.zeros(h, w, CvType.CV_8U))
-        val foundX = addLines(m, bin, linesH, true, p)
-        val foundY = addLines(m, bin, linesV, false, p)
+        val binPx = ByteArray(w * h)
+        bin.get(0, 0, binPx)
+        val setH = findLines(m, bin, binPx, true, p)
+        // In a photo taken at an angle the y axis leans even when the x axis is level. Shifting each row
+        // sideways stands it up, and the long-line search, which only knows rows and columns, finds it again.
+        val shifts = if (hint == null && abs(lean) >= p.shearMinDeg && abs(lean) <= p.shearMaxDeg) Skew.rowShifts(h, lean) else null
+        val setV = if (shifts == null) {
+            findLines(m, bin, binPx, false, p)
+        } else {
+            val stoodPx = Skew.shiftRows(binPx, w, h, shifts, 1)
+            val stood = m.own(Mat(h, w, CvType.CV_8U))
+            stood.put(0, 0, stoodPx)
+            findLines(m, stood, stoodPx, false, p)
+        }
+        // column of an upright band in the real image at a given row
+        fun colAt(y: Band, row: Float): Float =
+            if (shifts == null) y.centre else y.centre - shifts[row.roundToInt().coerceIn(0, h - 1)]
         val minH = minLinePx(w, p)
         val minV = minLinePx(h, p)
+
+        // The axis in each direction is the band with the most ink, which prefers a thick drawn axis to a thin
+        // printed ruling even when the ruling is longer. With both directions there is one more test: the two
+        // axes cross or at least touch. A title underline or a levelled stroke of the curve does not reach the y axis.
+        var bandX = setH?.candidates?.firstOrNull()
+        var bandY = setV?.candidates?.firstOrNull()
+        var apart = false
+        if (hint == null && bandX != null && bandY != null && p.axesMeetFrac > 0.0) {
+            val tol = (p.axesMeetFrac * w).toFloat()
+            fun meet(x: Band, y: Band): Boolean {
+                val col = colAt(y, x.centre)
+                return col >= x.from - tol && col <= x.to + tol && x.centre >= y.from - tol && x.centre <= y.to + tol
+            }
+            var best: Pair<Band, Band>? = null
+            for (x in setH!!.candidates.take(AXIS_TRIES)) for (y in setV!!.candidates.take(AXIS_TRIES)) {
+                if (meet(x, y) && (best == null || x.ink + y.ink > best.first.ink + best.second.ink)) best = Pair(x, y)
+            }
+            if (best != null) { bandX = best.first; bandY = best.second } else apart = true
+        }
+        if (setH != null && bandX != null) setH.addTo(m, linesH, bandX, true, p)
+        if (setV != null && bandY != null) setV.addTo(m, linesV, bandY, false, p)
+        val foundX = bandX?.let { Axis(it.centre, it.from, it.to) }
+        // a leaning y axis is reported where it meets the x axis: that is the origin
+        val foundY = bandY?.let { Axis(colAt(it, foundX?.pos ?: ((h - 1) / 2f)).coerceIn(0f, (w - 1).toFloat()), it.from, it.to) }
 
         if (hint == null) {
             val box = when {
@@ -356,7 +635,7 @@ object CurvePipeline {
                 foundY != null -> RectPx(0f, foundY.from.toFloat(), (w - 1).toFloat(), foundY.to.toFloat())
                 else -> null
             }
-            return Axes(linesH, linesV, minH, minV, null, foundX, foundY, box, cand)
+            return Axes(linesH, linesV, minH, minV, null, foundX, foundY, box, cand, apart, shifts)
         }
 
         // "Fix axes": the tapped lines are the axes, whatever was or was not found above
@@ -381,21 +660,56 @@ object CurvePipeline {
         val box = RectPx(left, top, right, bottom)
         // three taps show one quadrant; mirror it below the x axis so a curve that dips under it stays a candidate
         val mirrored = RectPx(left, top, right, min((h - 1).toFloat(), max(bottom, xRow + (xRow - top))))
-        return Axes(linesH, linesV, minH, minV, tapped, xAxis, yAxis, box, mirrored)
+        return Axes(linesH, linesV, minH, minV, tapped, xAxis, yAxis, box, mirrored, false, null)
     }
 
     /** A row (or column) is part of a line when it holds at least this many line pixels. */
     private fun minLinePx(along: Int, p: ExtractParams): Int = max(8, (along * p.axisKernelFracFallback / 2).toInt())
 
     /**
-     * Finds long straight lines in one direction, adds them to mask and returns the strongest as the axis.
-     * The ink is first thickened across the line so a slightly wavy hand-drawn axis still counts as straight.
-     * Lines are grouped into bands of neighbouring rows; the axis is the band with the most ink, which
-     * prefers a thick drawn axis to a thin printed ruling even when the ruling is longer.
+     * One group of neighbouring rows (or columns) that hold a long straight line. lo and hi are its first and
+     * last row, ink its line pixels, covered how many positions along the line it fills between from and to,
+     * centre its ink-weighted row and thickness the median thickness of the stroke itself.
      */
-    private fun addLines(m: Mats, bin: Mat, mask: Mat, horizontal: Boolean, p: ExtractParams): Axis? {
-        val along = if (horizontal) bin.cols() else bin.rows()
-        val across = if (horizontal) bin.rows() else bin.cols()
+    private class Band(
+        val lo: Int, val hi: Int, val ink: Int, val covered: Int, val from: Int, val to: Int,
+        val centre: Float, val thickness: Int)
+
+    /** The long lines of one direction. candidates are the bands long enough to be an axis, most ink first. */
+    private class LineSet(val lines: Mat, val bands: List<Band>, val candidates: List<Band>, val longKernel: Boolean) {
+        /** Puts the axis band into mask, and with it every other band that is a ruling, a grid line or a sheet edge. */
+        fun addTo(m: Mats, mask: Mat, axis: Band, horizontal: Boolean, p: ExtractParams) {
+            val along = if (horizontal) mask.cols() else mask.rows()
+            for (b in bands) {
+                val take = when {
+                    b === axis -> true
+                    // the short kernel also catches flat stretches of the curve, so only the axis band counts
+                    !longKernel -> false
+                    p.lineKeepFrac <= 0.0 -> true
+                    // Long kernel: a ruling runs about as far as the axis does or is clearly thinner than it.
+                    // A shorter level run as thick as a pen stroke is more likely a flat stretch of the curve
+                    // (a plateau, a step); erasing it would leave half a curve that still looks complete.
+                    else -> b.covered >= p.lineKeepFrac * axis.covered || b.thickness < p.lineThinFrac * axis.thickness
+                }
+                if (!take) continue
+                val strip = m.own(if (horizontal) lines.submat(b.lo, b.hi + 1, 0, along) else lines.submat(0, along, b.lo, b.hi + 1))
+                val part = m.own(if (horizontal) mask.submat(b.lo, b.hi + 1, 0, along) else mask.submat(0, along, b.lo, b.hi + 1))
+                Core.bitwise_or(part, strip, part)
+            }
+        }
+    }
+
+    /**
+     * Finds the long straight lines in one direction. The ink is first thickened across the line so a slightly
+     * wavy hand-drawn axis still counts as straight. Lines are grouped into bands of neighbouring rows.
+     * The long kernel is tried first; the short one only when the long one finds nothing that could be an axis.
+     * Null: no axis candidate with either kernel.
+     */
+    private fun findLines(m: Mats, bin: Mat, binPx: ByteArray, horizontal: Boolean, p: ExtractParams): LineSet? {
+        val w = bin.cols()
+        val h = bin.rows()
+        val along = if (horizontal) w else h
+        val across = if (horizontal) h else w
         val minLen = (p.axisMinLenFrac * along).toInt()
         val minRow = minLinePx(along, p)
 
@@ -419,23 +733,20 @@ object CurvePipeline {
             val px = IntArray(across)
             sums.get(0, 0, px)
             for (i in 0 until across) px[i] /= 255
+            val linePx = ByteArray(w * h)
+            lines.get(0, 0, linePx)
 
-            // bands: first row, last row, ink
-            val bands = ArrayList<IntArray>()
+            val bands = ArrayList<Band>()
             var i = 0
             while (i < across) {
                 if (px[i] < minRow) { i++; continue }
                 var j = i
                 var ink = 0
-                while (j < across && px[j] >= minRow) { ink += px[j]; j++ }
-                bands += intArrayOf(i, j - 1, ink)
+                var moment = 0.0
+                while (j < across && px[j] >= minRow) { ink += px[j]; moment += px[j].toDouble() * j; j++ }
+                val lo = i
+                val hi = j - 1
                 i = j
-            }
-
-            for (b in bands.sortedByDescending { it[2] }) {
-                if (b[2] < minLen) break
-                val lo = b[0]
-                val hi = b[1]
                 // how much of the length this band covers
                 val strip = m.own(if (horizontal) lines.submat(lo, hi + 1, 0, along) else lines.submat(0, along, lo, hi + 1))
                 val seen = m.mat()
@@ -446,20 +757,11 @@ object CurvePipeline {
                 var from = -1
                 var to = -1
                 for (k in 0 until along) if (present[k].toInt() != 0) { covered++; if (from < 0) from = k; to = k }
-                if (covered < minLen) continue
-
-                var weight = 0.0
-                var moment = 0.0
-                for (k in lo..hi) { weight += px[k]; moment += px[k].toDouble() * k }
-                if (attempt == 0) {
-                    Core.bitwise_or(mask, lines, mask)      // long kernel: everything it found is a line
-                } else {
-                    // the short kernel also catches flat stretches of the curve, so keep only the axis band
-                    val part = m.own(if (horizontal) mask.submat(lo, hi + 1, 0, along) else mask.submat(0, along, lo, hi + 1))
-                    Core.bitwise_or(part, strip, part)
-                }
-                return Axis((moment / weight).toFloat(), from, to)
+                bands += Band(lo, hi, ink, covered, from, to, (moment / ink).toFloat(),
+                    LineEraser.thickness(binPx, linePx, w, h, horizontal, lo, hi))
             }
+            val candidates = bands.filter { it.ink >= minLen && it.covered >= minLen }.sortedByDescending { it.ink }
+            if (candidates.isNotEmpty()) return LineSet(lines, bands, candidates, attempt == 0)
         }
         return null
     }
@@ -546,7 +848,10 @@ object CurvePipeline {
     // ---- small helpers ----
 
     private const val MIN_PLOT_PX = 8f
+    private const val AXIS_TRIES = 6                        // how many of the strongest bands per direction may pair up as axes
     private const val SLOPE_SPAN = 8
+    private const val SHEET_SHRINK = 4                      // the sheet is looked for on a quarter-size image
+    private const val SHEET_OPEN = 12                       // bright patches narrower than a twelfth of the width are not the sheet
     private const val MAX_SLOPE = 6f
 
     private fun odd(v: Int): Int = if (v % 2 == 1) v else v + 1
