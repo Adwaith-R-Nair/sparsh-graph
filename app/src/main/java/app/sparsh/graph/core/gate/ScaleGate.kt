@@ -143,6 +143,27 @@ object ScaleGate {
     }
 
     /**
+     * The 0 in the corner of a graph is written once for both axes, below and to the left of where they cross.
+     * Its place on an axis is the crossing itself, not the middle of the written digit. pos is where the digit (or
+     * a mark on it) is along the axis and crossing is where the other axis cuts it, both in working pixels. The
+     * result is crossing for a 0 written within reach on the outer side, and pos for everything else.
+     */
+    fun atCrossing(value: Double?, pos: Float, crossing: Float?, reach: Float, isX: Boolean): Float {
+        if (value != 0.0 || crossing == null) return pos
+        val outside = if (isX) crossing - pos else pos - crossing
+        return if (outside > 0f && outside <= reach) crossing else pos
+    }
+
+    /** [atCrossing] for every read tick of one axis. */
+    fun cornerZero(ticks: List<Tick>, crossing: Float?, reach: Float, isX: Boolean): List<Tick> = ticks.map { t ->
+        if (isX) t.copy(cx = atCrossing(t.value.toDouble(), t.cx, crossing, reach, true))
+        else t.copy(cy = atCrossing(t.value.toDouble(), t.cy, crossing, reach, false))
+    }
+
+    /** How far outside the crossing the corner 0 may be written, as a share of the photo height. */
+    const val ZERO_REACH_FRAC = 0.12f
+
+    /**
      * Whether a typed scale needs a second look. [odd] is what [mismatchedTicks] returned for one axis and
      * [marks] are the two mark positions on it. Two disagreeing numbers are enough. One is enough when it sits
      * at a mark: the teacher typed a value for that very number, so it is a typing slip or a misread.

@@ -211,8 +211,16 @@ fun NumbersScreen(vm: SessionViewModel) {
 
     val vx1 = parseAxisValue(x1.text); val vx2 = parseAxisValue(x2.text)
     val vy1 = parseAxisValue(y1.text); val vy2 = parseAxisValue(y2.text)
-    val xCal = if (vx1 != null && vx2 != null) ScaleGate.fromMarks(x1.pos, vx1, x2.pos, vx2, box.left, box.right) else null
-    val yCal = if (vy1 != null && vy2 != null) ScaleGate.fromMarks(y1.pos, vy1, y2.pos, vy2, box.bottom, box.top) else null
+    // A mark on the 0 written in the corner stands for the place where the axes cross.
+    val reach = ScaleGate.ZERO_REACH_FRAC * maxRow
+    val crossCol = f.yAxisXN?.let { FrameMath.col(f, it) }
+    val crossRow = f.xAxisYN?.let { FrameMath.row(f, it) }
+    val px1 = ScaleGate.atCrossing(vx1, x1.pos, crossCol, reach, isX = true)
+    val px2 = ScaleGate.atCrossing(vx2, x2.pos, crossCol, reach, isX = true)
+    val py1 = ScaleGate.atCrossing(vy1, y1.pos, crossRow, reach, isX = false)
+    val py2 = ScaleGate.atCrossing(vy2, y2.pos, crossRow, reach, isX = false)
+    val xCal = if (vx1 != null && vx2 != null) ScaleGate.fromMarks(px1, vx1, px2, vx2, box.left, box.right) else null
+    val yCal = if (vy1 != null && vy2 != null) ScaleGate.fromMarks(py1, vy1, py2, vy2, box.bottom, box.top) else null
     val problem = when {
         !axesFound -> "No axes were found on this photo, so numbers cannot be set. Use Fix axes first, or keep the shape only."
         listOf(x1, x2, y1, y2).any { it.text.isBlank() } -> "Type the number written at each of the four marks, or choose Shape only."
@@ -231,8 +239,8 @@ fun NumbersScreen(vm: SessionViewModel) {
     val oddX = if (problem != null || xCal == null) emptyList() else ScaleGate.mismatchedTicks(xCal, proposal?.x?.ticks.orEmpty(), box, true)
     val oddY = if (problem != null || yCal == null) emptyList() else ScaleGate.mismatchedTicks(yCal, proposal?.y?.ticks.orEmpty(), box, false)
     val odd = oddX + oddY
-    val warn = odd.size >= 2 || ScaleGate.needsSecondLook(oddX, listOf(x1.pos, x2.pos), box, true) ||
-        ScaleGate.needsSecondLook(oddY, listOf(y1.pos, y2.pos), box, false)
+    val warn = odd.size >= 2 || ScaleGate.needsSecondLook(oddX, listOf(px1, px2), box, true) ||
+        ScaleGate.needsSecondLook(oddY, listOf(py1, py2), box, false)
     // A warned scale needs a second, separate press. Any change to the values or marks asks again.
     var pressedOnce by remember(xCal, yCal) { mutableStateOf(false) }
 

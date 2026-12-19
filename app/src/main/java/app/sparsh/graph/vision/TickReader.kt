@@ -45,7 +45,10 @@ class TickReader : TickProposer {
 
         val xTicks = if (xStrip != null) read(displayPhoto, frame, xStrip).filter { it.cy - xRow in near..far } else emptyList()
         val yTicks = if (yStrip != null) read(displayPhoto, frame, yStrip).filter { yCol - it.cx in near..far } else emptyList()
-        return AxisProposal(ScaleGate.fitAxis(xTicks, isX = true), ScaleGate.fitAxis(yTicks, isX = false))
+        val reach = ScaleGate.ZERO_REACH_FRAC * workH
+        return AxisProposal(
+            ScaleGate.fitAxis(ScaleGate.cornerZero(xTicks, yCol, reach, isX = true), isX = true),
+            ScaleGate.fitAxis(ScaleGate.cornerZero(yTicks, xRow, reach, isX = false), isX = false))
     }
 
     /** Crops one strip from the display photo, enlarges it, and reads it with both recognisers. */

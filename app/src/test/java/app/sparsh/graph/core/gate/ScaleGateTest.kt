@@ -305,4 +305,28 @@ class ScaleGateTest {
         assertFalse(ScaleGate.needsSecondLook(odd, listOf(600f, 450f), plot, isX = false))
         assertFalse(ScaleGate.needsSecondLook(emptyList(), listOf(600f, 300f), plot, isX = false))
     }
+
+    @Test fun theZeroWrittenInTheCornerStandsForTheCrossing() {
+        val row = 820f; val col = 100f
+        // one 0 for both axes, below the x axis and left of the y axis
+        assertEquals(row, ScaleGate.atCrossing(0.0, 850f, row, 100f, isX = false), 0f)
+        assertEquals(col, ScaleGate.atCrossing(0.0, 70f, col, 100f, isX = true), 0f)
+        // a 0 inside the plot, another number, a 0 too far away, and no axis: left where they are
+        assertEquals(790f, ScaleGate.atCrossing(0.0, 790f, row, 100f, isX = false), 0f)
+        assertEquals(130f, ScaleGate.atCrossing(0.0, 130f, col, 100f, isX = true), 0f)
+        assertEquals(850f, ScaleGate.atCrossing(5.0, 850f, row, 100f, isX = false), 0f)
+        assertEquals(950f, ScaleGate.atCrossing(0.0, 950f, row, 100f, isX = false), 0f)
+        assertEquals(850f, ScaleGate.atCrossing(0.0, 850f, null, 100f, isX = false), 0f)
+        assertEquals(850f, ScaleGate.atCrossing(null, 850f, row, 100f, isX = false), 0f)
+    }
+
+    @Test fun aCornerZeroNoLongerShiftsTheScale() {
+        // y numbers every 148 rows, with the 0 written 30 rows under the axis
+        val read = listOf(Tick(0f, 70f, 850f)) + (1..5).map { Tick(10f * it, 60f, 820f - 148f * it) }
+        val fit = ScaleGate.fitAxis(ScaleGate.cornerZero(read, 820f, 108f, isX = false), isX = false)!!
+        assertTrue(fit.candidate)
+        val scale = ScaleGate.fromMarks(820f, 0.0, 80f, 50.0, 820f, 80f)!!
+        assertEquals(0.0, scale.valueAt0, 1e-6)
+        assertEquals(50.0, scale.valueAt1, 1e-6)
+    }
 }
