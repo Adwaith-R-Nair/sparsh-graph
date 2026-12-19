@@ -161,7 +161,7 @@ class ConsistencyTest {
                 "It crosses the x axis more than ten times.",
             Resolvers.answer(Intent.DESCRIBE, zigzag, null).en)
         assertEquals(
-            "रेखा बाएँ से शुरू होकर कई बार ऊपर नीचे होती है। दस से अधिक शिखर। दस से अधिक घाटी। " +
+            "रेखा बाएँ से शुरू होकर कई बार ऊपर नीचे होती है। दस से अधिक शिखर। दस से अधिक घाटियाँ। " +
                 "x अक्ष को दस से अधिक बार काटती है।",
             Resolvers.answer(Intent.DESCRIBE, zigzag, null).hi)
         val cross = Resolvers.answer(Intent.WHERE_CROSS_X, zigzag, null).en
