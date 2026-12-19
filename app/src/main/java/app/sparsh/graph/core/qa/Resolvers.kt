@@ -142,7 +142,13 @@ object Resolvers {
     }
 
     private fun valueHere(scene: Scene, fx: Float?): Answer {
-        if (fx == null) return Phrases.placeFinger.toAnswer()
+        if (fx == null) {
+            if (numbersAllowed(scene)) return Phrases.placeFinger.toAnswer()
+            // say at once that no value can be given, not only after the student has found the line
+            return Answer(
+                "${Phrases.refusal.hi} ${Phrases.placeFinger.hi}",
+                "${Phrases.refusal.en} ${Phrases.placeFinger.en}")
+        }
         val y = curveYAt(scene, fx) ?: return Phrases.noLineHere.toAnswer()
         val p = Pt(fx, y)
         if (numbersAllowed(scene)) {

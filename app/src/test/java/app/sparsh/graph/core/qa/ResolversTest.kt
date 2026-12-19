@@ -74,6 +74,14 @@ class ResolversTest {
     }
 
     @Test
+    fun valueAtFinger_withoutAFinger_saysTheRefusalFirstUntilATeacherConfirms() {
+        val said = Resolvers.answer(Intent.VALUE_HERE, FakeScenes.twoBumps(), null)
+        assertEquals("${Phrases.refusal.en} ${Phrases.placeFinger.en}", said.en)
+        assertEquals("${Phrases.refusal.hi} ${Phrases.placeFinger.hi}", said.hi)
+        assertTrue(said.en, said.en.none { it.isDigit() })
+    }
+
+    @Test
     fun gapAndCrossings() {
         val gap = FakeScenes.withGap()
         assertEquals(Phrases.noLineHere.en, Resolvers.answer(Intent.VALUE_HERE, gap, 0.5f).en)
