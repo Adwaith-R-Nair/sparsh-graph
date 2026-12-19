@@ -31,6 +31,10 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 - Docs: the business model is stated as a hypothesis (free for students, a yearly fee per school paid by CSR programmes and foundations). No customer has been approached.
 - Docs: `CONTRIBUTING.md` now holds the build commands, the commit convention and the code rules.
 
+### Removed
+
+- Unused code left from the plan: the Hindi keyword matcher, the empty voice input interface and the fake photo reader.
+
 ### Fixed
 
 - Highest and lowest point now look at the whole line, ends included.
@@ -47,11 +51,13 @@ Changes made after the 0.1.0 entry in the build log that are not part of a versi
 - A drawing of the right shape in the wrong place is now told so, instead of "a little low".
 - Marks on numbers written just outside the plot are used where they are, not moved to its edge.
 - Speech stops when the app goes to the background, and "Play sound" can no longer start late under another answer.
-- "Describe graph" names level stretches: "goes up, then stays about level" for a distance-time graph, and "goes up in steps" for a staircase.
-- A line dropped from a peak to the x axis no longer splits the peak in two, and a tangent no longer replaces the curve.
+- "Describe graph" names level stretches that are at least a quarter of the graph wide: "goes up, then stays about level" for a distance-time graph. "Highest point" on a level top says where the level part starts and ends.
+- A line dropped to the x axis from a peak no longer splits the peak in two, one dropped from the end of the curve no longer bends the curve down, and a tangent no longer replaces the curve.
 - Words and numbers written close to the curve are no longer joined to it, and the last small waves of a dying wave are no longer cut off.
 - A single 0 in the corner, written for both axes, stands for the point where the axes cross.
 - "Where am I" measures the true distance to the line, so a finger touching a steep part is told it is on the line.
+- A finger that lifts and lands again is followed while another one, such as a thumb, rests on the glass.
+- "Check the numbers" on a confirmed graph shows the values the teacher confirmed, not the app's own reading.
 - "Stop" also silences the guidance for the finger that is down. It comes back at the next touch.
 - The wait after two failed teacher checks holds when the graph is closed and opened again.
 - Hindi: the sentence for a drawing far from its place no longer says that the shape matches, and "near the top", "near the bottom" and "dips" are corrected.

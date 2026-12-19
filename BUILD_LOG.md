@@ -181,7 +181,37 @@ Measured after the fixes:
 - The benchmark of 635 photos gives the same totals as before: 580 correct, 54 retakes, 1 wrong curve.
 - 220 unit tests pass. 40 on-device tests pass on the emulator in 226 seconds.
 
-Not tested: the reading of a corner 0 from a photo. Only the rule that places it has tests.
+## Sat 19 Dec 2026, 10:15: review round 4, and a numbered graph read from the gallery
+
+Still no real phone and no real photo.
+
+Tried by hand on the emulator with a computer-made picture of a distance-time graph, numbered along both axes
+with a single 0 in the corner:
+
+- "Choose from gallery" opens the picker, and the picture is read as a line that rises and then runs level.
+- All numbers on both axes were read. The corner 0 was placed where the axes cross, and the four fields were
+  filled in with 0, 10, 0 and 50.
+- After Confirm, "Highest point" said "x equals 6.4, y equals 40", although the line is at 40 from x = 6 to
+  x = 10. It now says that the highest part is level, and where it starts and ends.
+
+A fourth review found 14 faults, most of them small. The ones that mattered most:
+
+- A line dropped to the x axis from the last or first point of the curve bent the curve down and made a false peak.
+- With a thumb resting on the glass, the tracing finger was ignored after it lifted and landed again.
+- Opening "Check the numbers" on a confirmed graph showed the app's own reading, and one press of Confirm
+  could replace the teacher's values with it.
+- "Describe graph" said "goes up and down several times" for a line with three level parts that turns only once.
+- This repository's documents described two cues and the number gate as they were in an earlier version.
+
+One finding could not be reproduced with the real photo reader in eight drawings: the arrowed end of a line
+that crosses the x axis being taken for writing. A rule and a unit test guard against it all the same.
+
+Measured after the fixes:
+
+- 51 drawn test photos pass on the laptop. The drawings of a line dropped from the first and the last point
+  failed with the old code.
+- The benchmark of 635 photos gives the same result as before, photo for photo: 580 correct, 54 retakes, 1 wrong.
+- 226 unit tests pass. 41 on-device tests pass on the emulator in 241 seconds.
 
 ## Not yet checked on a phone
 
