@@ -15,7 +15,8 @@ data class DrawBackResult(
 
 /** A prototype shape-similarity measure for the draw-back step. Not an assessment. */
 object DrawBackScorer {
-    const val MIN_SAMPLES = 20
+    /** Only a guard against a stray touch: a quick, confident stroke can arrive as very few points. */
+    const val MIN_SAMPLES = 4
     const val MIN_COVERAGE = 0.6f
     const val OFFSET_SPOKEN_ABOVE = 0.1f
     const val OFFSET_LARGE_ABOVE = 0.25f

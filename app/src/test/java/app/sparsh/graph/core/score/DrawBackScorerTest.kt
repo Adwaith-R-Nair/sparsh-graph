@@ -84,7 +84,7 @@ class DrawBackScorerTest {
     }
 
     @Test fun tooFewSamplesIsIncomplete() {
-        val r = DrawBackScorer.score(target, copy(n = 12))
+        val r = DrawBackScorer.score(target, copy(n = 3))
         assertFalse(r.complete)
         assertEquals(1f, r.coverage, 1e-3f)
         assertFalse(DrawBackScorer.score(target, emptyList()).complete)
@@ -133,5 +133,12 @@ class DrawBackScorerTest {
         assertTrue(low.feedbackHi, low.feedbackHi.endsWith(DrawBackScorer.HI_MUCH_LOW))
         val high = DrawBackScorer.score(listOf(PathEl("c1", PathRole.CURVE, drawn)), wave[0].points)
         assertTrue(high.feedbackEn, high.feedbackEn.endsWith(DrawBackScorer.EN_MUCH_HIGH))
+    }
+
+    /** A fast stroke across the whole graph is a dozen touch points. It must be scored, not called too short. */
+    @Test fun aQuickStrokeWithFewPointsIsScored() {
+        val r = DrawBackScorer.score(target, copy(12))
+        assertTrue(r.feedbackEn, r.complete)
+        assertTrue("score was ${r.score}", r.score >= 60)
     }
 }
