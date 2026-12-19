@@ -30,8 +30,8 @@ object AppGraph {
 
     fun init(app: Context) {
         speech = TtsSpeechOut(app)
-        tone = ToneEngine(app)
-        haptic = HapticRenderer(app)
+        tone = ToneEngine(app, cfg)
+        haptic = HapticRenderer(app, cfg)
         engine = TraceEngine(tone, haptic, cfg)
         extractor = HandCurveReader()
         ticks = TickReader()

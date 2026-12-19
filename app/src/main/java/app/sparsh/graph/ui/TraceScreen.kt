@@ -355,7 +355,7 @@ fun TraceScreen(vm: SessionViewModel) {
                 engine.beginStroke()
                 vm.say(Resolvers.answer(intent, s, null), "draw-back started")
             }
-            else -> vm.say(Resolvers.answer(intent, s, engine.lastFingerXN, engine.lastFingerYN), Phrases.label(intent).en)
+            else -> vm.say(Resolvers.answer(intent, s, engine.answerXN, engine.answerYN), Phrases.label(intent).en)
         }
     }
 
@@ -431,7 +431,7 @@ fun TraceScreen(vm: SessionViewModel) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        TraceView(ctx).also { traceView = it }.apply {
+                        TraceView(ctx, AppGraph.cfg).also { traceView = it }.apply {
                             onSized = { w, h -> viewSize = IntSize(w, h) }
                             // A fun interface, not a lambda with boxed arguments: nothing is allocated per event.
                             fingerListener = TraceView.FingerListener { x, y, t, active ->

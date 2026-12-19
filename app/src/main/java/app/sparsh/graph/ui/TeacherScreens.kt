@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.sparsh.graph.Screen
 import app.sparsh.graph.SessionViewModel
+import app.sparsh.graph.core.qa.normaliseDigits
 import app.sparsh.graph.core.gate.ScaleGate
 import app.sparsh.graph.core.qa.Phrases
 import app.sparsh.graph.core.scene.AxisCal
@@ -129,7 +130,7 @@ fun FixAxesScreen(vm: SessionViewModel) {
  * "1,00,000" are refused instead of being read as 1; "0,125" is a decimal because nothing can be thousands of 0.
  */
 fun parseAxisValue(text: String): Double? {
-    var t = text.trim().replace('\u2212', '-')
+    var t = normaliseDigits(text.trim())
     if (t.isEmpty()) return null
     if (',' in t) {
         if (t.count { it == ',' } != 1 || '.' in t) return null
@@ -221,13 +222,14 @@ fun NumbersScreen(vm: SessionViewModel) {
         else -> null
     }
     // A second opinion: what the app read on the paper, when it read enough to form one.
-    fun disagrees(cal: AxisCal?, fit: app.sparsh.graph.core.gate.AxisFit?, isX: Boolean): Boolean {
-        if (cal == null || fit == null || !fit.candidate) return false
-        val read = ScaleGate.propose(fit, box, isX)
-        val span = kotlin.math.abs(cal.valueAt1 - cal.valueAt0)
-        return kotlin.math.abs(read.valueAt0 - cal.valueAt0) > 0.1 * span || kotlin.math.abs(read.valueAt1 - cal.valueAt1) > 0.1 * span
-    }
-    val warn = problem == null && (disagrees(xCal, proposal?.x, true) || disagrees(yCal, proposal?.y, false))
+    // Every number the app read is compared with what the typed scale says should be written there. This also
+    // catches a scale that is not even (1, 10, 100) and a mark sitting on the wrong number.
+    val odd = if (problem != null || xCal == null || yCal == null) emptyList() else
+        ScaleGate.mismatchedTicks(xCal, proposal?.x?.ticks.orEmpty(), box, true) +
+            ScaleGate.mismatchedTicks(yCal, proposal?.y?.ticks.orEmpty(), box, false)
+    val warn = odd.size >= 2
+    // A warned scale needs a second, separate press. Any change to the values or marks asks again.
+    var pressedOnce by remember(xCal, yCal) { mutableStateOf(false) }
 
     val d = LocalDensity.current
     val line = with(d) { 2.dp.toPx() }
@@ -333,11 +335,14 @@ fun NumbersScreen(vm: SessionViewModel) {
             }
             Text(summary, fontSize = 13.sp, color = if (problem != null) Warn else Color.White, modifier = Modifier.testTag("numbers_summary"))
             if (warn) Text(
-                "These values do not match what the app read on the paper. Check the marks and the values once more.",
+                "This does not match numbers the app read on the paper: " +
+                    odd.take(4).joinToString(", ") { fieldText(it.value) } +
+                    ". Check the marks and values. An axis with uneven steps cannot be used: choose Shape only.",
                 fontSize = 13.sp, color = Warn, modifier = Modifier.testTag("numbers_warning"))
-            TwoLineButton("Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null,
+            TwoLineButton(if (warn && pressedOnce) "Confirm anyway" else "Confirm these numbers", "ये संख्याएँ सही हैं", Modifier.fillMaxWidth(), enabled = problem == null,
                 strong = true, tag = "numbers_confirm") {
-                vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1)
+                if (warn && !pressedOnce) pressedOnce = true
+                else vm.confirmNumbers(xCal!!.valueAt0, xCal.valueAt1, yCal!!.valueAt0, yCal.valueAt1)
             }
             TwoLineButton("Shape only, no numbers", "केवल आकार", Modifier.fillMaxWidth(), tag = "numbers_shape_only") { vm.keepShapeOnly() }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -11,6 +11,7 @@ class TeacherInputTest {
         assertEquals(12.0, parseAxisValue("12")!!, 0.0)
         assertEquals(-3.5, parseAxisValue(" -3.5 ")!!, 0.0)
         assertEquals(-2.0, parseAxisValue("\u22122")!!, 0.0)      // a typographic minus sign
+        assertEquals(12.5, parseAxisValue("\u0967\u0968.\u096B")!!, 0.0)      // Devanagari digits from a Hindi keyboard
         assertEquals(0.125, parseAxisValue("0.125")!!, 0.0)
     }
 

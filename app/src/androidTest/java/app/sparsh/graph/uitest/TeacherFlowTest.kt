@@ -163,7 +163,15 @@ class TeacherFlowTest : SparshUiTest() {
                         "\"${textOf("numbers_summary") ?: "(no numbers_summary text)"}\"")
             }
         }
+        // Values that disagree with the numbers the app read need a second, separate press.
+        val warned = tagExists("numbers_warning")
         clickTag("numbers_confirm")
+        if (warned) {
+            composeRule.waitForIdle()
+            assertEquals("One press must not confirm a scale the app has warned about.", Screen.NUMBERS, vm.screen.value)
+            assertTrue("A warned scale must not be verified by one press.", vm.scene.value?.state != SceneState.VERIFIED)
+            clickTag("numbers_confirm")
+        }
 
         waitForScreen(Screen.TRACE)
         val scene = vm.scene.value
