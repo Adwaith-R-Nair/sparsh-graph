@@ -40,6 +40,7 @@ class GuideEngineTest {
         assertEquals(Dir4.DOWN, first(50f, 60f, 30f))
         assertEquals(Dir4.RIGHT, first(1f, 30f, Float.NaN))
         assertEquals(Dir4.LEFT, first(125f, 30f, Float.NaN))
+        assertEquals("just past the end the line is behind the finger", Dir4.LEFT, first(112f, 60f, Float.NaN))
         assertEquals("a gap in the line sends the finger right", Dir4.RIGHT, first(60f, 30f, Float.NaN))
     }
 

@@ -24,7 +24,7 @@ fun interface GuideOut { fun cue(cue: GuideCue, dir: Dir4?) }
  *
  * FIND_START: direction words until the finger rests on the left end of the line.
  * FOLLOW: one rescue word when the finger has been off the line (band 0) for a while.
- * Called on every finger event, so it must not allocate.
+ * Called on every finger event, and from a timer while a finger rests, so it must not allocate.
  */
 class GuideEngine(private val cfg: GuideConfig = GuideConfig()) {
     var phase: GuidePhase = GuidePhase.OFF
@@ -110,6 +110,8 @@ class GuideEngine(private val cfg: GuideConfig = GuideConfig()) {
             val dir = when {
                 xMm < startX - cfg.targetRadiusMm -> Dir4.RIGHT
                 xMm > endX + cfg.targetRadiusMm -> Dir4.LEFT
+                // just past the end there is no line either, and it lies behind the finger
+                curveYMm.isNaN() && xMm > endX -> Dir4.LEFT
                 curveYMm.isNaN() -> Dir4.RIGHT
                 yMm > curveYMm -> Dir4.DOWN
                 else -> Dir4.UP
