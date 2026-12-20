@@ -138,7 +138,7 @@ fun rememberTouchExploration(): Boolean {
 fun TwoLineButton(
     en: String, hi: String, modifier: Modifier = Modifier, enabled: Boolean = true,
     strong: Boolean = false, armed: Boolean = false, tag: String? = null, danger: Boolean = false,
-    glyph: GlyphKind? = null, onClick: () -> Unit) {
+    glyph: GlyphKind? = null, guided: Boolean = true, onClick: () -> Unit) {
     // One language only. A second line in another language doubles the clutter for a low-vision reader and adds
     // nothing for a blind one, who hears the name instead.
     val label = if (rememberHindi() && hi.isNotEmpty()) hi else en
@@ -147,12 +147,16 @@ fun TwoLineButton(
     // Calm high contrast: black and white. The main action is a white block; Stop is an outline found by its place
     // and its square, not by a red fill. Yellow marks only what is selected (an armed button).
     val ink = if (strong) OnBright else Chalk
+    // Sparsh's voice guide: first tap says the name, second tap acts (unless this screen does that itself).
+    val key = tag ?: label
+    val own = LocalOwnGuide.current
+    val ring = armed || (!own && guided && VoiceGuide.armed == key)
     Button(
-        onClick = onClick, enabled = enabled,
+        onClick = { if (own || !guided) onClick() else VoiceGuide.tap(key, label, onClick) }, enabled = enabled,
         modifier = m,
         shape = RoundedCornerShape(16.dp),
         border = when {
-            armed -> BorderStroke(4.dp, Sun)
+            ring -> BorderStroke(4.dp, Sun)
             strong -> null
             danger -> BorderStroke(3.dp, Line)
             else -> BorderStroke(2.dp, if (enabled) Line else LineQuiet)

@@ -618,7 +618,8 @@ fun TraceScreen(vm: SessionViewModel) {
      */
     fun press(tag: String, name: Said, immediate: Boolean, action: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
-        val twoStep = tapToHear && !exploring && !immediate
+        // TalkBack, when it runs, names and activates buttons itself.
+        val twoStep = tapToHear && !exploring && !immediate && !AppGraph.speech.screenReaderOn
         // Start drawing and Stop drawing share one place on the screen, so they count as one button here.
         val cell = if (tag == "btn_DRAW_BACK" || tag == "btn_stop_drawing") "cell_draw" else tag
         // A child unsure whether a tap registered taps again: an extra tap just after a button has acted is

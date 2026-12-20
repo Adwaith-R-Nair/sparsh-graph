@@ -147,7 +147,8 @@ private fun DiagramPicker(vm: SessionViewModel) {
             val shape = RoundedCornerShape(14.dp)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 88.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
-                    .clickable(enabled = !busy, role = Role.Button) { open { Diagrams.loadSample(context, name) } }
+                    .then(if (VoiceGuide.armed == "diagram_sample_$name") Modifier.border(4.dp, Sun, shape) else Modifier)
+                    .clickable(enabled = !busy, role = Role.Button) { VoiceGuide.tap("diagram_sample_$name", title) { open { Diagrams.loadSample(context, name) } } }
                     .semantics { contentDescription = title }.testTag("diagram_sample_$name").padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val thumb by produceState<ImageBitmap?>(null, name) {

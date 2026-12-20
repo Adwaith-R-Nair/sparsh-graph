@@ -143,6 +143,7 @@ fun HomeScreen(vm: SessionViewModel) {
             }
             IconTile(GlyphKind.SETTINGS, L("Settings", "सेटिंग्स"), tag = "home_settings") { vm.go(Screen.SETTINGS) }
         }
+        GuideSwitch(vm)
     }
 
     @Composable
@@ -180,8 +181,9 @@ fun HomeScreen(vm: SessionViewModel) {
                 modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Your charger, keys, glasses", "चार्जर, चाबी, चश्मा")) { vm.liveFind = true; vm.go(Screen.LIVE) }
         }
         // For anyone opening the app for the first time: what it is and how to use it, again.
+        val howName = L("How Sparsh works", "स्पर्श कैसे काम करता है")
         Text(L("How Sparsh works", "स्पर्श कैसे काम करता है"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.replayWelcome() }
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { VoiceGuide.tap("home_how", howName) { vm.replayWelcome() } }
                 .testTag("home_how").padding(vertical = 14.dp), textAlign = TextAlign.Center)
         // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
         if (openGraph != null && !busy) BigAction(
@@ -316,7 +318,8 @@ fun BigAction(
     Column(
         modifier.heightIn(min = 96.dp).clip(shape)
             .then(if (strong) Modifier.background(Chalk) else Modifier.background(Ink).border(2.dp, if (enabled) Line else LineQuiet, shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (VoiceGuide.armed == tag) Modifier.border(4.dp, Sun, shape) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button) { VoiceGuide.tap(tag, listOfNotNull(name, sub).joinToString(". "), onClick) }
             .semantics { contentDescription = listOfNotNull(name, sub).joinToString(". ") }
             .testTag(tag)
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -335,9 +338,10 @@ fun BigAction(
 @Composable
 fun IconTile(glyph: GlyphKind, name: String, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
+    val own = LocalOwnGuide.current
     Box(
-        Modifier.size(56.dp).clip(shape).border(2.dp, Line, shape)
-            .clickable(role = Role.Button, onClick = onClick)
+        Modifier.size(56.dp).clip(shape).border(if (VoiceGuide.armed == tag) 4.dp else 2.dp, if (VoiceGuide.armed == tag) Sun else Line, shape)
+            .clickable(role = Role.Button) { if (own) onClick() else VoiceGuide.tap(tag, name, onClick) }
             .semantics { contentDescription = name }
             .testTag(tag),
         contentAlignment = Alignment.Center) { Glyph(glyph, Chalk, 26.dp) }
@@ -364,7 +368,8 @@ private fun ListRow(title: String, detail: String, enabled: Boolean, tag: String
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (VoiceGuide.armed == tag) Modifier.border(4.dp, Sun, shape) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button) { VoiceGuide.tap(tag, title, onClick) }
             .semantics { contentDescription = title }
             .testTag(tag)
             .padding(8.dp),
@@ -418,7 +423,9 @@ fun SettingRow(title: String, detail: String, on: Boolean, tag: String, onToggle
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
-            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .then(if (VoiceGuide.armed == tag) Modifier.border(4.dp, Sun, shape) else Modifier)
+            // The voice guide's own switch acts on one tap: turning the guide off must never need the guide.
+            .toggleable(value = on, role = Role.Switch, onValueChange = { if (tag == "toggle_tap_to_hear") onToggle() else VoiceGuide.tap(tag, "$title. ${if (on) "On" else "Off"}", onToggle) })
             .semantics { contentDescription = "$title. $detail" }
             .testTag(tag)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -431,6 +438,56 @@ fun SettingRow(title: String, detail: String, on: Boolean, tag: String, onToggle
             checked = on, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = OnBright, checkedTrackColor = Sun, checkedBorderColor = Sun,
+                uncheckedThumbColor = Chalk, uncheckedTrackColor = Ink, uncheckedBorderColor = Line))
+    }
+}
+
+/**
+ * Sparsh's voice guide, switched on or off from the first screen with one tap: a blind student hands the phone to a
+ * sighted friend or teacher, who can turn the two-tap reading off at once without hunting through Settings (and
+ * back on again). It acts on one tap even while the guide is on, and says what changed.
+ */
+@Composable
+fun GuideSwitch(vm: SessionViewModel) {
+    val on by vm.tapToHear.collectAsStateWithLifecycle()
+    val hindi = rememberHindi()
+    val shape = RoundedCornerShape(14.dp)
+    val context = LocalContext.current
+    if (AppGraph.speech.screenReaderOn) {
+        // TalkBack is Android's own; an app cannot switch it off. Say how, and open its setting.
+        Row(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 56.dp).clip(shape).border(1.dp, LineQuiet, shape)
+                .clickable(role = Role.Button) { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                .testTag("home_talkback_info").padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(L("TalkBack is on", "टॉकबैक चालू है"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk)
+                Text(L("To turn it off, hold both volume keys for 3 seconds, or tap here for its setting.", "बंद करने के लिए दोनों वॉल्यूम बटन 3 सेकंड दबाए रखिए, या सेटिंग के लिए यहाँ छूइए।"),
+                    fontSize = 13.sp, lineHeight = 17.sp, color = Dust)
+            }
+        }
+        return
+    }
+    val title = if (hindi) (if (on) "आवाज़ गाइड चालू" else "आवाज़ गाइड बंद") else (if (on) "Voice guide on" else "Voice guide off")
+    val detail = if (hindi) (if (on) "एक बार छूकर सुनिए, दोबारा छूकर चलाइए। बंद करने के लिए छूइए।" else "एक बार छूने पर काम। चालू करने के लिए छूइए।")
+                 else (if (on) "Tap once to hear, again to use. Tap here to turn off." else "One tap acts. Tap here to turn on for a blind user.")
+    Row(
+        Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 56.dp).clip(shape)
+            .border(if (on) 3.dp else 1.dp, if (on) Sun else LineQuiet, shape)
+            .toggleable(value = on, role = Role.Switch) {
+                vm.setTapToHear(!on)
+                if (!on) AppGraph.speech.speak("आवाज़ गाइड चालू। हर बटन एक बार छूकर सुनिए, दोबारा छूकर चलाइए।", "Voice guide on. Tap any button once to hear it, again to use it.")
+                else AppGraph.speech.speak("आवाज़ गाइड बंद।", "Voice guide off.")
+            }
+            .semantics { contentDescription = "$title. $detail" }
+            .testTag("home_guide_switch")
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { }) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk)
+            Text(detail, fontSize = 13.sp, lineHeight = 17.sp, color = Dust)
+        }
+        Switch(checked = on, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { },
+            colors = SwitchDefaults.colors(checkedThumbColor = OnBright, checkedTrackColor = Sun, checkedBorderColor = Sun,
                 uncheckedThumbColor = Chalk, uncheckedTrackColor = Ink, uncheckedBorderColor = Line))
     }
 }

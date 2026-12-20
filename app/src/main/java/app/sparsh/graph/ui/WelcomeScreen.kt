@@ -48,7 +48,8 @@ import androidx.compose.ui.semantics.heading
  *  1. Language: top half Hindi, bottom half English (the only moment both languages are spoken).
  *  2. Who is using it: a blind or low-vision person, or someone who can see the screen (a teacher, a parent, a judge
  *     trying the app). This sets how buttons work: tap to hear then tap to use, or one tap.
- *  3a. Blind: each vibration is felt once with its meaning, then the two touch rules. About forty seconds.
+ *  3a. Blind: each vibration is felt once with its meaning, then the two touch rules, then TalkBack or Sparsh's own
+ *      voice guide (an app cannot switch TalkBack on; Sparsh opens the setting and steps aside while it runs).
  *  3b. Sighted: one clear page saying what Sparsh is and what it does, with "Try it now" to feel a graph at once.
  */
 @Composable
@@ -75,6 +76,8 @@ fun WelcomeScreen(vm: SessionViewModel) {
             3 -> speech.speak(
                 "दो नियम याद रखिए। बटन: एक बार छूकर नाम सुनिए, दोबारा छूकर चलाइए। चित्र और ग्राफ़: उँगली धीरे चलाकर महसूस कीजिए, किसी भाग के बारे में जानने के लिए दो बार छूइए। हर स्क्रीन पर ऊपर बाएँ कोने में वापस है। शुरू करने के लिए कहीं भी छूइए।",
                 "Two rules. Buttons: tap once to hear the name, tap again to use it. Pictures and graphs: slide one finger slowly to feel them, and double-tap to learn about a part. On every screen, Back is in the top left corner. Touch anywhere to start.")
+            5 -> speech.speak("क्या आप टॉकबैक इस्तेमाल करते हैं? अगर हाँ, तो ऊपरी आधा भाग छूइए, मैं उसकी सेटिंग खोल दूँगा। अगर नहीं, तो निचला आधा भाग छूइए: स्पर्श खुद हर बटन पढ़कर सुनाएगा।",
+                "Do you use TalkBack? If yes, touch the top half and I will open its setting. If not, touch the bottom half: Sparsh will read every button to you itself.")
             4 -> speech.speak(
                 "स्पर्श नेत्रहीन और कम देखने वाले विद्यार्थियों को ग्राफ़ और चित्र कंपन और आवाज़ से महसूस करने देता है, और आसपास की दुनिया सुनाता है। शुरू करने के लिए, अभी आज़माइए दबाइए।",
                 "Sparsh lets blind and low-vision students feel graphs and diagrams through vibration and sound, and hear the world around them. To begin, press Try it now.")
@@ -114,8 +117,21 @@ fun WelcomeScreen(vm: SessionViewModel) {
             2 -> big(L("Learn the vibrations.\nTouch anywhere to go on.", "कंपन सीखिए।\nआगे बढ़ने के लिए कहीं भी छूइए।"), "welcome_next", Modifier.fillMaxWidth().weight(1f)) { speech.stop(); step = 3 }
             3 -> big(L("Buttons: tap to hear, tap again to use.\nPictures: slide to feel, double-tap to learn.\nTouch anywhere to start.",
                 "बटन: छूकर सुनिए, दोबारा छूकर चलाइए।\nचित्र: उँगली चलाकर महसूस कीजिए।\nशुरू करने के लिए छूइए।"), "welcome_start", Modifier.fillMaxWidth().weight(1f)) {
-                speech.stop(); vm.finishWelcome()
-                speech.speak("स्पर्श तैयार है। सबसे ऊपर बड़ा बटन फ़ोटो लेने के लिए है।", "Sparsh is ready. The big button near the top takes a photo.")
+                speech.stop()
+                // Already running TalkBack: nothing to ask.
+                if (speech.screenReaderOn) vm.finishWelcome() else step = 5
+            }
+            5 -> {
+                big(L("Yes, I use TalkBack", "हाँ, मैं टॉकबैक इस्तेमाल करता हूँ"), "welcome_talkback", Modifier.fillMaxWidth().weight(1f),
+                    L("Opens the TalkBack setting. Sparsh works with it.", "टॉकबैक की सेटिंग खुलेगी। स्पर्श उसके साथ काम करता है।")) {
+                    speech.speak("टॉकबैक ढूँढिए और चालू कीजिए, फिर स्पर्श पर वापस आइए।", "Find TalkBack, switch it on, then come back to Sparsh.")
+                    vm.finishWelcome()
+                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                big(L("No, Sparsh will talk to me", "नहीं, स्पर्श मुझसे बात करेगा"), "welcome_voice_guide", Modifier.fillMaxWidth().weight(1f),
+                    L("Tap any button once to hear it, again to use it.", "किसी बटन को एक बार छूकर सुनिए, दोबारा छूकर चलाइए।")) {
+                    speech.stop(); vm.finishWelcome()
+                }
             }
             else -> Intro(
                 onTry = { speech.stop(); vm.finishWelcome(); vm.learnToTrace() },
