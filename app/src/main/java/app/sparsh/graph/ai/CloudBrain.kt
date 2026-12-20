@@ -69,9 +69,10 @@ class CloudBrain(context: Context) {
             .put("stream", true)
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", content)))
         // Live description needs no hidden reasoning: it only slows the first word.
-        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        if (OPENROUTER) body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
         val c = open(body, 15_000)
         val code = c.responseCode
+        if (code !in 200..299) lastHttpCode = code
         if (code !in 200..299) { c.errorStream?.close(); throw IllegalStateException("AI service answered $code") }
         val full = StringBuilder()
         val cut = app.sparsh.graph.core.ai.Sentences()
@@ -94,10 +95,11 @@ class CloudBrain(context: Context) {
     suspend fun chatFast(system: String, user: String, maxTokens: Int = 60): String = withContext(Dispatchers.IO) {
         val body = JSONObject().put("model", fastModel).put("temperature", 0).put("max_tokens", maxTokens)
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", user)))
-        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        if (OPENROUTER) body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
         val c = open(body, 6_000)
         val code = c.responseCode
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) lastHttpCode = code
         if (code !in 200..299) throw IllegalStateException("AI service answered $code")
         JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
     }
@@ -107,10 +109,11 @@ class CloudBrain(context: Context) {
         val content = JSONArray().put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$jpegBase64")))
         val body = JSONObject().put("model", fastModel).put("temperature", 0).put("max_tokens", maxTokens)
             .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", content)))
-        body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
+        if (OPENROUTER) body.put("reasoning", if (fastModel == BuildConfig.AI_MODEL) JSONObject().put("effort", "low") else JSONObject().put("enabled", false))
         val c = open(body, 8_000)
         val code = c.responseCode
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) lastHttpCode = code
         if (code !in 200..299) throw IllegalStateException("AI service answered $code")
         JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
     }
@@ -165,15 +168,23 @@ class CloudBrain(context: Context) {
             // The model may spend part of this on hidden reasoning before it writes; too small a limit cuts the
             // JSON off halfway (seen on 19 December 2026). Low effort keeps replies quick and cheap.
             .put("max_tokens", maxTokens)
-            .put("reasoning", JSONObject().put("effort", "low"))
             .put("messages", messages)
+        // "reasoning" is OpenRouter's setting; other OpenAI-compatible services (Groq) reject unknown fields.
+        if (OPENROUTER) body.put("reasoning", JSONObject().put("effort", "low"))
         // No disconnect(): reading the reply to the end hands the connection back for the next request to reuse.
         val c = open(body, timeoutMs)
         val code = c.responseCode
         val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) lastHttpCode = code
         if (code !in 200..299) throw IllegalStateException("AI service answered $code")
         JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
     }
 
-    private companion object { const val KEY_ALLOWED = "cloud_allowed" }
+    companion object {
+        private const val KEY_ALLOWED = "cloud_allowed"
+        /** True when the service is OpenRouter (or Reskilll's gateway to it), which takes its own extra settings. */
+        /** The last error the AI service answered with (402 out of credits, 429 too many requests), or 0. */
+        @Volatile var lastHttpCode: Int = 0
+        val OPENROUTER: Boolean = BuildConfig.AI_BASE_URL.contains("openrouter.ai") || BuildConfig.AI_BASE_URL.contains("reskilll.com")
+    }
 }

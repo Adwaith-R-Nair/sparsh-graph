@@ -109,7 +109,8 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     val detector = remember { ObjectDetection.getClient(ObjectDetectorOptions.Builder().setDetectorMode(ObjectDetectorOptions.STREAM_MODE).enableMultipleObjects().build()) }
     val guide = remember { object { var wasFound = false; var lastCue: Finder.Cue? = null; var lastSaid = 0L; var lastPulse = 0L; var misses = 0; var tracked = 0L } }
     val analysisExec = remember { Executors.newSingleThreadExecutor() }
-    val narrator = remember { LiveNarrator() }
+    // Groq's free tier allows about 7,000 image tokens a minute, so live description waits longer there.
+    val narrator = remember { LiveNarrator(minGapMs = if (app.sparsh.graph.ai.CloudBrain.OPENROUTER) 2500 else 6000) }
     val said = remember { ArrayList<String>() }
     // A frame wanted as a picture (for a description or a question), taken by the analyser on its next frame.
     val grab = remember { AtomicBoolean(false) }

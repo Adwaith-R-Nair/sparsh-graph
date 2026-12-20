@@ -29,6 +29,8 @@ object Brains {
     fun whyNoAnswer(): Pair<String, String> = when {
         OnDeviceAI.nanoReady -> "जवाब नहीं मिला। फिर से पूछिए।" to "I could not answer that. Please ask again."
         !AppGraph.brain.active -> "ऑनलाइन AI बंद है। सेटिंग्स में चालू कीजिए।" to "The online AI is switched off. Turn it on in Settings to ask questions."
+        CloudBrain.lastHttpCode == 429 -> "अभी बहुत सवाल आ गए हैं। कुछ सेकंड बाद फिर पूछिए।" to "Too many requests right now. Please ask again in a few seconds."
+        CloudBrain.lastHttpCode == 402 -> "ऑनलाइन AI के क्रेडिट ख़त्म हो गए हैं।" to "The online AI has run out of credits."
         !online() -> "फ़ोन इंटरनेट से जुड़ा नहीं है। सवाल पूछने के लिए वाई-फ़ाई या मोबाइल डेटा चालू कीजिए।" to "Your phone is not connected to the internet. Turn on Wi-Fi or mobile data to ask questions."
         else -> "जवाब आने में देर हुई। फिर से पूछिए।" to "The answer took too long. Please ask again."
     }

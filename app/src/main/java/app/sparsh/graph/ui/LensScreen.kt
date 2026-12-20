@@ -100,7 +100,7 @@ fun LensScreen(vm: SessionViewModel) {
         say("पढ़ रहा हूँ…", "Reading...", "reading a photo")
         scope.launch {
             bitmap = bmp
-            val small = withContext(Dispatchers.Default) { toJpegBase64(bmp, 1280) }
+            val small = withContext(Dispatchers.Default) { toJpegBase64(bmp, 1024) }
             jpeg = small
             // Always read the words on the phone first: it is fast, offline, and the expiry and scam checks
             // below never depend on a model.

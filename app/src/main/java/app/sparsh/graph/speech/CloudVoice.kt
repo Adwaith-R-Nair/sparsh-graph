@@ -39,7 +39,8 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
     @Volatile var rate: Float = 1f
     @Volatile var busy = false; private set
 
-    val configured: Boolean get() = BuildConfig.AI_BASE_URL.isNotBlank() && BuildConfig.AI_API_KEY.isNotBlank()
+    // The voice model is only on OpenRouter; with another service (Groq) the phone's own voice speaks.
+    val configured: Boolean get() = BuildConfig.AI_BASE_URL.isNotBlank() && BuildConfig.AI_API_KEY.isNotBlank() && app.sparsh.graph.ai.CloudBrain.OPENROUTER
 
     init {
         Thread({ while (true) runCatching { work(queue.take()) } }, "sparsh-voice").apply { isDaemon = true; start() }
