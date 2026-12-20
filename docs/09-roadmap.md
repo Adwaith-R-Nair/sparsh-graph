@@ -1,43 +1,43 @@
 # Roadmap
 
-*Status: draft v0.2. The day by day plans below are as written before the build. Section 1a, added on 19 December 2026, records where the build actually stands.*
+*Status: draft v0.3. The day by day plans below are as written before the build. Section 1a, updated on 20 December 2026 and checked against the code, records where the build stands at the end of round two.*
 
 ## 1. Overview
 
-This document sets out the plan for Sparsh Graph across four stages. The first stage is complete. The second is under way: a first prototype (version 0.1.0) exists as code and passes its tests on a laptop, but it has not run on a phone. The later stages are plans. The finale happens only if the team is shortlisted.
+This document sets out the plan for Sparsh (Sparsh Graph in round one) across four stages. The first two stages are complete: the round two app runs on a phone and passes its tests there. The later stages are plans. The finale happens only if the team is shortlisted.
 
 | Stage | When | What it is | State |
 |---|---|---|---|
 | 1. Round 1 idea | Before 16 December 2026 | Idea, deck and design documents | Done |
-| 2. Prototype round | 16 to 20 December 2026, 5 days | First working build on one Android phone, with evidence | Under way. A build exists. It has not run on a phone, and no evidence has been collected (section 1a) |
+| 2. Prototype round | 16 to 20 December 2026, 5 days | First working build on one Android phone, with evidence | Done: the app runs on a OnePlus CPH2447 with tests and measurements (section 1a). No blind user yet |
 | 3. Finale | 26 to 27 December 2026, 30 hours | Port to the iQOO 16, tune and harden for a live demo | Planned, if shortlisted |
 | 4. After the Cup | From January 2027 | User evidence, wider scope, testing the business hypothesis | Outline only |
 
 Requirement numbers such as F4 refer to the [PRD](02-prd.md). Module names refer to the [low-level design](04-low-level-design.md). Risk numbers such as R16 refer to the [risk register](08-risk-register.md).
 
-## 1a. In the prototype: where the build stands on 19 December 2026
+## 1a. In the prototype: where the build stands on 20 December 2026
 
-Taken from the code and from [`BUILD_LOG.md`](../BUILD_LOG.md), whose first entry is dated 18 December 2026, 23:50. The build did not follow the day by day plan in section 4.1. It was made in one stretch, as a whole core flow, and tested on a laptop only.
+Taken from the code and from [`BUILD_LOG.md`](../BUILD_LOG.md). The build did not follow the day by day plan in section 4.1; it grew in larger steps, guided by use on a phone and by a first-use review.
 
-**What exists.** Photo in (the phone's own camera app, the gallery, bundled test drawings), curve extraction, trace with tone and vibration, one-word spoken finger guidance, answers in Hindi and English from buttons, the teacher's number gate, draw-back with a score, a diagnostics screen and a step log. Details are in the [prototype architecture](15-prototype-architecture.md).
+**What exists.** Everything in the [README](../README.md#what-it-does): graphs from Sparsh's aiming camera, the gallery or a share; equations with meeting points; tracing with tone, pan, vibration bands and landmark cues; questions by buttons or voice with checked AI answers; the teacher's number gate; quizzes, draw it back and a progress report; six built-in diagrams and photographed diagrams; Read a page, Describe around me and Find something; the phone assistant and Shield; the voice guide on every screen; a natural AI voice. The code map is the [prototype architecture](15-prototype-architecture.md).
 
-**What has been measured, on a laptop and an emulator only.** Unit tests, extraction tests on computer-made drawings and on-device screen tests on an Android emulator, with counts and dates in the [build log](../BUILD_LOG.md).
+**What has been measured.** 321 unit tests on a laptop and 42 instrumented tests on the phone pass. On the phone: photo to touchable graph 493 ms for the first bundled test drawing; live description first words 0.8 to 1.2 s after the frame; natural voice first sound 1.3 to 1.7 s.
 
-**What has not happened.** The app has not been installed on a phone. No real photo has been read. No timing, delay, energy or temperature has been measured on a device. No one has tried it with eyes closed, with TalkBack, or as a blind user.
+**What has not happened.** No real photo of a hand-drawn graph has been scored. No energy or temperature measurement. TalkBack, the phone assistant and Shield have not been tried on a phone. No blind user has tried it.
 
-**Milestones in section 4.3, judged strictly by their acceptance criteria.**
+**Milestones in section 4.3.**
 
 | Milestone | State | Why |
 |---|---|---|
-| M1 Trace on a synthetic curve | Code done, not accepted | Built-in practice shapes, bands, pitch and pan exist and are unit tested. Every acceptance line needs a phone: tracing by a person with eyes closed, and one check of the delay |
-| M2 Photo to trace end to end | Code done, not accepted | The flow exists. No real photo, no run in airplane mode, no run with TalkBack, no photo to touch time |
-| M3 Scale rules and cues | Changed, not accepted | The rule is stricter than planned: a number is spoken only in state `VERIFIED`, which needs a teacher, and unit tests enforce it. "Both readers run on device" will not be met, because there is one reader. Two curves or no curve give the retake screen in laptop tests. Peak and trough cues exist. The axis crossing cue does not |
-| M4 Guide and ask | Changed, not accepted | Guidance is spoken words that lead to the start of the line, not pulses to a chosen feature. Questions are buttons, not speech. The run on 30 real photos has not been done, because there are no real photos |
-| M5 Evidence pack and review | Not started | There is no metrics log from a device. The go or no-go review has not been held |
+| M1 Trace on a synthetic curve | Done on a phone | Practice graphs traced on the OnePlus; delay of the audio burst measured (4 ms); touch-to-sound delay not measured |
+| M2 Photo to trace end to end | Partly | The flow runs on the phone with the bundled test drawings and the aiming camera. No real photo scored; airplane mode run and TalkBack run not recorded |
+| M3 Scale rules and cues | Changed, done | A number from a photo is spoken only in state `VERIFIED` (a teacher), enforced by tests; equations are exact. Peak, trough, crossing and meeting-point cues exist; the cue for crossing an axis line does not |
+| M4 Guide and ask | Changed, done | Spoken guidance to the start of the line; questions by voice and buttons. The run on 30 real photos has not been done |
+| M5 Evidence pack and review | Partly | Test counts and phone measurements are in the build log; a first-use review was held and its top problems fixed. No metrics log from blind users |
 
-**Features planned for the prototype round that are not in the build:** in-app camera with framing guidance (F1), perspective correction (part of F3), the second reader of tick labels (part of F6), the axis crossing cue (part of F11), guide pulses (F12 as planned), voice questions (F14). The reasons are in decision records [0008](adr/0008-numbers-only-after-teacher-confirmation.md), [0010](adr/0010-system-camera-app-for-capture.md) and [0011](adr/0011-buttons-instead-of-voice-input.md).
+**Planned for the prototype round and still not built:** perspective correction (part of F3), the second automatic reader of tick labels (part of F6), the cue for crossing an axis line (part of F11), guide pulses (F12 as planned). The reasons are in [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md); the in-app camera and voice questions were built ([ADR 0015](adr/0015-sparsh-camera-with-spoken-aiming.md), [ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)).
 
-**The next step** is the first run on a phone, in the order given in [testing on a phone](16-testing-on-a-phone.md).
+**The next steps** are the checks still open in [testing on a phone](16-testing-on-a-phone.md) (real photos, TalkBack, the assistant), the finale phone, and sessions with blind users.
 
 ## 2. Team roles
 

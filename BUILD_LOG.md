@@ -230,6 +230,26 @@ Measured on the phone:
 
 Not yet checked: TalkBack on (the speech now goes through TalkBack when it is on, untested), the phone assistant and finger guide in other apps, Scam Shield notifications, Share to Sparsh from WhatsApp, the first-launch tour, quizzes on the phone. No blind user has tried the app.
 
+## Sun 20 Dec 2026: round two features, a first-use review, voice and first launch
+
+Same phone (OnePlus CPH2447, Android 16), JDK 21. Read from the app's logs and its Phone check screen.
+
+Measured on the phone:
+
+- Phone check: audio burst 4.0 ms at 48 kHz with low-latency audio; 120 Hz screen at 392 dpi; vibration strength control present; photo to touchable graph 493 ms for the first bundled test drawing; image labelling 235 ms; text reading 165 ms.
+- Describe around me (fast model `deepseek/deepseek-v4.1-flash-1214`, streamed): first words 828 ms and 1224 ms after the frame was taken; whole answer 801 to 1372 ms.
+- Natural voice (`openai/gpt-audio-mini`): first sound 1305 ms and 1746 ms for new sentences; a kept sentence played from the phone's cache at once.
+- Find something, before the object tracker was added: one AI look took 2883 ms. The tracker's frame rate has not been measured.
+- Tests: 321 unit tests on the laptop and 42 instrumented tests on the phone, all passing (after the last change of the day).
+
+Tried by hand on the phone: equations and two lines ("They meet at one point: 3, 2. That is the solution.", "Line 1", "The lines meet here: 3, 2"); a counting quiz answered by voice ("three" was told to count again, "दो" was scored right); volume-up twice repeated the last sentence and holding volume-down stopped speech; the first launch in both paths, including the TalkBack question; the voice guide on home and Practice; the six built-in diagrams listed and the human eye opened.
+
+Found and fixed: lint caught that the online check needed the network state permission (it would have crashed), so it was declared again; a hint bar that grew with its text resized the graph under the finger, caught by the instrumented tests; Back needed two quick taps for sighted users and is now one tap for them; the counting quiz and Find something needed speech and now have buttons.
+
+A first-use review was run by an agent acting as a juror on the phone (no crashes or freezes; scores out of 10: first-run clarity 6, visual design 6, ease of use 4, feature wow 7, accessibility credibility 7, reliability 6). Its top ten problems were fixed the same day.
+
+Not yet checked: TalkBack across the app, the phone assistant, finger guide and Shield, Share to Sparsh from WhatsApp, Find something with a real object, any real photo of a hand-drawn graph scored for accuracy, Gemini Nano on a phone that has it. No blind user has tried the app. The current list of checks is in [testing on a phone](docs/16-testing-on-a-phone.md).
+
 ## Not yet checked on a phone
 
 The list below dates from before the first phone run (see the entry above for what has since been run on a phone). The emulator runs above cover "does it start, does it crash, what

@@ -2,25 +2,26 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- CAMERA is deliberately not declared: photos come from the system camera app. -->
+    <!-- Vibration: the line, landmarks and every cue are felt. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- The camera, for the live camera that tells a blind user how to aim ("move left, closer, hold still") and
-         takes the photo by itself. Asked for the first time it opens; the phone's own camera app stays as a fallback. -->
+    <!-- The camera, for Sparsh's own camera screens: the photo camera that tells a blind user how to aim ("Left",
+         "Closer", "Hold still") and takes the photo by itself, and Describe around me / Find something. Asked for the
+         first time a camera screen opens. On a phone without a camera, the phone's own camera app is used. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- The microphone, asked for only when the user first presses "Ask a question". -->
+    <!-- The microphone, asked for only when the user first asks something by voice. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- The network, used only by the optional cloud AI assistant (ai/CloudBrain.kt), which the user can switch
-         off in Settings. Graph photos never leave the phone; Lens and diagram photos are sent only to be read by the online AI. The text reader's usage-statistics library also
-         asks to watch the network state, only to schedule an upload; that one stays removed. -->
+    <!-- The network, used only by the online AI (ai/CloudBrain.kt, speech/CloudVoice.kt), which the user can switch
+         off in Settings. A photo that is read as a graph never leaves the phone. Sent to the AI service only while the
+         online AI is on: Lens and diagram photos, camera frames for Describe around me and Find something, the
+         facts and question for a voice question, and sentences to be spoken by the natural voice. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only to know whether the phone is online, so a question can say "turn on Wi-Fi" at once instead of waiting
          and failing. It reads no data. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!-- Needed on Android 11+ to find the text-to-speech engine and the camera app. -->
     <queries>

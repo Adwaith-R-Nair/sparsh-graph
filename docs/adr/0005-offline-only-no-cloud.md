@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed. The 0.1.0 prototype follows this decision for everything it contains: nothing in the app uses a network. The line "release builds will not request the network permission, if that proves feasible" is now firm for all builds. See [ADR 0009](0009-no-internet-permission-in-the-apk.md). Running the whole flow in airplane mode on a phone has not been done yet. The prototype has no speech recognition, no saved library and no model files, so the points below about those are still plans.
+Relaxed, not withdrawn. The core still follows it: tracing, equations, built-in diagrams, button questions, quizzes, aiming and offline page reading need no network. [ADR 0013](0013-voice-questions-with-a-checked-cloud-ai.md) and [ADR 0014](0014-natural-voice-checked-against-its-script.md) add an online AI and a natural voice, used only while the user leaves the online AI on, and the app says plainly when they are not available. The text below is the original record. The 0.1.0 prototype followed this decision for everything it contained: nothing in the app used a network. The line "release builds will not request the network permission, if that proves feasible" is now firm for all builds. See [ADR 0009](0009-no-internet-permission-in-the-apk.md). Running the whole flow in airplane mode on a phone has not been done yet. The prototype has no speech recognition, no saved library and no model files, so the points below about those are still plans.
 
 ## Context
 

@@ -1,10 +1,10 @@
 # User research and validation plan
 
-*Status: draft v0.2. A plan. A note on the 0.1.0 prototype was added on 19 December 2026.*
+*Status: draft v0.3. A plan. The note below was updated on 20 December 2026.*
 
 Nothing in this document has been carried out yet, as far as the repository records. No session results exist, and every number below is either a target or a blank to be filled in. Whether outreach has started is not recorded here. The plan exists so that the first session with a blind tester is useful, safe and fair to the participant.
 
-**In the prototype.** A first build of the app exists (version 0.1.0). It has not run on a phone, so no session could have used it. Before any session, the team must finish the checks in [testing on a phone](16-testing-on-a-phone.md), including the reading of every Hindi sentence by a native speaker. A session with this build differs from the protocol below in four ways:
+**In the prototype.** The app now runs on a phone: the round two app (20 December 2026, checked against the code). It runs on a OnePlus CPH2447 and passes 321 unit tests and 42 instrumented tests; what it does is in the [README](../README.md) and the [prototype architecture](15-prototype-architecture.md). No session with blind users has been held. Before any session, the team should finish the open checks in [testing on a phone](16-testing-on-a-phone.md), especially TalkBack (check 33) and real photos (checks 17 and 18). The first launch now asks who will use the phone and turns on the voice guide for a blind user, which changes what a first session can test without a helper.
 
 - Questions are asked with on-screen buttons, not by voice. Any task that says "ask the phone" means "press the button", and how a participant finds the button without sight is itself something to observe.
 - Axis numbers are spoken only after a sighted person confirms them on the teacher's screen. Decide before the session whether the facilitator does this. Without it, every answer is relative ("about a third of the way across").

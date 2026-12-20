@@ -1,49 +1,47 @@
 # Product requirements document (PRD)
 
-*Status: draft v0.2. Sections 2 to 10 are the product plan and are unchanged from Round 1. Section 1a, added on 19 December 2026, says what the 0.1.0 prototype does against each requirement. Nothing has been run on a phone yet.*
+*Status: draft v0.3. Sections 2 to 10 are the product plan from round one and are unchanged. Section 1a, updated on 20 December 2026 and checked against the code, says where the round two app stands against each requirement.*
 
 ## 1. Summary
 
-Sparsh Graph is an Android app that turns a photo of a single-curve graph into something a blind student can explore by touch and sound on the phone screen, fully offline.
+Sparsh (named Sparsh Graph in round one) is an Android app that turns a photo of a single-curve graph into something a blind student can explore by touch and sound on the phone screen. The round one plan below asked for it to be fully offline; the round two app keeps the core offline and adds an optional online AI (section 1a).
 
 ## 1a. In the prototype
 
-A first prototype, version 0.1.0, exists as code. It builds, its unit tests and its extraction tests on computer-made drawings pass on a laptop, and its screen tests pass on an Android emulator. The build log holds the current counts. It has not been installed on a phone, no real photo has been run through it, and no blind user has tried it. The record of what was built and measured is [`BUILD_LOG.md`](../BUILD_LOG.md). The code map is the [prototype architecture](15-prototype-architecture.md).
+The round two app builds, passes 321 unit tests on a laptop and 42 instrumented tests on a OnePlus CPH2447 (Android 16), and has been tried by hand on that phone. No real photo of a hand-drawn graph has been scored for accuracy, and no blind user has tried it. The record is [`BUILD_LOG.md`](../BUILD_LOG.md); the code map is the [prototype architecture](15-prototype-architecture.md).
 
-The requirements in section 5 are the plan. This table says where the prototype stands on each one.
-
-| Requirement | In the prototype | Notes |
+| Requirement | Today | Notes |
 |---|---|---|
-| F1 Capture with spoken framing guidance | Partly | The phone's own camera app takes the photo. There is no in-app camera and no framing guidance. See [ADR 0010](adr/0010-system-camera-app-for-capture.md) |
-| F2 Import from the gallery | Built | Uses the system photo picker. Four computer-made test drawings are also bundled |
-| F3 Detect the plot area and correct perspective | Partly | The plot area is found from the axes, or from the curve when no axes are found. A page turned by 0.5 to 15 degrees is rotated upright. Perspective is not corrected |
-| F4 Extract one curve with deterministic computer vision | Built | Tested on computer-made drawings only |
-| F5 Detect axes, read tick labels and axis titles | Partly | Axes are detected. Tick numbers are read with ML Kit text recognition when a teacher opens the numbers screen. Axis titles and units are not read |
-| F6 Speak numbers only when verified | Built, with a stricter rule | Axis values are spoken only after a teacher confirms both axes. Text recognition only proposes. There is no second reader. See [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md) |
-| F7 Say so when no single curve is found | Built | A retake screen gives one of four reasons: too dark, no curve wide enough, two curves, or an internal error. A teacher can also mark the axes by tapping |
-| F8 Vibration stronger near the curve | Built | Four bands by distance: within 2.5, 5, 8 and 12 mm of the line. Starting values, not tuned on a phone |
-| F9 Pitch follows the curve's height | Built | 220 to 880 Hz |
+| F1 Capture with spoken framing guidance | Built | Sparsh's own camera speaks one aiming word at a time and takes the photo itself ([ADR 0015](adr/0015-sparsh-camera-with-spoken-aiming.md)) |
+| F2 Import from the gallery | Built | The system photo picker, "Share to Sparsh" from other apps, and four bundled computer-made test drawings |
+| F3 Detect the plot area and correct perspective | Partly | The plot area is found from the axes, or from the curve. A page turned 0.5 to 15 degrees is rotated upright. Perspective is not corrected |
+| F4 Extract one curve with deterministic computer vision | Built | Scored on computer-made drawings only |
+| F5 Detect axes, read tick labels and axis titles | Partly | Axes detected; tick numbers proposed by ML Kit text recognition when a teacher opens the numbers screen. Axis titles and units are not read |
+| F6 Speak numbers only when verified | Built, with a stricter rule | Numbers from a photo only after a teacher confirms both axes ([ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md)). Numbers from a typed equation are exact and spoken |
+| F7 Say so when no single curve is found | Built | A retake screen gives the reason; from the camera, a photo with no single curve opens as a diagram |
+| F8 Vibration stronger near the curve | Built | Four bands: within 2.5, 5, 8 and 12 mm of the line |
+| F9 Pitch follows the curve's height | Built | Two octaves from 220 Hz |
 | F10 Stereo pan follows left and right | Built | |
-| F11 Cues for axis crossings and for peaks and troughs | Partly | A vibration cue plays at a peak, a trough and a point where the curve crosses the x axis. A peak also gives a high blip and a trough a low blip. There is no cue when the finger itself crosses an axis line |
-| F12 "Guide me" with pulses to the next feature | Changed | Guidance is spoken, one word at a time ("up", "down", "left", "right"). "Guide me" leads the finger to the left end of the line. A lost finger gets one rescue word. A separate button says which way the highest point is from the finger. There are no guide pulses |
-| F13 "Play" overview sweep | Built | The tone sweeps the curve in 3 seconds |
-| F14 Push-to-talk voice questions | Not built | Questions are asked with on-screen buttons. A button speaks its name on the first tap and acts on the second, so it can be used without sight. There is no speech recognition and no microphone use. See [ADR 0011](adr/0011-buttons-instead-of-voice-input.md) |
-| F15 Answers computed from the points | Built, without a language model | Fixed rules compute each answer and fixed sentences phrase it, in Hindi and English. The questions are: describe the graph, highest point, lowest point, where it crosses the x axis, how many peaks, up or down at the finger, value at the finger, where am I |
-| F16 Say so when a question cannot be answered | Built for the fixed questions | For example "No x axis was found on this graph." Free-form questions do not exist |
-| F17 Save, reopen and delete graphs | Not built | One graph at a time, in memory |
-| F18 Settings | Not built | Values are fixed in code |
+| F11 Cues for axis crossings and for peaks and troughs | Partly | Cues at peaks (two pulses, high blip), troughs (three pulses, low blip), x axis crossings (long buzz) and where two lines meet. No cue when the finger crosses an axis line |
+| F12 "Guide me" with pulses to the next feature | Changed | Spoken directions, one word at a time; "Way to the peak" says which way the highest point is |
+| F13 "Play" overview sweep | Built | "Play sound": a 3 second sweep |
+| F14 Push-to-talk voice questions | Built, differently | "Ask a question" uses the phone's speech recogniser in Hindi or English; an online AI picks one of the app's own answers, checked by the app; phrase rules answer offline ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)) |
+| F15 Answers computed from the points | Built | Rules compute every answer; the AI may only choose among them or explain from the app's facts |
+| F16 Say so when a question cannot be answered | Built | Including a spoken reason when no AI can answer ("Your phone is not connected to the internet…") |
+| F17 Save, reopen and delete graphs | Not built | One graph at a time; "Back to the last graph" reopens it during a session |
+| F18 Settings | Built | Language, speech speed, voice and natural voice, voice guide, online AI, assistant, progress report, diagnostics |
 
-Three things are in the prototype that this document did not ask for: a draw-back step, where the student draws the curve from memory and hears a similarity score; a diagnostics screen that reports what the phone's vibration motor, audio output and voices can do; and a "fix axes" screen, where a teacher taps three points on the photo when the axes were not found.
+Built beyond this document: typed and spoken equations (up to three, with meeting points); six built-in diagrams and photographed diagrams; quizzes, draw it back and a progress report; Read a page, Describe around me and Find something; the phone assistant and Shield; Sparsh's voice guide on every screen; a natural AI voice ([ADR 0014](adr/0014-natural-voice-checked-against-its-script.md)); a first launch that asks who will use the phone ([ADR 0016](adr/0016-voice-guide-on-every-screen.md)).
 
 Where the goals in section 2 stand:
 
 | Goal | Status |
 |---|---|
-| G1 Photo to touch under 20 s | Not measured. Extraction took 66 to 221 ms per drawn photo on a laptop, which says nothing certain about a phone |
-| G2 Students find features by touch | Not tested. No user has tried the app |
-| G3 Works with no network | The APK holds no INTERNET permission, so Android blocks all network use ([ADR 0009](adr/0009-no-internet-permission-in-the-apk.md)). A run in airplane mode on a phone has not been done |
+| G1 Photo to touch under 20 s | 493 ms for the first bundled test drawing on the test phone (the app's Phone check). Real photos not timed |
+| G2 Students find features by touch | Not tested with blind users |
+| G3 Works with no network | The core does: tracing, equations, built-in diagrams, button questions, quizzes, aiming, offline reading. The AI features and the natural voice need a network (or Gemini Nano) and say so when it is missing ([ADR 0005](adr/0005-offline-only-no-cloud.md), relaxed) |
 | G4 Never a wrong shape or number as fact | By design, and unit tested: no model touches the curve, and no axis value is spoken without a teacher's confirmation. Shape accuracy on real photos is not measured |
-| G5 Usable without sight from launch to trace | Not checked. The photo is taken by a sighted person in this version, because there is no framing guidance. TalkBack has not been tried on a phone |
+| G5 Usable without sight from launch to trace | Built: first launch asks who will use the phone; the voice guide works on every screen; the camera speaks aiming words. Tried by the team with eyes open; TalkBack not yet tried on a phone; no blind user yet |
 
 ## 2. Goals
 

@@ -1,23 +1,26 @@
 # Prototype architecture
 
-*Status: describes the code at version 0.1.0 (19 December 2026). Everything here was read from the code or from [`BUILD_LOG.md`](../BUILD_LOG.md). The app builds and its tests pass on a laptop. Nothing has been run on a phone yet.*
+*Status: describes the code on 20 December 2026 (round two), read from the code and checked against it. The app builds, its 321 unit tests pass on a laptop and its 42 instrumented tests pass on a OnePlus CPH2447 (Android 16). Measurements are in [`BUILD_LOG.md`](../BUILD_LOG.md).*
 
 This is a map of the code for a teammate who has not seen it. It says what exists today. The wider design that the prototype is a first step towards is in the [high-level design](03-high-level-design.md) and the [low-level design](04-low-level-design.md). Where those documents and this one disagree about the prototype, this one is right, because it was written from the code.
 
 ## 1. What the prototype is
 
-One Android app, written in Kotlin, with one activity and a Jetpack Compose user interface. It is locked to landscape. It needs Android 12 or later (`minSdk` 31). The debug APK is 78.7 MB and is built for 64-bit ARM phones only. To run it on a laptop emulator, the Gradle property `-Pemulator` adds the x86_64 libraries.
+One Android app, written in Kotlin, with one activity and a Jetpack Compose user interface. Screens turn with the phone (portrait or landscape); a graph keeps the way it was opened, and the teacher's photo screens are landscape. It needs Android 12 or later (`minSdk` 31, `targetSdk` 37). The debug APK is about 110 MB and is built for 64-bit ARM phones only. To run it on a laptop emulator, the Gradle property `-Pemulator` adds the x86_64 libraries.
 
 What it does, end to end:
 
-1. A photo of a hand-drawn graph comes in: from the phone's own camera app, from the gallery, or from one of four bundled test drawings. Four built-in practice shapes need no photo at all.
-2. OpenCV finds the one curve in the photo and turns it into a `Scene`.
-3. The student traces the curve with one finger. A tone gives the curve's height, stereo pan gives left and right, and vibration gets stronger in four bands as the finger nears the line.
-4. Spoken one-word guidance helps a finger that has lost the line. Buttons ask fixed questions. A button speaks its name on the first tap and acts on the second, so it can be used without sight. Answers are spoken in Hindi or English.
-5. A teacher can confirm the axis numbers. Until then no axis value is ever spoken.
-6. The student can draw the curve back from memory and hear a similarity score.
+1. **First launch** (`ui/WelcomeScreen.kt`): language, then who will use the phone. A blind user learns the vibrations and the touch rules and is asked about TalkBack; a sighted user sees one page about the app with "Try it now".
+2. **Graphs from photos.** A photo comes from Sparsh's own aiming camera (`ui/CameraScreen.kt`), the gallery, a share from another app, or one of four bundled test drawings. OpenCV finds one curve and turns it into a `Scene`. If no single curve is found, the photo opens as a diagram.
+3. **Graphs from equations** (`core/scene/Equation.kt`): up to three equations, solved for y, with meeting points; exact numbers.
+4. **Tracing.** A tone gives the curve's height, stereo pan gives left and right, vibration gets stronger in bands near the line, and landmarks have their own cues. One-word guidance helps a finger that has lost the line.
+5. **Questions** by buttons, or by voice through `ai/Brains.kt` (on-device model, cloud model, then phrase rules), with every AI answer checked. Numbers from a photo are spoken only after a teacher confirms the axes.
+6. **Practice:** quizzes, draw it back, a progress report.
+7. **Diagrams** (`diagram/`): six built-in, or photographed.
+8. **Everyday:** Read a page (`ui/LensScreen.kt`), Describe around me and Find something (`ui/LiveDescribeScreen.kt`), and the phone assistant and Shield (`assistant/`).
+9. **Use without sight:** Sparsh's voice guide on every screen (`ui/VoiceGuide.kt`), a natural AI voice with a script check (`speech/CloudVoice.kt`), volume-key shortcuts (`speech/SpeechKeys.kt`).
 
-What it does not have: voice input, an in-app camera, a vision-language model, a saved library of graphs, perspective correction, or support for more than one curve. Section 9 lists these.
+What it does not have: a vision-language model for axis numbers, a saved library of graphs, perspective correction, or more than one curve from a photo. Section 9 lists these.
 
 ## 2. Packages and what each owns
 
@@ -34,16 +37,23 @@ All app code is under `app/src/main/java/app/sparsh/graph/`. Paths below are rel
 | `core/guide/` | `GuideEngine.kt`: the rules for spoken finger guidance | No |
 | `core/trace/` | Mapping a finger position to a band, pitch, pan and landmark (`TraceMapper.kt`), the scene laid out for one screen size (`PreparedScene.kt`), every tunable trace value (`TraceConfig.kt`) | No |
 | `core/score/` | `DrawBackScorer.kt`: the draw-back similarity score | No |
-| `core/log/` | `StepLog.kt`: a short in-memory list of what the app did | No |
+| `core/log/` | `StepLog.kt`: a short in-memory list of what the app did; `Progress.kt`: quiz results and the report; `AiTrace.kt`: which AI answered each request and how fast | No |
+| `core/ai/` | Rules around the AI: the checked decision format for graph questions (`Agent.kt`, `Command.kt`), offline phrase routing (`PhraseRouter.kt`), Read a page prompts and the offline reading with the expiry rule (`Lens.kt`, `LensOffline.kt`), scam signs (`ScamRules.kt`), the phone assistant's checks (`PhoneAgent.kt`, `FingerGuide.kt`), diagram rules (`DiagramRules.kt`), cutting a streamed reply into sentences (`Sentences.kt`) | No |
+| `core/aim/` | The camera rules: where the ink is and what to say (`AimRules.kt`), when to say it (`CueSpeaker.kt`), when to describe the view (`LiveNarrator.kt`), finding a thing (`Finder.kt`) and locking the object tracker onto it (`TrackLock.kt`) | No |
+| `core/speech/` | `ScriptGuard.kt`: checks that the natural voice is reading our sentence | No |
 | `vision/` | The Android side of extraction: `HandCurveReader.kt` runs the pipeline off the main thread, `TickReader.kt` reads axis numbers with ML Kit, `Contracts.kt` holds the interfaces the app calls | Yes |
 | `vision/pipeline/` | `CurvePipeline.kt`: the whole photo to `Scene` pipeline, written against OpenCV types only, so it also runs on a laptop | No (OpenCV only) |
 | `capture/` | `PhotoLoader.kt`: decoding a photo from the camera, the gallery or the bundled assets | Yes |
 | `trace/` | The real-time surface: `TraceView.kt` (touch), `TraceEngine.kt` (state), `ToneEngine.kt` (audio), `HapticRenderer.kt` (vibration), `SweepPlayer.kt` (the overview sound), `DiagnosticsReport.kt` | Yes |
-| `speech/` | `Speech.kt`: text to speech output | Yes |
-| `ui/` | The Compose screens: `HomeScreen.kt`, `TraceScreen.kt`, `TeacherScreens.kt` (fix axes and numbers, with the checks on what a teacher taps and types), `OtherScreens.kt` (retake and diagnostics), `PhotoCanvas.kt`, `Theme.kt` | Yes |
+| `speech/` | `Speech.kt`: the phone's voice and the routing between it and the natural voice; `CloudVoice.kt`: the natural AI voice, streamed, checked and cached; `SpeechKeys.kt`: volume-up twice repeats, hold volume-down stops | Yes |
+| `ai/` | `Brains.kt`: one way to ask an AI (on-device model, then cloud, then nothing) and the online check; `CloudBrain.kt`: the OpenAI-compatible client (plain, streamed and fast calls); `OnDeviceAI.kt`: Gemini Nano through ML Kit GenAI and ML Kit image labelling; `VoiceInput.kt`, `VoiceAsk.kt`: speech recognition; `Earcons.kt`: short sounds | Yes |
+| `diagram/` | `Diagrams.kt`: built-in diagrams from assets and diagrams from photos (OpenCV line map, labels read on the phone, parts placed by the AI); `DiagramView.kt`: the touch surface for diagrams | Yes |
+| `assistant/` | `SparshAssistantService.kt`: the accessibility service for the phone assistant and Shield; `GuideOverlay.kt`: the finger guide drawn over other apps; `AssistantActivity.kt`: the listening card | Yes |
+| `ui/` | The Compose screens: `WelcomeScreen.kt`, `HomeScreen.kt` (home and Practice), `TraceScreen.kt`, `DiagramScreen.kt`, `CameraScreen.kt`, `LiveDescribeScreen.kt`, `LensScreen.kt`, `SettingsScreen.kt`, `ProgressScreen.kt`, `AiLogScreen.kt`, `PhoneCheckScreen.kt`, `TeacherScreens.kt` (fix axes and numbers), `OtherScreens.kt` (retake and diagnostics), `VoiceGuide.kt` (tap to hear on every screen, what each screen says), `Glyphs.kt`, `PhotoCanvas.kt`, `Theme.kt` | Yes |
 | `SessionViewModel.kt` | The state of one session: which screen, the current scene and photo, the number proposal, the last spoken sentence, and the tap-to-hear setting | Yes |
 | `AppGraph.kt` | The few long-lived objects, built once at start. There is no dependency injection framework | Yes |
 | `Flags.kt` | Three feature switches (section 8) | No |
+| `ProgressStore.kt` | Keeps quiz results on the phone | Yes |
 
 The rule that `core/` has no `android.*` imports is what lets the unit tests run on a laptop with no phone and no emulator. The script `scripts/pre-commit` checks it.
 
@@ -108,7 +118,7 @@ sequenceDiagram
 
 Step by step, with the code that does each part:
 
-1. **Photo in.** `ui/HomeScreen.kt` starts the camera app or the photo picker. `capture/PhotoLoader.kt` decodes the result into a bitmap, with the long side capped at 2400 pixels.
+1. **Photo in.** `ui/CameraScreen.kt` (Sparsh's aiming camera; the phone's camera app only on a phone without a camera), the photo picker on the home screen, or a share from another app (`MainActivity.handleShare`). `capture/PhotoLoader.kt` decodes the result into a bitmap, with the long side capped at 2400 pixels.
 2. **Extraction.** `SessionViewModel.extract` calls `AppGraph.extractor`, which is a `HandCurveReader`. It turns the bitmap into an OpenCV matrix and calls `CurvePipeline.run`. The steps inside the pipeline:
    - shrink to a working image with a long side of 1200 pixels and make it grey;
    - stop with "too dark" if even the brightest part of the photo is dark;
@@ -182,7 +192,9 @@ The trace screen adds one more mapping, from normalised coordinates to screen pi
 | Audio thread | One dedicated thread named `tone`, at urgent audio priority. It writes float stereo samples to a low-latency `AudioTrack` | `trace/ToneEngine.kt` |
 | Extraction dispatcher | `Dispatchers.Default`. The whole OpenCV pipeline runs here, once per photo. The reading of axis numbers for the teacher also starts here | `vision/HandCurveReader.kt`, `SessionViewModel.proposeTicks` |
 | IO dispatcher | Decoding the photo file | `SessionViewModel.loadWith` |
-| Library threads | Text to speech and the ML Kit recognisers do their own work inside their own engines | `speech/Speech.kt`, `vision/TickReader.kt` |
+| Library threads | Text to speech and the ML Kit recognisers and tracker do their own work inside their own engines | `speech/Speech.kt`, `vision/TickReader.kt` |
+| Camera analysis | One executor per camera screen looks at frames about four times a second (every frame while the object tracker runs) | `ui/CameraScreen.kt`, `ui/LiveDescribeScreen.kt` |
+| Natural voice | One thread named `sparsh-voice` plays sentences from a queue; `sparsh-voice-prepare` prepares common cues at low priority | `speech/CloudVoice.kt` |
 
 How the main thread and the audio thread talk: the tone engine exposes a few volatile fields (`freq`, `gain`, `pan`, `duck`). The main thread writes them. The audio loop reads each one once per burst and smooths pitch and gain over a few milliseconds, so a jump in the value does not click. There is no lock and no queue between the two threads.
 
@@ -192,38 +204,43 @@ While the app speaks, the tone is turned down ("ducked") to 0.15 of its level in
 
 ## 6. Screens
 
-`SessionViewModel.screen` holds one of six values, and `MainActivity.kt` shows the matching composable.
+`SessionViewModel.screen` holds one of sixteen values, and `MainActivity.kt` shows the matching composable: `WELCOME`, `HOME`, `PRACTICE`, `TRACE`, `DIAGRAM`, `CAMERA`, `LIVE` (Describe around me and Find something), `LENS` (Read a page), `SETTINGS`, `PROGRESS`, `AI_LOG`, `PHONE_CHECK`, `DIAGNOSTICS`, `RETAKE`, `FIX_AXES` and `NUMBERS`.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> HOME
-    HOME --> TRACE: Practice shape opened
-    HOME --> TRACE: Photo read
-    HOME --> RETAKE: Photo not read
-    HOME --> DIAGNOSTICS: Diagnostics
-    DIAGNOSTICS --> HOME: Back
-    RETAKE --> HOME: Try another photo
+    [*] --> WELCOME: first launch
+    WELCOME --> HOME
+    WELCOME --> TRACE: Try it now
+    HOME --> CAMERA: Photograph a graph or diagram
+    CAMERA --> TRACE: Curve read
+    CAMERA --> DIAGRAM: No single curve
+    CAMERA --> RETAKE: Too dark
+    HOME --> PRACTICE
+    PRACTICE --> TRACE: Graph or equation
+    PRACTICE --> DIAGRAM: Built-in diagram
+    TRACE --> PRACTICE: Back (opened from Practice)
+    TRACE --> HOME: Back (opened from a photo)
+    HOME --> LENS: Read a page
+    HOME --> LIVE: Describe around me, Find something
+    HOME --> SETTINGS
+    RETAKE --> CAMERA: Try another photo
     RETAKE --> FIX_AXES: Fix axes by tapping
     TRACE --> NUMBERS: Teacher menu, check the numbers
-    TRACE --> FIX_AXES: Teacher menu, fix axes
     NUMBERS --> TRACE: Confirm or shape only
-    NUMBERS --> FIX_AXES: Fix axes
     FIX_AXES --> TRACE: Curve read again
-    FIX_AXES --> RETAKE: Still not read
-    TRACE --> HOME: Teacher menu, close this graph
-    TRACE --> HOME: Back twice
 ```
 
-On the trace screen the back gesture must be made twice within 4 seconds to leave. The first one gives a vibration cue and speaks "Go back once more to leave." This is so a stray swipe while tracing does not throw the student out.
+Back on the trace screen: someone who can see the screen (voice guide off) leaves with one Back. With the voice guide on, Back must be made twice within 5 seconds; the first speaks "Go back once more to leave", so a stray swipe while tracing does not throw a blind student out. Either way the graph returns to the screen it was opened from.
 
 How the trace screen is laid out (`ui/TraceScreen.kt`):
 
-- The trace surface fills the left of the screen. Nothing is drawn over it. A thin status bar sits above it, and the last sentence the app spoke sits in a bar below it.
-- A panel of buttons, 284 dp wide, is on the right, after a 12 dp gap with nothing in it. The panel never scrolls. "Stop" is always in its top left corner and "Teacher" in its top right.
-- The other buttons are on two pages. The first page: "Play sound", "Describe graph", "Highest point", "Lowest point", "Where am I", "Guide me", "My turn to draw" and "More questions". The second page: "Crosses x axis", "How many peaks", "Up or down", "Value at finger", "Way to the peak" and "First questions".
-- A tap on "Teacher" only speaks "This button is for the teacher." The words "hold to open" are printed on the button, not spoken. A press and hold opens a sight check: find the number shown, among three, twice in a row. It does not say which round was wrong, its numbers are hidden from a screen reader, and after two failed checks the next one has to wait. Then a menu opens with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". It closes by itself after 45 seconds. This keeps a student from opening the teacher's screens by accident. It is a hurdle, not a lock: somebody who wants to get past it by luck can.
+- A top bar: Back (top left), the graph's title and status ("Practice graph: shape only, no numbers", "Exact numbers from the equation" or "Numbers confirmed by a teacher"), and "Teacher" (top right).
+- The trace surface below it. Nothing is drawn over it. Under it, a bar of fixed height shows the last sentence the app spoke, in one language (a bar that grew with the text would resize the graph under the finger).
+- The buttons that never move. In portrait: "Stop", "Ask a question", "Guide me", then "Describe graph" and "More questions". In landscape: "Stop" and "Guide me", "Ask a question", then "Describe graph" and "More questions". During a counting quiz, "Describe graph" gives way to the number buttons 0 to 3; during a "find the point" quiz, to "This is it".
+- "More questions" opens a sheet: "Highest point", "Lowest point", "Crosses x axis", "How many peaks"; "Where am I", "Up or down", "Value at finger", "Way to the peak"; "Play sound", "My turn to draw", "Quiz me".
+- With the voice guide on, a tap on "Teacher" only speaks "This button is for the teacher"; with it off, one tap opens the sight check. The words "hold to open" are printed on the button, not spoken. A press and hold opens a sight check: find the number shown, among three, twice in a row. It does not say which round was wrong, its numbers are hidden from a screen reader, and after two failed checks the next one has to wait. Then a menu opens with "Check the numbers" and "Fix axes" (both only for a photo), "Close this graph" and "Cancel". It closes by itself after 45 seconds; the sight check closes after 25 seconds and has a Cancel button. This keeps a student from opening the teacher's screens by accident. It is a hurdle, not a lock: somebody who wants to get past it by luck can.
 
-Tap-to-hear is a setting on the home screen, on by default (`SessionViewModel.tapToHear`). It is for a student who cannot see the buttons and has no screen reader running. When TalkBack's touch exploration is on, the app does not add its own first tap, because TalkBack already speaks a button on touch and uses it on a double tap.
+The voice guide (`SessionViewModel.tapToHear`, kept on the phone) is chosen at first launch and switched from the top of the home screen or in Settings. It applies to every button in the app (`ui/VoiceGuide.kt`); the trace screen keeps its own version of the same rule. When TalkBack's touch exploration is on, the app does not add its own first tap, because TalkBack already speaks a button on touch and uses it on a double tap.
 
 ## 7. The number gate
 
@@ -280,7 +297,7 @@ Two limits of the gate as built, for whoever changes it next:
 
 ## 8. Feature flags
 
-`Flags.kt` holds three compile-time switches. All three are on in 0.1.0. Changing one needs a rebuild.
+`Flags.kt` holds three compile-time switches. `GUIDED_TRACE` and `SAY_AND_SHOW` are on; `PRESENTER_CHIPS` is off, because a first-time user read the band and pitch text as a debug readout. Changing one needs a rebuild.
 
 | Flag | On means | Off means |
 |---|---|---|
@@ -288,26 +305,24 @@ Two limits of the gate as built, for whoever changes it next:
 | `SAY_AND_SHOW` | A line of text below the trace surface shows the last sentence the app spoke, for a sighted helper | No such line |
 | `PRESENTER_CHIPS` | A short text in the status bar shows the current band, pitch and mode, for demo recordings | No such text |
 
-Extraction values can also be changed without touching code. `vision/ExtractParamsLoader.kt` reads an optional file `app/src/main/assets/extract_params.json` when the app starts. The file does not exist in 0.1.0, so the defaults in `core/extract/ExtractParams.kt` are used.
+Extraction values can also be changed without touching code. `vision/ExtractParamsLoader.kt` reads an optional file `app/src/main/assets/extract_params.json` when the app starts. The file does not exist today, so the defaults in `core/extract/ExtractParams.kt` are used.
 
 ## 9. What is not in the prototype
 
-| Planned in the design documents | In 0.1.0 | Record |
+| Planned in the design documents | Today | Record |
 |---|---|---|
-| Spoken questions with offline speech recognition | Buttons only | [ADR 0011](adr/0011-buttons-instead-of-voice-input.md) |
 | Two automatic readers that must agree before numbers are spoken | One reader that only proposes, then a teacher confirms | [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md) |
-| In-app camera with framing guidance | The phone's own camera app, the gallery, or bundled test drawings | [ADR 0010](adr/0010-system-camera-app-for-capture.md) |
-| Vision-language model, language model for phrasing | None. No model beyond ML Kit text recognition | [ADR 0004](adr/0004-deterministic-question-answering.md), [ADR 0007](adr/0007-load-models-on-demand.md) |
+| A vision-language model as a second axis reader | None. The online AI reads Lens and diagram photos, but never axis numbers | [ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md) |
+| Offline speech recognition for Indian languages | The phone's own speech recogniser (Hindi needs its language pack) | |
 | Perspective correction of the page or board | Rotation only, between 0.5 and 15 degrees | [ADR 0001](adr/0001-deterministic-curve-extraction.md) |
-| Guide pulses that quicken near the target | One spoken direction word at a time | [ADR 0006](adr/0006-pitch-follows-curve-not-finger.md) |
 | A saved library of graphs | None. One graph at a time, in memory | |
-| More than one curve | Refused with "Two curves were found" | |
+| More than one curve from a photo | Refused, or opened as a diagram. Several lines work as typed equations | |
 
 Two unused switches are left from the plan and can confuse a first reading: `ToneOut.muted` and `TraceEngine.suppressed`.
 
 ## 10. Tests: where they live and how to run them
 
-Run all commands from the repository root. The build needs JDK 25 and Android SDK platform 37.1 with build tools 36, with the SDK path in `local.properties` as `sdk.dir=...` or in `ANDROID_HOME`.
+Run all commands from the repository root. The build was run with JDK 21 and Android SDK platform 37.1 with build tools 36, with the SDK path in `local.properties` as `sdk.dir=...` or in `ANDROID_HOME`.
 
 | Kind | Where | Needs | Command |
 |---|---|---|---|
@@ -324,7 +339,7 @@ What each kind covers:
 - **Unit tests** cover the checks on teacher input in `ui/TeacherScreens.kt` and everything in `core/`: curve maths, scene rules, trace mapping, the trace engine with a fake tone and a fake vibration, the guidance rules, question answers, the number gate, feature finding, chaining, line erasing and draw-back scoring. `TraceEngineTest` lives in `core/trace/` in the test tree although `TraceEngine` itself is in the `trace/` package.
 - **Vision tests** run the real `CurvePipeline` on test photos that the test code draws itself (`Sketch.kt`): plain paper, ruled paper, graph paper, chalk on a dark board, a page turned 5 degrees, a curve drawn in four strokes, two curves (must be refused), axes only (must be refused), a nearly black photo (must be refused), a line dropped from a peak to the x axis, a word beside the end of the curve, a tangent, a dying wave. The build log has the current count. Each run writes pictures of every stage and a `results.txt` to `tools/vision-check/build/vision-debug/`. One extraction value can be tried over the whole set with `-Dparams=`, for example `./gradlew -p tools/vision-check test -Dparams=threshC=15`.
 - These photos are computer-made drawings, not photographs. Passing means the code runs and the geometry is right. It does not mean the starting values suit real paper, real light or a real phone camera.
-- **Screen tests** drive the real app on an emulator or a phone: opening drawings and practice shapes, every question before and after a teacher confirms, the sight check, the numbers screen, touch on the trace surface, and 160 photos read in a row. They were added after 0.1.0 and have run on an emulator only. They cannot judge how vibration feels or how the voice sounds.
+- **Screen tests** drive the real app on an emulator or a phone: opening drawings and practice shapes, every question before and after a teacher confirms, the sight check, the numbers screen, touch on the trace surface, and 160 photos read in a row. In round two they ran on a OnePlus CPH2447 (42 tests, all passing on 20 December 2026). They cannot judge how vibration feels or how the voice sounds.
 - **The photo benchmark** scores the extraction on harder drawn photos: shadows, tilt, blur, glare, perspective, clutter and several pens. It counts correct curves, honest refusals and wrong curves that were accepted. The last number matters most.
 
 Counts and results, with dates, are in the [build log](../BUILD_LOG.md).

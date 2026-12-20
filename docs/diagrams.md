@@ -1,6 +1,6 @@
 # Diagram gallery
 
-*Status: draft v0.2. Diagrams 1 to 11 describe the planned design and are unchanged. Diagram 12 and the table under "In the prototype" were added on 19 December 2026 and describe the 0.1.0 code.*
+*Status: draft v0.3. Diagrams 1 to 11 describe the planned design and are unchanged. The table under "In the prototype" and diagram 12 describe the code; they were updated on 20 December 2026 for the round two app and checked against it.*
 
 All diagrams are written in Mermaid so they can be edited as text and reviewed in pull requests. The two illustrations in [`assets/`](assets/) are hand-written SVG.
 
@@ -17,7 +17,7 @@ All diagrams are written in Mermaid so they can be edited as text and reviewed i
 | 9 | [App states](#9-app-states) | Screens and transitions |
 | 10 | [Data model](#10-data-model) | The graph model classes |
 | 11 | [Threads and model lifecycle](#11-threads-and-model-lifecycle) | What runs where, and when models are in memory |
-| 12 | [Extraction pipeline as built](#12-extraction-pipeline-as-built) | Photo to scene in the 0.1.0 prototype, with every refusal |
+| 12 | [Extraction pipeline as built](#12-extraction-pipeline-as-built) | Photo to scene as built, with every refusal |
 
 ## In the prototype
 
@@ -31,19 +31,19 @@ Diagrams 1 to 11 show the wider design. The prototype is a first step towards it
 | The number gate | [Prototype architecture, section 7](15-prototype-architecture.md#7-the-number-gate) |
 | Extraction pipeline with every refusal | Diagram 12 in this file |
 
-| Planned diagram | What is different in the 0.1.0 prototype |
+| Planned diagram | What is different in the app today |
 |---|---|
-| 1 User journey | "Student asks a question aloud" is a button press. A sighted teacher may also confirm the axis numbers |
-| 2 System context | The student gives no spoken questions. There is no local library |
-| 3 Component architecture | No framing guidance, no "scale readers and reconciler" (one text recogniser proposes, a teacher confirms), no speech recognition, no question classifier, no library. Guidance is spoken words |
+| 1 User journey | The photo is taken with Sparsh's camera, which speaks aiming words. A question can be asked aloud or with a button. A sighted teacher may confirm the axis numbers |
+| 2 System context | An optional online AI service is added (question understanding, photo reading, live description, finding, natural voice), used only while the online AI is on. There is no local library |
+| 3 Component architecture | Framing guidance is built (aiming words). No "scale readers and reconciler": one text recogniser proposes, a teacher confirms. Speech recognition is the phone's own. Questions go through `ai/Brains.kt` and the app's checks. No library. Guidance is spoken words |
 | 4 Conversion pipeline | No warp to a rectangle: only rotation is corrected. Lines are erased, not masked. Ticks are read on request, by one reader. See diagram 12 |
-| 5 Capture to trace sequence | Tick reading does not run in parallel. No time in this diagram has been measured on a phone |
+| 5 Capture to trace sequence | Tick reading does not run in parallel. Photo to trace measured at 493 ms for a bundled test drawing on the test phone |
 | 6 Scale verification | Replaced by the number gate: there is no automatic route to spoken numbers |
 | 7 Trace loop | Vibration is one of four bands by distance in millimetres. Otherwise as drawn |
-| 8 Question answering sequence | Starts at a button, not at speech recognition. There is no language model at any step |
-| 9 App states | The states are `HOME`, `TRACE`, `FIX_AXES`, `NUMBERS`, `RETAKE` and `DIAGNOSTICS` |
-| 10 Data model | The class is `Scene`. The state is `VERIFIED`, `SHAPE_ONLY` or `RETAKE`, once for the whole graph |
-| 11 Threads and model lifecycle | There is no inference thread and no model to load or release. Extraction runs on a background dispatcher, and the tone on its own audio thread |
+| 8 Question answering sequence | Starts at a button or at the phone's speech recogniser. A language model (Gemini Nano or a cloud model) may pick one of the app's answers or explain from the app's facts; the app checks it before speaking |
+| 9 App states | Sixteen screens; see [prototype architecture, section 6](15-prototype-architecture.md#6-screens) |
+| 10 Data model | The class is `Scene`, with one or more curves (equations are labelled per line) and `INTERSECTION` landmarks. The state is `VERIFIED` (teacher-confirmed or from an equation), `SHAPE_ONLY` or `RETAKE` |
+| 11 Threads and model lifecycle | No model is loaded for tracing. Extraction runs on a background dispatcher, the tone on its own audio thread, camera analysis on one executor per camera screen, the natural voice on its own thread |
 
 ## 1. User journey
 
@@ -318,11 +318,11 @@ sequenceDiagram
 
 ## 12. Extraction pipeline as built
 
-This is `CurvePipeline.run` in `app/src/main/java/app/sparsh/graph/vision/pipeline/CurvePipeline.kt`, version 0.1.0. It has been run on computer-made drawings on a laptop, not on real photos.
+This is `CurvePipeline.run` in `app/src/main/java/app/sparsh/graph/vision/pipeline/CurvePipeline.kt`. It has been scored on computer-made drawings on a laptop and run on the bundled test drawings on a phone; no real photo has been scored.
 
 ```mermaid
 flowchart TD
-    A["Photo from the camera app, the gallery or a bundled test drawing"] --> B["Shrink to a long side of 1200 px and make it grey"]
+    A["Photo from Sparsh's camera, the gallery, a share or a bundled test drawing"] --> B["Shrink to a long side of 1200 px and make it grey"]
     B --> C{"Brightest part still dark?"}
     C -- "yes" --> R1["Retake: the photo is too dark"]
     C -- "no" --> D["Flatten the light, invert chalk on a dark board, threshold to black and white"]
