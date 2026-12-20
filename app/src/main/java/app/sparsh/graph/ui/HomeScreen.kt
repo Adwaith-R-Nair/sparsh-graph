@@ -152,32 +152,37 @@ fun HomeScreen(vm: SessionViewModel) {
         BigAction(
             GlyphKind.CAMERA, "Photograph a graph or diagram", "ग्राफ़ या चित्र की फ़ोटो लीजिए", strong = true,
             // The live camera tells a blind user how to aim and takes the photo itself; the phone's camera app is the fallback.
-            enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().height(124.dp)) {
+            enabled = !busy && !launching, tag = "home_camera", modifier = Modifier.fillMaxWidth().heightIn(min = 124.dp),
+            sub = L("Then feel it with one finger", "फिर एक उँगली से महसूस कीजिए")) {
                 if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) { vm.cameraFor = "feel"; vm.go(Screen.CAMERA) } else takePhoto()
             }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigAction(GlyphKind.PHOTO, "Open a picture", "तस्वीर खोलिए", enabled = !busy && !launching, tag = "home_gallery",
-                modifier = Modifier.weight(1f).fillMaxHeight()) {
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("A photo on this phone", "फ़ोन में रखी फ़ोटो")) {
                 launching = true
                 try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 catch (e: ActivityNotFoundException) { launching = false; vm.notice("No photo picker was found on this phone.") }
             }
             BigAction(GlyphKind.EYE, "Read a page", "पन्ना पढ़िए", enabled = !busy, tag = "home_lens",
-                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.go(Screen.LENS) }
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Text, labels, medicines", "लिखा हुआ, लेबल, दवाएँ")) { vm.go(Screen.LENS) }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigAction(GlyphKind.DIAGRAM, "Practice", "अभ्यास", enabled = !busy, tag = "home_practice",
-                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.go(Screen.PRACTICE) }
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Equations, graphs, diagrams", "समीकरण, ग्राफ़, चित्र")) { vm.go(Screen.PRACTICE) }
             BigAction(GlyphKind.LEARN, "Learn to trace", "छूकर सीखिए", enabled = !busy, tag = "home_learn",
-                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.learnToTrace() }
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("A two-minute lesson", "दो मिनट का पाठ")) { vm.learnToTrace() }
         }
         // Point the phone and hear what is in front: a medicine strip, a sign, a room. Its own screen.
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigAction(GlyphKind.DESCRIBE, "Describe around me", "आसपास बताइए", enabled = !busy, tag = "home_live",
-                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.liveFind = false; vm.go(Screen.LIVE) }
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Hear what is in front", "सामने क्या है, सुनिए")) { vm.liveFind = false; vm.go(Screen.LIVE) }
             BigAction(GlyphKind.GUIDE, "Find something", "कुछ ढूँढिए", enabled = !busy, tag = "home_find",
-                modifier = Modifier.weight(1f).fillMaxHeight()) { vm.liveFind = true; vm.go(Screen.LIVE) }
+                modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Your charger, keys, glasses", "चार्जर, चाबी, चश्मा")) { vm.liveFind = true; vm.go(Screen.LIVE) }
         }
+        // For anyone opening the app for the first time: what it is and how to use it, again.
+        Text(L("How Sparsh works", "स्पर्श कैसे काम करता है"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.replayWelcome() }
+                .testTag("home_how").padding(vertical = 14.dp), textAlign = TextAlign.Center)
         // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
         if (openGraph != null && !busy) BigAction(
             GlyphKind.PLAY, "Back to the last graph", "पिछले ग्राफ़ पर वापस", tag = "home_last_graph",
@@ -304,7 +309,7 @@ private fun DiagramThumb(name: String) {
 @Composable
 fun BigAction(
     glyph: GlyphKind, en: String, hi: String, modifier: Modifier = Modifier, strong: Boolean = false,
-    enabled: Boolean = true, tag: String, onClick: () -> Unit) {
+    enabled: Boolean = true, tag: String, sub: String? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val ink = if (strong) OnBright else Chalk
     val name = if (rememberHindi() && hi.isNotBlank()) hi else en
@@ -312,7 +317,7 @@ fun BigAction(
         modifier.heightIn(min = 96.dp).clip(shape)
             .then(if (strong) Modifier.background(Chalk) else Modifier.background(Ink).border(2.dp, if (enabled) Line else LineQuiet, shape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = name }
+            .semantics { contentDescription = listOfNotNull(name, sub).joinToString(". ") }
             .testTag(tag)
             .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -320,6 +325,9 @@ fun BigAction(
         Spacer(Modifier.height(8.dp))
         Text(name, fontSize = if (strong) 22.sp else 18.sp, lineHeight = if (strong) 26.sp else 22.sp, fontWeight = FontWeight.Bold,
             color = if (enabled) ink else Dust, textAlign = TextAlign.Center, modifier = Modifier.clearAndSetSemantics { })
+        // One line saying what it does, so someone opening the app for the first time is never guessing.
+        if (sub != null) Text(sub, fontSize = 14.sp, lineHeight = 18.sp, color = if (strong) OnBright.copy(alpha = 0.7f) else Dust,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics { })
     }
 }
 

@@ -46,6 +46,11 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     private var counter = 0
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
+    // The natural AI voice for whole sentences when online; the phone's voice for short cues, offline, or as fallback.
+    private val cloud = CloudVoice(context.applicationContext,
+        fallback = { t -> main.post { localSay(t) } },
+        onIdle = { main.post { if (lastId.startsWith("c")) _speaking.value = false } })
+
     private val settings = context.applicationContext.getSharedPreferences("speech", Context.MODE_PRIVATE)
     private val _english = MutableStateFlow(settings.getBoolean(KEY_ENGLISH, false))
     /** English even when a Hindi voice exists. Kept on the phone, so it survives Android ending the app. */
@@ -67,8 +72,8 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     val voice: StateFlow<Int> = _voice
     fun setVoice(i: Int) { _voice.value = i; settings.edit().putInt(KEY_VOICE, i).apply(); if (ready) chooseVoices() }
 
-    private val _studio = MutableStateFlow(settings.getBoolean(KEY_STUDIO, false))
-    /** Studio quality: richer voices that need the internet; the offline voice is used when there is none. */
+    private val _studio = MutableStateFlow(settings.getBoolean(KEY_STUDIO, true))
+    /** The natural AI voice: human-sounding sentences when online; the phone's voice is used without internet. */
     val studio: StateFlow<Boolean> = _studio
     fun setStudio(on: Boolean) { _studio.value = on; settings.edit().putBoolean(KEY_STUDIO, on).apply() }
 
@@ -164,9 +169,21 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         val useHindi = hindiVoice != null && !preferEnglish && hi.isNotBlank()
         val text = if (useHindi) hi else en
         if (text.isBlank()) return
-        val rich = _studio.value && app.sparsh.graph.ai.Brains.online()
-        if (useHindi) tts.voice = (if (rich) hindiStudio else null) ?: hindiVoice
-        else if (englishVoice != null) tts.voice = (if (rich) englishStudio else null) ?: englishVoice
+        val natural = _studio.value && cloud.configured && app.sparsh.graph.ai.Brains.online()
+        android.util.Log.i("SparshVoice", "route: natural=$natural (setting ${_studio.value}, configured ${cloud.configured}, online ${app.sparsh.graph.ai.Brains.online()}) len=${text.length}")
+        // Whole sentences in the natural voice; a one-word cue ("Left.") stays on the phone's voice, which is instant.
+        if (natural && (text.length >= 14 || (cloud.busy && !interrupt))) {
+            if (interrupt) tts.stop()
+            cloud.voice = CloudVoice.VOICES[_voice.value.coerceIn(0, CloudVoice.VOICES.size - 1)]
+            cloud.rate = _rate.value
+            lastId = "c" + (++counter)
+            _speaking.value = true
+            cloud.say(text, interrupt)
+            return
+        }
+        if (interrupt) cloud.stop()
+        if (useHindi) tts.voice = hindiVoice
+        else if (englishVoice != null) tts.voice = englishVoice
         else tts.language = Locale.US
         val id = "u" + (++counter)
         lastId = id
@@ -202,7 +219,18 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         main.postDelayed({ if (lastId == id) _speaking.value = false }, 600L + 60L * text.length)
     }
 
+    /** The phone's own voice, after the natural voice could not say [text] (slow, offline, or off script). */
+    private fun localSay(text: String) {
+        if (!ready) return
+        val hindiText = text.any { it in '\u0900'..'\u097F' }
+        if (hindiText && hindiVoice != null) tts.voice = hindiVoice else if (englishVoice != null) tts.voice = englishVoice
+        val id = "u" + (++counter); lastId = id
+        _speaking.value = true
+        tts.speak(text, TextToSpeech.QUEUE_ADD, null, id)
+    }
+
     override fun stop() {
+        cloud.stop()
         pending = null
         lastId = ""          // also drops a sentence that is waiting to be tried again
         if (ready) tts.stop()

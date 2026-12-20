@@ -78,7 +78,11 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * Student buttons speak their name on the first tap and act on the second, for a student who cannot
      * see them and has no screen reader running. A sighted presenter can switch it off on the home screen.
      */
-    val tapToHear = MutableStateFlow(true)
+    val tapToHear = MutableStateFlow(welcomePrefs.getBoolean("tapToHear", true))
+    fun setTapToHear(on: Boolean) { tapToHear.value = on; welcomePrefs.edit().putBoolean("tapToHear", on).apply() }
+
+    /** Show the first-launch introduction again ("How Sparsh works" on the home screen). */
+    fun replayWelcome() { _screen.value = Screen.WELCOME }
 
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
