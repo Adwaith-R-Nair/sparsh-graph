@@ -59,4 +59,12 @@ class TwoLinesTest {
     @Test fun aLineThatIsNotStraightInYIsRefused() {
         try { Equation.scene("y^2 = x"); throw AssertionError("should refuse") } catch (e: Equation.Problem) { assertTrue(e.message!!.contains("y =")) }
     }
+
+    @Test fun aParabolaIsFramedAroundItsRootsAndLowestPoint() {
+        val s = Equation.scene("y = x^2 - 4")
+        val left = FrameMath.valueX(s.frame, 0f)!!; val right = FrameMath.valueX(s.frame, 1f)!!
+        assertTrue("x view $left..$right should be about -4..4", left > -6 && right < 6 && left < -2 && right > 2)
+        val trough = s.landmarks.first { it.role == PointRole.TROUGH }
+        assertTrue("the lowest point should not sit on the bottom edge", trough.at.y > 0.03f)
+    }
 }

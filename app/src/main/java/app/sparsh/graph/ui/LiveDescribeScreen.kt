@@ -100,6 +100,8 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     val gen = remember { object { var n = 0; var describing = false } }
     // Finding a thing ("charger"): null when not finding.
     var finding by remember { mutableStateOf<String?>(null) }
+    // Choosing what to find: quick choices to tap, or say it.
+    var choosing by remember { mutableStateOf(false) }
     val vib = remember { context.getSystemService(Vibrator::class.java) }
     // While finding: the phone's object tracker (many frames a second, offline) follows the box the AI picked out.
     val tracking = remember { AtomicBoolean(false) }
@@ -215,6 +217,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     // Find a thing: the AI looks (about a second each) and locks the tracker onto the thing; between looks the
     // tracker gives instant directions. When the tracker holds the thing, the AI only re-checks now and then.
     fun startFinding(thing: String) {
+        choosing = false
         val name = thing.trim().replace(Regex("(?i)^(my|the|a|an) "), "")
         finding = name; gen.n++; gen.describing = false; busy = false
         guide.wasFound = false; guide.lastCue = null; guide.lastSaid = SystemClock.elapsedRealtime(); guide.misses = 0
@@ -285,7 +288,12 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     LaunchedEffect(Unit) { AppGraph.debugHeard.collect { t -> understand(t, fromFind = false) } }
     // Opened from "Find something" on the home screen: ask what to find straight away.
     LaunchedEffect(Unit) {
-        if (vm.liveFind && granted) { vm.liveFind = false; paused = true; delay(2600); speech.speak("क्या ढूँढूँ?", "What should I find?"); delay(1300); findAskerReal.ask() }
+        if (vm.liveFind && granted) {
+            vm.liveFind = false; paused = true; choosing = true; delay(2600)
+            // A blind user is asked aloud and heard; someone who can see also has the choices on screen.
+            if (vm.tapToHear.value) { speech.speak("क्या ढूँढूँ? बोलिए।", "What should I find? Say it now."); delay(1500); findAskerReal.ask() }
+            else speech.speak("क्या ढूँढूँ? नीचे चुनिए या बोलिए।", "What should I find? Choose below, or say it.")
+        }
     }
 
     fun onSig(sig: IntArray) {
@@ -304,7 +312,7 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconTile(GlyphKind.BACK, L("Back", "वापस"), tag = "live_back") { speech.stop(); vm.go(Screen.HOME) }
-            Text(L("Describe around me", "आसपास बताइए"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Chalk)
+            Text(if (finding != null || choosing) L("Find something", "कुछ ढूँढिए") else L("Describe around me", "आसपास बताइए"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Chalk)
         }
         Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp)).border(1.dp, LineQuiet, RoundedCornerShape(16.dp)).testTag("live_preview")
             .clearAndSetSemantics { contentDescription = "Camera. What is in front is spoken." }) {
@@ -340,18 +348,41 @@ fun LiveDescribeScreen(vm: SessionViewModel) {
                     }, ContextCompat.getMainExecutor(ctx))
                 }
             })
-            Text(told.ifBlank { if (hindi) "देख रहा हूँ…" else "Looking…" }, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = OnBright,
+            Text(when {
+                    asker.listening -> if (hindi) "सुन रहा हूँ… अपना सवाल बोलिए" else "Listening… ask your question"
+                    findAskerReal.listening -> if (hindi) "सुन रहा हूँ… बोलिए क्या ढूँढूँ" else "Listening… say what to find"
+                    finding != null && told.isBlank() -> if (hindi) "$finding ढूँढ रहा हूँ…" else "Looking for the $finding…"
+                    else -> told.ifBlank { if (hindi) "देख रहा हूँ…" else "Looking…" }
+                }, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = OnBright,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Chalk)
                     .padding(horizontal = 16.dp, vertical = 8.dp).verticalScroll(rememberScrollState()))
         }
-        Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (choosing && finding == null) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(2.dp, Sun, RoundedCornerShape(16.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (findAskerReal.listening) L("Listening… say what to find", "सुन रहा हूँ… बोलिए क्या ढूँढूँ") else L("What should I find?", "क्या ढूँढूँ?"),
+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Chalk)
+                val things = if (hindi) listOf("चार्जर", "चाबी", "चश्मा", "फ़ोन", "बोतल", "किताब") else listOf("Charger", "Keys", "Glasses", "Phone", "Bottle", "Book")
+                things.chunked(3).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEachIndexed { j, t -> TwoLineButton(t, "", Modifier.weight(1f).fillMaxHeight(), tag = "find_choice_${r * 3 + j}") { startFinding(t) } }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TwoLineButton("Say it", "बोलिए", Modifier.weight(1f).fillMaxHeight(), strong = true, enabled = !findAskerReal.listening, tag = "find_say", glyph = GlyphKind.MIC) { speech.stop(); findAskerReal.ask() }
+                    TwoLineButton("Cancel", "रद्द करें", Modifier.weight(1f).fillMaxHeight(), tag = "find_cancel") { choosing = false; paused = false; narrator.reset(); speech.stop() }
+                }
+            }
+        }
+        if (!choosing) Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TwoLineButton("Ask about this", "इसके बारे में पूछिए", Modifier.weight(1.2f).fillMaxHeight(), strong = true, enabled = granted && !asker.listening && finding == null, tag = "live_ask", glyph = GlyphKind.MIC) {
                 speech.stop(); asker.ask()
             }
             TwoLineButton(if (finding != null) "Stop finding" else "Find something", if (finding != null) "ढूँढना बंद" else "कुछ ढूँढिए", Modifier.weight(1.2f).fillMaxHeight(),
-                enabled = granted && !findAskerReal.listening, armed = finding != null, tag = "live_find", glyph = GlyphKind.GUIDE) {
+                enabled = granted && !findAskerReal.listening, armed = finding != null, tag = "live_find", glyph = GlyphKind.FIND) {
                 if (finding != null) stopFinding()
-                else scope.launch { speech.speak("क्या ढूँढूँ?", "What should I find?"); delay(1300); findAskerReal.ask() }
+                else if (vm.tapToHear.value) scope.launch { choosing = true; speech.speak("क्या ढूँढूँ? बोलिए।", "What should I find? Say it now."); delay(1500); findAskerReal.ask() }
+                else { choosing = true; paused = true; speech.speak("क्या ढूँढूँ? नीचे चुनिए या बोलिए।", "What should I find? Choose below, or say it.") }
             }
             if (finding == null) TwoLineButton(if (paused) "Resume" else "Pause", if (paused) "फिर शुरू" else "रोकिए", Modifier.weight(0.9f).fillMaxHeight(), tag = "live_pause", glyph = if (paused) GlyphKind.PLAY else GlyphKind.STOP) {
                 paused = !paused; speech.stop()

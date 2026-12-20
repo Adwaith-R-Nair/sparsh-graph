@@ -147,7 +147,8 @@ private fun DiagramPicker(vm: SessionViewModel) {
             val shape = RoundedCornerShape(14.dp)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 88.dp).clip(shape).background(Panel).border(1.dp, LineQuiet, shape)
-                    .clickable(enabled = !busy, role = Role.Button) { open { Diagrams.loadSample(context, name) } }
+                    .then(if (VoiceGuide.armed == "diagram_sample_$name") Modifier.border(4.dp, Sun, shape) else Modifier)
+                    .clickable(enabled = !busy, role = Role.Button) { VoiceGuide.tap("diagram_sample_$name", title) { open { Diagrams.loadSample(context, name) } } }
                     .semantics { contentDescription = title }.testTag("diagram_sample_$name").padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val thumb by produceState<ImageBitmap?>(null, name) {
@@ -271,7 +272,7 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
             "${d.title}. ${d.overviewEn} Move a finger: lines vibrate, and each part's name is spoken. Double-tap to hear what a part does.", "opened diagram")
     }
     LaunchedEffect(Unit) { AppGraph.debugHeard.collect { ask(it) } }
-    BackHandler { view?.guideToPart(-1); speech.stop(); vm.diagram.value = null }
+    BackHandler { view?.guideToPart(-1); speech.stop(); vm.diagram.value = null; vm.go(vm.leaveTo()) }
 
     @Composable
     fun surface(m: Modifier) {
@@ -319,7 +320,7 @@ private fun DiagramExplorer(vm: SessionViewModel, d: Diagram) {
 
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconTile(GlyphKind.BACK, "Back", tag = "diagram_close") { view?.guideToPart(-1); speech.stop(); vm.diagram.value = null }
+            IconTile(GlyphKind.BACK, "Back", tag = "diagram_close") { view?.guideToPart(-1); speech.stop(); vm.diagram.value = null; vm.go(vm.leaveTo()) }
             Column(Modifier.weight(1f)) {
                 Text(d.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Chalk, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${d.parts.size} parts" + if (d.fromPhoto) " · from your photo" else " · built-in", fontSize = 13.sp, color = Sun, fontWeight = FontWeight.Bold)

@@ -85,7 +85,8 @@ fun SettingsScreen(vm: SessionViewModel) {
         val shape = RoundedCornerShape(14.dp)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape).border(1.dp, LineQuiet, shape)
-                .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = title }.testTag(tag).padding(horizontal = 14.dp),
+                .then(if (VoiceGuide.armed == tag) Modifier.border(4.dp, Sun, shape) else Modifier)
+                .clickable(role = Role.Button) { VoiceGuide.tap(tag, title, onClick) }.semantics { contentDescription = title }.testTag(tag).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.weight(1f).clearAndSetSemantics { })
             Glyph(GlyphKind.CHEVRON, Dust, 22.dp)
@@ -113,23 +114,27 @@ fun SettingsScreen(vm: SessionViewModel) {
             choice(listOf(L("Slow", "धीमी"), L("Normal", "सामान्य"), L("Fast", "तेज़"), L("Very fast", "बहुत तेज़")).mapIndexed { i, l -> l to (kotlin.math.abs(rate - speeds[i]) < 0.05f) }, "speed") { i ->
                 AppGraph.speech.setRate(speeds[i]); AppGraph.speech.speak("यह नई गति है।", "This is the new speed.")
             }
-            Section(L("Voice", "आवाज़"), L("Natural Indian voices. Tap one to hear it.", "भारतीय आवाज़ें। सुनने के लिए छूइए।"))
+            Section(L("Voice", "आवाज़"), L("Tap one to hear it.", "सुनने के लिए छूइए।"))
             val voice by AppGraph.speech.voice.collectAsStateWithLifecycle()
             val studio by AppGraph.speech.studio.collectAsStateWithLifecycle()
             choice((1..4).map { n -> L("Voice $n", "आवाज़ $n") to (voice == n - 1) }, "voice") { i ->
                 AppGraph.speech.setVoice(i); AppGraph.speech.speak("नमस्ते, मैं आपकी स्पर्श आवाज़ हूँ।", "Hello, I'm your Sparsh voice. This is how I sound.")
             }
             SettingRow(
-                title = L("Studio quality voice", "स्टूडियो क्वालिटी आवाज़"),
-                detail = if (studio) L("On: richer sound when online; a moment slower to start. The offline voice is used without internet.", "चालू: इंटरनेट पर बेहतर आवाज़, थोड़ी देर से शुरू।")
-                         else L("Off: the voice on this phone, instant and offline", "बंद: इसी फ़ोन की आवाज़, तुरंत और बिना इंटरनेट"),
-                on = studio, tag = "toggle_studio_voice") {
+                title = L("Natural AI voice", "प्राकृतिक AI आवाज़"),
+                detail = if (studio) L("On: a human-sounding voice when online. Short cues and offline use the phone's voice.", "चालू: इंटरनेट पर इंसान जैसी आवाज़। बिना इंटरनेट फ़ोन की आवाज़।")
+                         else L("Off: the phone's own voice, always instant and offline", "बंद: फ़ोन की अपनी आवाज़, तुरंत और बिना इंटरनेट"),
+                on = studio, tag = "toggle_natural_voice") {
                 AppGraph.speech.setStudio(!studio); AppGraph.speech.speak("नमस्ते, मैं आपकी स्पर्श आवाज़ हूँ।", "Hello, I'm your Sparsh voice. This is how I sound.")
             }
             SettingRow(
-                title = L("Tap once to hear, again to use", "एक बार छूकर सुनिए, दोबारा छूकर चलाइए"),
-                detail = if (tapToHear) L("On: for a person working without sight", "चालू") else L("Off: one tap acts, for a sighted presenter", "बंद"),
-                on = tapToHear, tag = "toggle_tap_to_hear") { vm.tapToHear.value = !tapToHear }
+                title = L("Voice guide: tap once to hear, again to use", "आवाज़ गाइड: एक बार छूकर सुनिए, दोबारा छूकर चलाइए"),
+                detail = if (tapToHear) L("On: Sparsh reads every button aloud, for a person who cannot see. It steps aside while TalkBack runs.", "चालू: स्पर्श हर बटन पढ़कर सुनाता है। टॉकबैक चलने पर यह रुक जाता है।")
+                         else L("Off: one tap acts, for someone who can see the screen", "बंद: एक बार छूने पर काम, देखने वालों के लिए"),
+                on = tapToHear, tag = "toggle_tap_to_hear") { vm.setTapToHear(!tapToHear) }
+            row(L("Open TalkBack settings", "टॉकबैक की सेटिंग खोलिए"), "settings_talkback") {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
 
             Section(L("AI on this phone", "इस फ़ोन पर AI"), OnDeviceAI.plainSummary(rememberHindi()))
             if (nano == OnDeviceAI.Nano.DOWNLOADABLE) row(L("Download Gemini Nano (runs offline on this phone)", "Gemini Nano डाउनलोड कीजिए"), "nano_download") {

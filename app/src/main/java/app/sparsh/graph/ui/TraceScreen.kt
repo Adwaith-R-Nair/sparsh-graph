@@ -169,7 +169,7 @@ private fun PresenterChip() {
 }
 
 /** How long a first tap keeps a button armed, and how long a first Back waits for the second. */
-private const val ARM_MS = 4000L
+private const val ARM_MS = 5000L
 
 /** A tap this soon after a button has acted is an unsure repeat, not a new request. */
 private const val REPEAT_GUARD_MS = 800L
@@ -178,7 +178,7 @@ private const val REPEAT_GUARD_MS = 800L
 private val WHILE_DRAWING_REFUSED = setOf(Intent.PLAY_SWEEP, Intent.WHERE_AM_I, Intent.VALUE_HERE, Intent.SLOPE_HERE, Intent.GUIDE_PEAK)
 
 /** How long the teacher check waits before it closes by itself. */
-private const val GATE_MS = 10_000L
+private const val GATE_MS = 25_000L
 
 /**
  * The number the teacher check asks for, and the number on each choice, for on-device tests only. Android's accessibility layer does not carry
@@ -618,7 +618,8 @@ fun TraceScreen(vm: SessionViewModel) {
      */
     fun press(tag: String, name: Said, immediate: Boolean, action: () -> Unit) {
         val now = SystemClock.elapsedRealtime()
-        val twoStep = tapToHear && !exploring && !immediate
+        // TalkBack, when it runs, names and activates buttons itself.
+        val twoStep = tapToHear && !exploring && !immediate && !AppGraph.speech.screenReaderOn
         // Start drawing and Stop drawing share one place on the screen, so they count as one button here.
         val cell = if (tag == "btn_DRAW_BACK" || tag == "btn_stop_drawing") "cell_draw" else tag
         // A child unsure whether a tap registered taps again: an extra tap just after a button has acted is
@@ -639,7 +640,10 @@ fun TraceScreen(vm: SessionViewModel) {
 
     fun backPress() {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastBack < ARM_MS) { live.goodbye = ScreenPhrases.graphClosed; vm.go(Screen.HOME) }
+        // Someone who can see the screen leaves with one tap. A blind student confirms with a second tap, so a stray
+        // touch on the corner cannot close the graph under their finger.
+        if (!tapToHear || AppGraph.speech.screenReaderOn) { vm.go(vm.leaveTo()); return }
+        if (now - lastBack < ARM_MS) { live.goodbye = ScreenPhrases.graphClosed; vm.go(vm.leaveTo()) }
         else {
             lastBack = now
             haptic.landmark()      // a second channel, in case speech is not working
@@ -675,12 +679,15 @@ fun TraceScreen(vm: SessionViewModel) {
                             vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown")
                         }
                     },
-                    // The hint does not say how the menu opens: that is written on the button, for a person who can see it.
-                    onClick = { vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint") })
+                    // A blind student hears only that it is the teacher's; someone who can see the screen opens the check at once.
+                    onClick = {
+                        if (!tapToHear && SystemClock.elapsedRealtime() >= vm.gateClosedUntil) { gate = TeacherGate.next(); vm.say(Answer(ScreenPhrases.teacherGate.hi, ScreenPhrases.teacherGate.en), "teacher check shown") }
+                        else vm.say(Answer(ScreenPhrases.teacherButton.hi, ScreenPhrases.teacherButton.en), "teacher button hint")
+                    })
                 .semantics { contentDescription = if (phoneSpeaksHindi()) l.hi else l.en },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Glyph(GlyphKind.TEACHER, Chalk, 22.dp)
-            Text("Hold", fontSize = 12.sp, lineHeight = 12.sp, color = Dust, modifier = Modifier.clearAndSetSemantics { })
+            Text(if (phoneSpeaksHindi()) "शिक्षक" else "Teacher", fontSize = 11.sp, lineHeight = 12.sp, color = Dust, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
         }
     }
 
@@ -699,13 +706,13 @@ fun TraceScreen(vm: SessionViewModel) {
                         drawMode -> "Drawing: one stroke, left to right"
                         s.state == SceneState.VERIFIED && s.frame.xAxis?.confirmedBy == app.sparsh.graph.core.scene.Source.SYNTHETIC -> "Exact numbers from the equation"
                         s.state == SceneState.VERIFIED -> "Numbers confirmed by a teacher"
-                        reason == app.sparsh.graph.core.gate.GateReason.PRACTICE_SHAPE -> "Practice graph"
+                        reason == app.sparsh.graph.core.gate.GateReason.PRACTICE_SHAPE -> "Practice graph: shape only, no numbers"
                         else -> "Shape only, no numbers: ${reason.en}"
                     }
                     val chipColor = if (drawMode) Sun else if (s.state == SceneState.VERIFIED) Sky else Dust
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(9.dp).clip(RoundedCornerShape(5.dp)).background(chipColor).clearAndSetSemantics { })
-                        Text(chip, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(chip, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             color = chipColor, modifier = Modifier.testTag("chip_state"))
                     }
                 }
@@ -753,12 +760,14 @@ fun TraceScreen(vm: SessionViewModel) {
                         v.showCurve = !drawMode
                         v.setStroke(stroke)
                     })
-                if (Flags.PRESENTER_CHIPS) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { PresenterChip() }
+                // The band and pitch readout is for development only: to a juror it looks like a debug build.
+                if (Flags.PRESENTER_CHIPS && app.sparsh.graph.BuildConfig.DEBUG && false) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { PresenterChip() }
             }
 
             // The caption: what was asked and what the app said, for a sighted helper. Fixed height so the graph never resizes.
             Row(
-                Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 12.dp)
+                // A fixed height: a bar that grew with the text would resize the graph under the student's finger.
+                Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(14.dp)).background(Panel).padding(horizontal = 12.dp, vertical = 6.dp)
                     .clearAndSetSemantics { },   // the app already speaks this sentence
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val vs = voiceState
@@ -768,9 +777,8 @@ fun TraceScreen(vm: SessionViewModel) {
                         fontSize = 15.sp, lineHeight = 19.sp, color = Chalk, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 } else if (Flags.SAY_AND_SHOW) spoken?.let { sp ->
                     Column(Modifier.weight(1f)) {
-                        if (speech.speaksHindi) Text(sp.hi, fontSize = 16.sp, lineHeight = 20.sp, color = Chalk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(sp.en, fontSize = if (speech.speaksHindi) 13.sp else 16.sp, lineHeight = 18.sp,
-                            color = if (speech.speaksHindi) Dust else Chalk, maxLines = if (speech.speaksHindi) 1 else 2, overflow = TextOverflow.Ellipsis)
+                        // One language only, and the whole sentence: this bar is the only written instruction.
+                        Text(if (speech.speaksHindi) sp.hi else sp.en, fontSize = 15.sp, lineHeight = 20.sp, color = Chalk, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -817,8 +825,8 @@ fun TraceScreen(vm: SessionViewModel) {
     fun askQuiz(t: QuizTask) {
         quiz = t; quizTries = 0; quizStart = SystemClock.elapsedRealtime()
         if (t.count != null) {
-            vm.say(Answer("इस ग्राफ़ में कितने शिखर हैं? पूरा छूकर देखिए, फिर सवाल पूछिए दबाकर संख्या बोलिए।",
-                "How many peaks does this graph have? Feel all of it, then press Ask a question and say the number."), "quiz: count peaks")
+            vm.say(Answer("इस ग्राफ़ में कितने शिखर हैं? पूरा छूकर देखिए, फिर नीचे संख्या दबाइए या बोलिए।",
+                "How many peaks does this graph have? Feel all of it, then tap the number below, or say it."), "quiz: count peaks")
             return
         }
         vm.say(Answer("${t.hi} ढूँढिए। उँगली से रेखा पर चलिए, वहाँ रुकिए, फिर यही है दबाइए।",
@@ -857,7 +865,7 @@ fun TraceScreen(vm: SessionViewModel) {
 
     fun answerQuiz() {
         val t = quiz ?: return
-        if (t.count != null) { vm.say(Answer("इसका जवाब बोलकर दीजिए: सवाल पूछिए दबाइए।", "Answer this one aloud: press Ask a question."), "quiz: answer aloud"); return }
+        if (t.count != null) { vm.say(Answer("नीचे संख्या दबाइए।", "Tap the number below."), "quiz: tap a number"); return }
         val x = engine.answerXN
         if (x.isNaN()) { vm.say(Answer("पहले उँगली रेखा पर रखिए।", "First rest your finger on the line."), "quiz: no finger"); return }
         quizTries++
@@ -885,6 +893,17 @@ fun TraceScreen(vm: SessionViewModel) {
 
     @Composable
     fun describeOrStopDrawing(m: Modifier) {
+        // A counting question: tap the number (or say it with Ask a question), so it works in a quiet room too.
+        if (quiz?.count != null && !drawMode) {
+            Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..3).forEach { n ->
+                    TwoLineButton("$n", "", Modifier.weight(1f).fillMaxHeight(), tag = "quiz_count_$n") {
+                        press("quiz_count_$n", Said("$n", "$n"), immediate = false) { quizAloud[0](n.toString()) }
+                    }
+                }
+            }
+            return
+        }
         if (quiz != null && !drawMode) {
             TwoLineButton("This is it", "यही है", m, strong = true, armed = armed == "btn_quiz_answer", tag = "btn_quiz_answer", glyph = GlyphKind.GUIDE) {
                 press("btn_quiz_answer", Said("यही है", "This is it"), immediate = false) { answerQuiz() }
@@ -997,6 +1016,7 @@ fun TraceScreen(vm: SessionViewModel) {
             containerColor = Panel, titleContentColor = Chalk, textContentColor = Chalk,
             onDismissRequest = { gate = null },
             confirmButton = {},
+            dismissButton = { TwoLineButton("Cancel", "रद्द करें", tag = "gate_cancel", guided = false) { gate = null } },
             title = { Text("Teacher check") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1087,7 +1107,7 @@ private fun commandName(c: Command): String = when (c) {
 /** What the voice assistant says and shows. Hindi to be checked by a native speaker, like the rest of Phrases. */
 private object AssistantPhrases {
     val askButton = Said("सवाल पूछिए", "Ask a question")
-    val listeningButton = Said("सुन रहा हूँ… रोकने के लिए दबाइए", "Listening... press to cancel")
+    val listeningButton = Said("सुन रहा हूँ… रोकिए", "Listening… tap to stop")
     val thinkingButton = Said("सोच रहा हूँ…", "Thinking...")
     val notHeard = Said("कुछ सुनाई नहीं दिया। फिर से पूछिए।", "I did not hear anything. Please ask again.")
     val notUnderstood = Said(
@@ -1100,8 +1120,8 @@ private object AssistantPhrases {
 /** "Learn to trace": the lesson spoken when the practice line opens. Hindi to be checked by a native speaker. */
 private object LearnPhrases {
     val lesson = Said(
-        "चलिए, ग्राफ़ को छूकर समझना सीखते हैं। यह एक सीधी रेखा है जो बाएँ से दाएँ ऊपर जाती है। एक उँगली स्क्रीन पर रखिए और धीरे-धीरे चलाइए। रेखा पर होने पर फ़ोन ज़ोर से काँपेगा। रेखा जितनी ऊँची, आवाज़ उतनी ऊँची। रेखा छूट जाए तो मैं ऊपर, नीचे, बाएँ या दाएँ बताऊँगा। बाएँ सिरे से शुरू करने के लिए रास्ता बताइए दबाइए।",
-        "Let's learn to feel a graph. This is a straight line that rises from left to right. Put one finger on the screen and move it slowly. On the line, the phone vibrates strongly. The higher the line, the higher the sound. If you lose the line, I will say up, down, left or right. Press Guide me to start from the left end.")
+        "एक उँगली धीरे-धीरे चलाइए। रेखा पर फ़ोन काँपेगा, और रेखा ऊपर जाने पर आवाज़ ऊँची होगी। रेखा छूटी तो मैं बताऊँगा किधर।",
+        "Slide one finger slowly. On the line the phone buzzes, and the sound rises as the line rises. Lose it, and I'll say which way.")
 }
 
 private object MorePhrases {

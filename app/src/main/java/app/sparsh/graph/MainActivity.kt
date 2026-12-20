@@ -45,12 +45,25 @@ class MainActivity : ComponentActivity() {
         }
         // "Share to Sparsh": a homework photo shared from WhatsApp or the gallery opens as a graph or a diagram.
         if (savedInstanceState == null) handleShare(intent)
+        // Sparsh's own voice guide: for a blind user, unless TalkBack is running (it then does the same job).
+        app.sparsh.graph.ui.VoiceGuide.isOn = { vm.tapToHear.value && !AppGraph.speech.screenReaderOn }
+        var homeToldFully = false
+        // Prepare the often-heard cues in the natural voice in the background, once the screen is up.
+        window.decorView.postDelayed({ AppGraph.speech.prepareCues(app.sparsh.graph.ui.CommonCues.all()) }, 4000)
         setContent {
             SparshTheme {
                 val screen by vm.screen.collectAsStateWithLifecycle()
                 // Home and Diagnostics turn with the phone. A graph keeps the way it was opened, so the line does not
                 // move under a finger that cannot see it. The teacher's photo screens need the width of landscape.
                 LaunchedEffect(screen) {
+                    app.sparsh.graph.ui.VoiceGuide.clear()
+                    // Each screen says where you are and what is on it. Screens with their own opening words
+                    // (graph, diagram, cameras, Lens, welcome) speak for themselves.
+                    if (app.sparsh.graph.ui.VoiceGuide.isOn()) {
+                        val told = app.sparsh.graph.ui.ScreenGuide.opening(screen, firstHome = !homeToldFully)
+                        if (screen == Screen.HOME) homeToldFully = true
+                        told?.let { kotlinx.coroutines.delay(350); AppGraph.speech.speak(it.first, it.second) }
+                    }
                     requestedOrientation = when (screen) {
                         Screen.TRACE -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
                         Screen.NUMBERS, Screen.FIX_AXES, Screen.RETAKE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -60,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
                     when (screen) {
                         Screen.HOME -> HomeScreen(vm)
-                        Screen.TRACE -> TraceScreen(vm)
+                        Screen.TRACE -> androidx.compose.runtime.CompositionLocalProvider(app.sparsh.graph.ui.LocalOwnGuide provides true) { TraceScreen(vm) }
                         Screen.FIX_AXES -> {
                             BackHandler { vm.go(if (vm.scene.value != null) Screen.TRACE else if (vm.retake.value != null) Screen.RETAKE else Screen.HOME) }
                             FixAxesScreen(vm)

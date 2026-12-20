@@ -59,11 +59,11 @@ fun RetakeScreen(vm: SessionViewModel) {
         Box(Modifier.weight(1f).fillMaxHeight()) { photo?.let { PhotoCanvas(it) } }
         Column(Modifier.width(280.dp).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Please take the photo again", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(said.en, fontSize = 15.sp)
-            Text(said.hi, fontSize = 15.sp)
+            Text(if (phoneSpeaksHindi()) said.hi else said.en, fontSize = 15.sp)
             if (!SparshApp.openCvLoaded) Text("The vision library did not load on this phone.", fontSize = 13.sp, color = Warn)
-            TwoLineButton("Try another photo", "दूसरी फ़ोटो", Modifier.fillMaxWidth(), strong = true, tag = "retake_try_another") { vm.go(Screen.HOME) }
-            if (photo != null && SparshApp.openCvLoaded) {
+            TwoLineButton("Try another photo", "दूसरी फ़ोटो", Modifier.fillMaxWidth(), strong = true, tag = "retake_try_another") { vm.cameraFor = "feel"; vm.go(Screen.CAMERA) }
+            // Marking axes cannot help a photo that is too dark to read.
+            if (photo != null && SparshApp.openCvLoaded && reason != RetakeReason.TOO_DARK) {
                 TwoLineButton("Fix axes by tapping", "अक्ष बताइए", Modifier.fillMaxWidth(), tag = "retake_fix_axes") { vm.go(Screen.FIX_AXES) }
             }
         }

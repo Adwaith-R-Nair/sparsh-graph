@@ -78,7 +78,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
      * Student buttons speak their name on the first tap and act on the second, for a student who cannot
      * see them and has no screen reader running. A sighted presenter can switch it off on the home screen.
      */
-    val tapToHear = MutableStateFlow(true)
+    val tapToHear = MutableStateFlow(welcomePrefs.getBoolean("tapToHear", true))
+    fun setTapToHear(on: Boolean) { tapToHear.value = on; welcomePrefs.edit().putBoolean("tapToHear", on).apply() }
+
+    /** Show the first-launch introduction again ("How Sparsh works" on the home screen). */
+    fun replayWelcome() { welcomeStep = 0; _screen.value = Screen.WELCOME }
+
+    /** "How Sparsh works": straight to the explanation (the vibration lesson for a blind user, the intro page
+     *  otherwise), without asking language and who is using the phone again. */
+    fun replayIntro() { welcomeStep = if (tapToHear.value) 2 else 4; _screen.value = Screen.WELCOME }
+    /** The step the welcome opens on. */
+    var welcomeStep = 0
 
     /** True once the opening hint has been spoken for the current graph, so it is not repeated on every return. */
     var hintGiven = false
@@ -118,7 +128,12 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setScene(s: Scene) { _scene.value = s }
 
+    /** Where a graph or diagram was opened from, so Back returns there (Practice, or Home for photos). */
+    var cameFrom: Screen = Screen.HOME
+    fun leaveTo(): Screen = if (cameFrom == Screen.PRACTICE) Screen.PRACTICE else Screen.HOME
+
     fun openFake(s: Scene) {
+        cameFrom = if (_screen.value == Screen.PRACTICE) Screen.PRACTICE else Screen.HOME
         _photo.value = null
         _proposal.value = null
         _gateReason.value = GateReason.PRACTICE_SHAPE
@@ -153,6 +168,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadWith(what: String, autoDiagram: Boolean = false, decode: () -> Bitmap) {
         if (_busy.value) return
+        cameFrom = Screen.HOME
         _notice.value = null
         viewModelScope.launch {
             _busy.value = true

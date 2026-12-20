@@ -270,8 +270,17 @@ class TraceSurfaceTest : SparshUiTest() {
     // ------------------------------------------------------------------ leaving the screen
 
     @Test
+    fun oneBack_whenSighted_leavesAtOnce() {
+        // "I can see the screen" (the test setup's mode): Back is one tap, back to where the graph was opened.
+        openPracticeShape(0)
+        Espresso.pressBackUnconditionally()
+        waitFor("one Back to leave the graph for someone who can see") { vm.screen.value == vm.leaveTo() }
+    }
+
+    @Test
     fun oneBack_staysOnTheTraceScreen() {
         openPracticeShape(0)
+        blindMode()
         val scene = vm.scene.value
         Espresso.pressBackUnconditionally()
         composeRule.waitForIdle()
@@ -285,6 +294,7 @@ class TraceSurfaceTest : SparshUiTest() {
     @Test
     fun secondBackWithinFourSeconds_returnsHome() {
         openPracticeShape(0)
+        blindMode()
         val first = SystemClock.elapsedRealtime()
         Espresso.pressBackUnconditionally()
         assertEquals("A single Back must not leave the trace screen.", Screen.TRACE, vm.screen.value)
@@ -293,8 +303,10 @@ class TraceSurfaceTest : SparshUiTest() {
         assertTrue(
             "The two Back presses were $gap ms apart, which is too slow to test the four second window.",
             gap < 3500)
-        waitFor("the home screen after a second Back $gap ms after the first") { vm.screen.value == Screen.HOME }
-        composeRule.onNodeWithText("Sparsh").assertIsDisplayed()
+        // Back returns to where the graph was opened (Practice here, Home for a photo).
+        waitFor("the opening screen after a second Back $gap ms after the first") { vm.screen.value == vm.leaveTo() }
+        composeRule.runOnUiThread { vm.setTapToHear(false); vm.go(Screen.HOME) }
+        waitForScreen(Screen.HOME)
         // A graph left by mistake is still there, with any numbers a teacher confirmed.
         val scene = vm.scene.value
         assertNotNull(scene)
@@ -311,6 +323,8 @@ class TraceSurfaceTest : SparshUiTest() {
     @Test
     fun teacherButton_aTapOpensNothing_aLongPressOpensTheDialog_cancelStays() {
         openPracticeShape(0)
+        // A blind student's tap must not open it; for someone who can see, one tap opens the check (by design).
+        blindMode()
         val mark = lastStepNumber()
         clickTag("btn_teacher")
         assertFalse("A plain tap on the teacher button must not open the teacher dialog.", tagExists("teacher_cancel"))
@@ -414,5 +428,11 @@ class TraceSurfaceTest : SparshUiTest() {
 
     private companion object {
         const val STOP_LISTEN_MS = 8_000L
+    }
+
+    /** A blind user without TalkBack: Sparsh's own voice guide is on. Set after opening, as the lists are one tap. */
+    private fun blindMode() {
+        composeRule.runOnUiThread { vm.setTapToHear(true) }
+        composeRule.waitForIdle()
     }
 }

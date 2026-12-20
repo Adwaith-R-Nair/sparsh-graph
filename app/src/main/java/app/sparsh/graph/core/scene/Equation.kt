@@ -170,10 +170,23 @@ object Equation {
         val trig = parts.any { Regex("sin|cos|tan").containsMatchIn(side(it)) }
         var x0 = xMin ?: if (trig) -2 * PI else -10.0
         var x1 = xMax ?: if (trig) 2 * PI else 10.0
-        // Widen the view (up to 100) so a meeting point outside -10..10 is still on the graph.
-        if (xMin == null && xMax == null && curves.size > 1) {
-            val far = pairs(curves).flatMap { (a, b) -> meeting(a, b, -100.0, 100.0).points }.map { abs(it.x) }.maxOrNull()
-            if (far != null && far > x1 * 0.9) { x1 = Math.ceil(far * 1.25); x0 = -x1 }
+        // Fit the view around what matters (crossings, turning points, where lines meet), so x^2 - 4 does not sit
+        // squashed at the bottom of a -10..10 view. Trig graphs keep two full turns either side.
+        if (xMin == null && xMax == null && !trig) {
+            val marks = ArrayList<Double>()
+            for (c in curves) when (c) {
+                is Vertical -> marks += c.x
+                is Fn -> marks += interesting(c.f, -10.0, 10.0)
+            }
+            marks += pairs(curves).flatMap { (a, b) -> meeting(a, b, -100.0, 100.0).points }.map { it.x }
+            if (marks.isNotEmpty()) {
+                var lo = marks.min() - 2; var hi = marks.max() + 2
+                // Keep the y axis in view when it is near, and never narrower than 8.
+                if (lo > 0 && lo < 4) lo = -1.0
+                if (hi < 0 && hi > -4) hi = 1.0
+                if (hi - lo < 8) { val c = (lo + hi) / 2; lo = c - 4; hi = c + 4 }
+                x0 = Math.floor(lo).coerceAtLeast(-100.0); x1 = Math.ceil(hi).coerceAtMost(100.0)
+            }
         }
         val verticals = curves.filterIsInstance<Vertical>()
         for (v in verticals) if (v.x !in x0..x1) { x0 = minOf(x0, v.x - 2); x1 = maxOf(x1, v.x + 2) }
@@ -224,6 +237,21 @@ object Equation {
             checks = base.checks + meets.mapIndexedNotNull { i, m ->
                 when { m.parallel -> Check("lines parallel", true, listOf(i.toString())); m.same -> Check("same line", true, listOf(i.toString())); else -> null }
             })
+    }
+
+    /** Where a curve crosses the x axis or turns, between [a] and [b]. */
+    private fun interesting(f: (Double) -> Double, a: Double, b: Double): List<Double> {
+        val n = 800
+        val xs = DoubleArray(n) { a + (b - a) * it / (n - 1) }
+        val ys = DoubleArray(n) { runCatching { f(xs[it]) }.getOrDefault(Double.NaN) }
+        val out = ArrayList<Double>()
+        for (i in 1 until n - 1) {
+            val p = ys[i - 1]; val q = ys[i]; val r = ys[i + 1]
+            if (!p.isFinite() || !q.isFinite() || !r.isFinite()) continue
+            if (p * q < 0 || q == 0.0) out += xs[i]                       // crosses the x axis
+            if ((q - p) * (r - q) < 0) out += xs[i]                        // turns
+        }
+        return out
     }
 
     private fun pairs(c: List<Curve>): List<Pair<Curve, Curve>> =
