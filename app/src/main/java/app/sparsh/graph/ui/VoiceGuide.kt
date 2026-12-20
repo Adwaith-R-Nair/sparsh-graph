@@ -59,3 +59,26 @@ object ScreenGuide {
         else -> null
     }
 }
+
+/** Sentences heard again and again, prepared in the natural voice so the voice never switches mid-use. */
+object CommonCues {
+    fun all(): List<Pair<String, String>> = buildList {
+        app.sparsh.graph.core.aim.AimRules.Cue.entries.forEach { add(app.sparsh.graph.core.aim.AimRules.words(it)) }
+        listOf(
+            "बाएँ।" to "Left.", "दाएँ।" to "Right.", "ऊपर।" to "Up.", "नीचे।" to "Down.",
+            "सीधे सामने। आगे बढ़िए।" to "Straight ahead. Move forward.", "बहुत पास है, हाथ बढ़ाइए।" to "It's right in front of you. Reach out.",
+            "खो गया। धीरे वापस घुमाइए।" to "Lost it. Turn back slowly.", "धीरे-धीरे फ़ोन घुमाइए।" to "Turn slowly. Still looking.",
+            "ग्राफ़ बंद हो गया।" to "Graph closed.", "बाहर जाने के लिए एक बार और पीछे जाइए।" to "Go back once more to leave.",
+            "आवाज़ गाइड बंद।" to "Voice guide off.", "होम।" to "Home.", "रोका।" to "Paused.", "फ़ोटो ली गई।" to "Got it.",
+            "वापस" to "Back", "सेटिंग्स" to "Settings",
+            "ग्राफ़ या चित्र की फ़ोटो लीजिए. फिर एक उँगली से महसूस कीजिए" to "Photograph a graph or diagram. Then feel it with one finger",
+            "तस्वीर खोलिए. फ़ोन में रखी फ़ोटो" to "Open a picture. A photo on this phone",
+            "पन्ना पढ़िए. लिखा हुआ, लेबल, दवाएँ" to "Read a page. Text, labels, medicines",
+            "अभ्यास. समीकरण, ग्राफ़, चित्र" to "Practice. Equations, graphs, diagrams",
+            "छूकर सीखिए. दो मिनट का पाठ" to "Learn to trace. A two-minute lesson",
+            "आसपास बताइए. सामने क्या है, सुनिए" to "Describe around me. Hear what is in front",
+            "कुछ ढूँढिए. चार्जर, चाबी, चश्मा" to "Find something. Your charger, keys, glasses",
+            "स्पर्श कैसे काम करता है" to "How Sparsh works",
+        ).forEach { add(it) }
+    }
+}

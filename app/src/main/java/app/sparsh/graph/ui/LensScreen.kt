@@ -212,7 +212,7 @@ fun LensScreen(vm: SessionViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconTile(GlyphKind.BACK, "Back", tag = "lens_back") { vm.go(Screen.HOME) }
             Column {
-                Text("Lens", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.semantics { heading() })
+                Text(L("Read a page", "पन्ना पढ़िए"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.semantics { heading() })
                 Text(L("Hear a worksheet, notice, label or page.", "वर्कशीट, सूचना, लेबल या पन्ना सुनिए।"), fontSize = 14.sp, color = Dust)
             }
         }
@@ -243,8 +243,7 @@ fun LensScreen(vm: SessionViewModel) {
                     st.reading.warning?.let { w ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Warn).padding(14.dp)) {
                             Text("Warning", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = OnBright)
-                            Text(w.hi, fontSize = 18.sp, lineHeight = 25.sp, color = OnBright)
-                            Text(w.en, fontSize = 15.sp, lineHeight = 21.sp, color = OnBright)
+                            Text(if (phoneSpeaksHindi()) w.hi else w.en, fontSize = 18.sp, lineHeight = 25.sp, color = OnBright)
                         }
                     }
                     Column(
@@ -252,14 +251,12 @@ fun LensScreen(vm: SessionViewModel) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text((if (st.online) "" else "Read on the phone · ") + Lens.kindLabel(st.reading.kind), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = OnBright,
                             modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Chalk).padding(horizontal = 8.dp, vertical = 2.dp))
-                        if (st.reading.hi != st.reading.en) Text(st.reading.hi, fontSize = 19.sp, lineHeight = 27.sp, color = Chalk)
-                        Text(st.reading.en, fontSize = 16.sp, lineHeight = 23.sp, color = if (st.reading.hi != st.reading.en) Dust else Chalk)
+                        Text(if (phoneSpeaksHindi()) st.reading.hi else st.reading.en, fontSize = 19.sp, lineHeight = 27.sp, color = Chalk)
                     }
                     talk.forEach { (q, a) ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(12.dp)) {
                             Text("You: $q", fontSize = 15.sp, color = Sun)
-                            Text(a.hi, fontSize = 17.sp, lineHeight = 24.sp, color = Chalk)
-                            if (a.hi != a.en) Text(a.en, fontSize = 14.sp, lineHeight = 20.sp, color = Dust)
+                            Text(if (phoneSpeaksHindi()) a.hi else a.en, fontSize = 17.sp, lineHeight = 24.sp, color = Chalk)
                         }
                     }
                     if (thinking) Text("Thinking...", fontSize = 16.sp, color = Dust, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

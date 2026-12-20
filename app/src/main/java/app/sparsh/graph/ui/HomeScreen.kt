@@ -164,7 +164,7 @@ fun HomeScreen(vm: SessionViewModel) {
                 try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 catch (e: ActivityNotFoundException) { launching = false; vm.notice("No photo picker was found on this phone.") }
             }
-            BigAction(GlyphKind.EYE, "Read a page", "पन्ना पढ़िए", enabled = !busy, tag = "home_lens",
+            BigAction(GlyphKind.PAGE, "Read a page", "पन्ना पढ़िए", enabled = !busy, tag = "home_lens",
                 modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Text, labels, medicines", "लिखा हुआ, लेबल, दवाएँ")) { vm.go(Screen.LENS) }
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -175,16 +175,17 @@ fun HomeScreen(vm: SessionViewModel) {
         }
         // Point the phone and hear what is in front: a medicine strip, a sign, a room. Its own screen.
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigAction(GlyphKind.DESCRIBE, "Describe around me", "आसपास बताइए", enabled = !busy, tag = "home_live",
+            BigAction(GlyphKind.EYE, "Describe around me", "आसपास बताइए", enabled = !busy, tag = "home_live",
                 modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Hear what is in front", "सामने क्या है, सुनिए")) { vm.liveFind = false; vm.go(Screen.LIVE) }
-            BigAction(GlyphKind.GUIDE, "Find something", "कुछ ढूँढिए", enabled = !busy, tag = "home_find",
+            BigAction(GlyphKind.FIND, "Find something", "कुछ ढूँढिए", enabled = !busy, tag = "home_find",
                 modifier = Modifier.weight(1f).fillMaxHeight(), sub = L("Your charger, keys, glasses", "चार्जर, चाबी, चश्मा")) { vm.liveFind = true; vm.go(Screen.LIVE) }
         }
         // For anyone opening the app for the first time: what it is and how to use it, again.
         val howName = L("How Sparsh works", "स्पर्श कैसे काम करता है")
         Text(L("How Sparsh works", "स्पर्श कैसे काम करता है"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Chalk,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { VoiceGuide.tap("home_how", howName) { vm.replayWelcome() } }
-                .testTag("home_how").padding(vertical = 14.dp), textAlign = TextAlign.Center)
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(if (VoiceGuide.armed == "home_how") 4.dp else 2.dp, if (VoiceGuide.armed == "home_how") Sun else Line, RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button) { VoiceGuide.tap("home_how", howName) { vm.replayIntro() } }
+                .testTag("home_how").padding(vertical = 16.dp), textAlign = TextAlign.Center)
         // A graph left by mistake, perhaps with numbers a teacher has confirmed, must not need a new photo.
         if (openGraph != null && !busy) BigAction(
             GlyphKind.PLAY, "Back to the last graph", "पिछले ग्राफ़ पर वापस", tag = "home_last_graph",
@@ -275,6 +276,7 @@ fun PracticeScreen(vm: SessionViewModel) {
                         val d = runCatching { app.sparsh.graph.diagram.Diagrams.loadSample(context, name) }.getOrNull() ?: return@launch
                         vm.log("diagram", "opened: ${d.title}", "${d.parts.size} parts")
                         vm.diagram.value = d
+                        vm.cameFrom = Screen.PRACTICE
                         vm.go(Screen.DIAGRAM)
                     }
                 }) { DiagramThumb(name) }

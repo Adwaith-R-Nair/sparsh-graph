@@ -57,7 +57,7 @@ fun WelcomeScreen(vm: SessionViewModel) {
     val context = LocalContext.current
     val vib = remember { context.getSystemService(Vibrator::class.java) }
     val speech = AppGraph.speech
-    var step by remember { mutableStateOf(0) }
+    var step by remember { mutableStateOf(vm.welcomeStep) }
 
     LaunchedEffect(step) {
         when (step) {
@@ -101,10 +101,13 @@ fun WelcomeScreen(vm: SessionViewModel) {
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (step) {
             0 -> {
+                Text("Sparsh · स्पर्श", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.clearAndSetSemantics { })
+                Text("Feel graphs and diagrams by touch · ग्राफ़ और चित्र छूकर समझिए", fontSize = 15.sp, color = Dust, modifier = Modifier.clearAndSetSemantics { })
                 big("हिन्दी", "welcome_hindi", Modifier.fillMaxWidth().weight(1f)) { speech.preferEnglish = false; step = 1 }
                 big("English", "welcome_english", Modifier.fillMaxWidth().weight(1f)) { speech.preferEnglish = true; step = 1 }
             }
             1 -> {
+                Text(L("Who will use this phone?", "यह फ़ोन कौन इस्तेमाल करेगा?"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Chalk, modifier = Modifier.clearAndSetSemantics { })
                 big(L("I am blind or have low vision", "मैं देख नहीं सकता या कम देखता हूँ"), "welcome_blind", Modifier.fillMaxWidth().weight(1f),
                     L("Buttons speak their name first. Tap again to use.", "बटन पहले नाम बताते हैं, दोबारा छूकर चलाइए।")) {
                     speech.stop(); vm.setTapToHear(true); step = 2

@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class CloudVoice(context: Context, private val fallback: (String) -> Unit, private val onIdle: () -> Unit) {
 
-    private data class Job(val text: String, val gen: Int)
+    private data class Job(val text: String, val gen: Int, val playIt: Boolean = true)
 
     private val queue = LinkedBlockingQueue<Job>()
     private val gen = AtomicInteger(0)
@@ -50,6 +50,22 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
         if (flush) stop()
         busy = true
         queue.put(Job(text, gen.get()))
+    }
+
+    /** True when [text] has been heard before and plays instantly from the phone. */
+    fun cached(text: String): Boolean = File(cacheDir, key(text) + ".pcm").exists()
+
+    /**
+     * Prepares short, often-heard cues ("Left.", "Hold still.") in the natural voice ahead of time, on a separate
+     * thread and without playing them, so they never have to fall back to the phone's voice: one voice throughout.
+     */
+    fun prepare(texts: List<String>) {
+        Thread({
+            for (t in texts) {
+                if (cached(t)) continue
+                runCatching { stream(Job(t, -1, playIt = false), File(cacheDir, key(t) + ".pcm")) }
+            }
+        }, "sparsh-voice-prepare").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
 
     fun stop() {
@@ -131,7 +147,7 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
             if (c.responseCode !in 200..299) { c.errorStream?.close(); throw IllegalStateException("voice ${c.responseCode}") }
             c.inputStream.bufferedReader(Charsets.UTF_8).use { r ->
                 while (true) {
-                    if (job.gen != gen.get()) return
+                    if (job.playIt && job.gen != gen.get()) return
                     if (!started && System.currentTimeMillis() - t0 > FIRST_SOUND_MS) throw IllegalStateException("voice slow")
                     if (System.currentTimeMillis() - t0 > 25_000) break
                     val line = r.readLine() ?: break
@@ -142,7 +158,8 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
                     a.optString("transcript").takeIf { it.isNotEmpty() }?.let { heard.append(it) }
                     a.optString("data").takeIf { it.isNotEmpty() }?.let { held += Base64.decode(it, Base64.DEFAULT) }
                     if (!ScriptGuard.onScript(job.text, heard.toString())) throw IllegalStateException("voice off script: $heard")
-                    if (!started && ScriptGuard.canJudge(job.text, heard.toString())) { started = true; firstAt = System.currentTimeMillis(); t = newTrack(); track = t }
+                    if (!started && ScriptGuard.canJudge(job.text, heard.toString())) { started = true; firstAt = System.currentTimeMillis(); if (job.playIt) { t = newTrack(); track = t } }
+                    if (!job.playIt) { for (b in held) { all.write(b); frames += b.size / 2 }; held.clear(); continue }
                     val tr = t
                     if (started && tr != null && held.isNotEmpty()) {
                         for (b in held) { tr.write(b, 0, b.size); all.write(b); frames += b.size / 2 }
@@ -151,6 +168,10 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
                     // The voice has said the whole sentence; some streams stay open a while after that.
                     if (started && heard.length >= job.text.length * 0.97 && held.isEmpty()) { /* keep reading audio until DONE */ }
                 }
+            }
+            if (!job.playIt) {
+                if (frames > 0 && ScriptGuard.onScript(job.text, heard.toString())) cache.writeBytes(all.toByteArray())
+                return
             }
             val tr = t ?: newTrack().also { t = it; track = it }
             for (b in held) { tr.write(b, 0, b.size); all.write(b); frames += b.size / 2 }
@@ -165,7 +186,7 @@ class CloudVoice(context: Context, private val fallback: (String) -> Unit, priva
             t?.let { tr -> runCatching { tr.stop(); tr.release() }; writtenFrames.remove(tr); if (track === tr) track = null }
         }
         // Nothing (or not all) was heard and this sentence is still wanted: the phone's own voice says it.
-        if (!ok && !started && job.gen == gen.get()) fallback(job.text)
+        if (job.playIt && !ok && !started && job.gen == gen.get()) fallback(job.text)
     }
 
     companion object {

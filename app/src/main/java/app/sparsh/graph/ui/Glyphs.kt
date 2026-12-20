@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** The few icons the app needs, drawn with plain strokes so no icon library is added to the APK. */
-enum class GlyphKind { DIAGRAM, EYE, CAMERA, PHOTO, LEARN, MIC, STOP, GUIDE, DESCRIBE, MORE, BACK, CHEVRON, SETTINGS, TEACHER, PLAY }
+enum class GlyphKind { DIAGRAM, EYE, CAMERA, PHOTO, LEARN, MIC, STOP, GUIDE, DESCRIBE, MORE, BACK, CHEVRON, SETTINGS, TEACHER, PLAY, FIND, PAGE }
 
 /** One icon. Decorative: screen readers hear the button's name instead. */
 @Composable
@@ -46,6 +46,8 @@ fun Glyph(kind: GlyphKind, color: Color, size: Dp = 24.dp, modifier: Modifier = 
                 line(p(0.06f, 0.5f), p(0.2f, 0.34f), p(0.35f, 0.25f), p(0.5f, 0.22f), p(0.65f, 0.25f), p(0.8f, 0.34f), p(0.94f, 0.5f), p(0.8f, 0.66f), p(0.65f, 0.75f), p(0.5f, 0.78f), p(0.35f, 0.75f), p(0.2f, 0.66f), p(0.06f, 0.5f))
                 drawCircle(color, w * 0.13f, p(0.5f, 0.5f), style = st)
             }
+            GlyphKind.FIND -> { drawCircle(color, w * 0.24f, p(0.42f, 0.42f), style = st); line(p(0.6f, 0.6f), p(0.88f, 0.88f)) }
+            GlyphKind.PAGE -> { box(0.2f, 0.1f, 0.6f, 0.8f, 0.06f); line(p(0.32f, 0.32f), p(0.68f, 0.32f)); line(p(0.32f, 0.5f), p(0.68f, 0.5f)); line(p(0.32f, 0.68f), p(0.56f, 0.68f)) }
             GlyphKind.CAMERA -> { box(0.1f, 0.3f, 0.8f, 0.55f, 0.1f); line(p(0.35f, 0.3f), p(0.42f, 0.18f), p(0.58f, 0.18f), p(0.65f, 0.3f)); drawCircle(color, w * 0.15f, p(0.5f, 0.57f), style = st) }
             GlyphKind.PHOTO -> { box(0.12f, 0.18f, 0.76f, 0.64f, 0.08f); line(p(0.2f, 0.72f), p(0.4f, 0.48f), p(0.55f, 0.64f), p(0.65f, 0.54f), p(0.8f, 0.72f)); drawCircle(color, w * 0.06f, p(0.66f, 0.34f)) }
             GlyphKind.LEARN -> { line(p(0.08f, 0.72f), p(0.3f, 0.4f), p(0.5f, 0.62f), p(0.72f, 0.28f), p(0.92f, 0.5f)); drawCircle(color, w * 0.12f, p(0.72f, 0.28f), style = st) }

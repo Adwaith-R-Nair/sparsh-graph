@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
         // Sparsh's own voice guide: for a blind user, unless TalkBack is running (it then does the same job).
         app.sparsh.graph.ui.VoiceGuide.isOn = { vm.tapToHear.value && !AppGraph.speech.screenReaderOn }
         var homeToldFully = false
+        // Prepare the often-heard cues in the natural voice in the background, once the screen is up.
+        window.decorView.postDelayed({ AppGraph.speech.prepareCues(app.sparsh.graph.ui.CommonCues.all()) }, 4000)
         setContent {
             SparshTheme {
                 val screen by vm.screen.collectAsStateWithLifecycle()

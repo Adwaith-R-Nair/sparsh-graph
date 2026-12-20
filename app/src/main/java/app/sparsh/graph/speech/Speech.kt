@@ -70,6 +70,13 @@ class TtsSpeechOut(context: Context) : SpeechOut {
     private val _voice = MutableStateFlow(settings.getInt(KEY_VOICE, 0))
     /** Which natural voice speaks (0 to [VOICES] - 1). Google's Indian voices, not the phone's plain default. */
     val voice: StateFlow<Int> = _voice
+    /** Prepares often-heard sentences ([hi] to [en]) in the natural voice, in the language in use, when online. */
+    fun prepareCues(cues: List<Pair<String, String>>) {
+        if (!_studio.value || !cloud.configured || !app.sparsh.graph.ai.Brains.online() || screenReaderOn) return
+        cloud.voice = CloudVoice.VOICES[_voice.value.coerceIn(0, CloudVoice.VOICES.size - 1)]
+        cloud.prepare(cues.map { (h, e) -> if (speaksHindi && h.isNotBlank()) h else e }.distinct())
+    }
+
     fun setVoice(i: Int) { _voice.value = i; settings.edit().putInt(KEY_VOICE, i).apply(); if (ready) chooseVoices() }
 
     private val _studio = MutableStateFlow(settings.getBoolean(KEY_STUDIO, true))
@@ -172,7 +179,7 @@ class TtsSpeechOut(context: Context) : SpeechOut {
         val natural = _studio.value && cloud.configured && app.sparsh.graph.ai.Brains.online()
         android.util.Log.i("SparshVoice", "route: natural=$natural (setting ${_studio.value}, configured ${cloud.configured}, online ${app.sparsh.graph.ai.Brains.online()}) len=${text.length}")
         // Whole sentences in the natural voice; a one-word cue ("Left.") stays on the phone's voice, which is instant.
-        if (natural && (text.length >= 14 || (cloud.busy && !interrupt))) {
+        if (natural && (text.length >= 14 || cloud.cached(text) || (cloud.busy && !interrupt))) {
             if (interrupt) tts.stop()
             cloud.voice = CloudVoice.VOICES[_voice.value.coerceIn(0, CloudVoice.VOICES.size - 1)]
             cloud.rate = _rate.value

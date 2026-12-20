@@ -157,6 +157,7 @@ fun TwoLineButton(
         shape = RoundedCornerShape(16.dp),
         border = when {
             ring -> BorderStroke(4.dp, Sun)
+            strong && !enabled -> BorderStroke(2.dp, LineQuiet)
             strong -> null
             danger -> BorderStroke(3.dp, Line)
             else -> BorderStroke(2.dp, if (enabled) Line else LineQuiet)

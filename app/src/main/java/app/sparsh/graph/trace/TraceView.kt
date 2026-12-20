@@ -48,6 +48,9 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
 
     private val plot = FloatArray(4)   // left, top, width, height
     private val curvePath = Path()
+    // A second (or third) equation drawn on the same graph: dashed, so two lines can be told apart at a glance.
+    private val otherPath = Path()
+    private val otherPaint by lazy { linePaint(COLOR_CURVE, 6f).apply { pathEffect = android.graphics.DashPathEffect(floatArrayOf(22f * dp, 12f * dp), 0f) } }
     private val strokePath = Path()
     private val dp = resources.displayMetrics.density
 
@@ -130,6 +133,7 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
         val w = width
         val h = height
         curvePath.rewind()
+        otherPath.rewind()
         prepared = null
         if (w > 0 && h > 0) {
             val dm = resources.displayMetrics
@@ -138,8 +142,16 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
             if (sc != null) {
                 val p = PreparedScene.build(sc, w, h, dm.xdpi, dm.ydpi, dm.densityDpi, dm.density, config)
                 prepared = p
+                val names = sc.curves.mapNotNull { it.label?.text }.distinct()
+                var pathNo = -1
+                var target = curvePath
                 for (i in p.vx.indices) {
-                    if (p.startsPath[i]) curvePath.moveTo(p.vx[i], p.vy[i]) else curvePath.lineTo(p.vx[i], p.vy[i])
+                    if (p.startsPath[i]) {
+                        pathNo++
+                        val name = sc.curves.getOrNull(pathNo)?.label?.text
+                        target = if (names.size > 1 && name != null && name != names[0]) otherPath else curvePath
+                        target.moveTo(p.vx[i], p.vy[i])
+                    } else target.lineTo(p.vx[i], p.vy[i])
                 }
             }
         }
@@ -186,6 +198,7 @@ class TraceView(context: Context, config: TraceConfig = TraceConfig()) : View(co
         val p = prepared
         if (showCurve && p != null) {
             canvas.drawPath(curvePath, curvePaint)
+            canvas.drawPath(otherPath, otherPaint)
             for (i in p.lmX.indices) canvas.drawCircle(p.lmX[i], p.lmY[i], 7f * dp, landmarkPaint)
         }
 

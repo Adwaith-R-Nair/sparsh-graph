@@ -16,5 +16,5 @@ object ScreenPhrases {
     val firstPage = Said("पहला पन्ना।", "First page.")
     val surface = Said("ग्राफ़ की सतह। रेखा महसूस करने के लिए एक उँगली धीरे चलाइए।", "Graph surface. Slide one finger slowly to feel the line.")
     val teacherMenuOpen = Said("शिक्षक मेन्यू खुला है।", "The teacher menu is open.")
-    val graphClosed = Said("ग्राफ़ बंद हो गया है। फ़ोन अपने शिक्षक को दीजिए।", "The graph has closed. Please give the phone to your teacher.")
+    val graphClosed = Said("ग्राफ़ बंद हो गया।", "Graph closed.")
 }
