@@ -1,12 +1,12 @@
 # Risk register
 
-*Status: draft v0.2. The register in section 2 was written before the build. Section 1a, added on 19 December 2026, revises it against the 0.1.0 prototype.*
+*Status: draft v0.3. The register in section 2 was written before the build. Section 1a, first written for 0.1.0, was updated on 20 December 2026 for the round two app.*
 
 ## 1. Purpose and how to read this
 
 This register lists what could stop Sparsh Graph from working, from being useful to blind students, or from being shown well at the finale. It extends the short risk table in the [PRD](02-prd.md) and draws on the open items in the [high-level design](03-high-level-design.md) and [low-level design](04-low-level-design.md).
 
-When the register in section 2 was written, nothing had been built. Its likelihood and impact ratings are the team's estimates before the build, not measurements. A first prototype now exists and passes its tests on a laptop, but it has not run on a phone, so almost every rating is still an estimate. Section 1a records what the build changed.
+When the register in section 2 was written, nothing had been built. Its ratings are estimates before the build, not measurements. The app now runs on a phone (the round two app (20 December 2026, checked against the code). It runs on a OnePlus CPH2447 and passes 321 unit tests and 42 instrumented tests; what it does is in the [README](../README.md) and the [prototype architecture](15-prototype-architecture.md)); section 1a records what the build changed.
 
 **Scales**
 
@@ -33,17 +33,17 @@ When the register in section 2 was written, nothing had been built. Its likeliho
 | R03 | The two refusal rules are built and tested. One gap is known: a second curve that is clearly shorter than the first is dropped without a message. The trace screen draws the extracted curve, but not on top of the photo, so a sighted check on the phone means comparing the two by eye. The laptop tests do write overlay pictures |
 | R04 | The mitigation is different and stricter. No axis value is spoken until a teacher confirms both axes ([ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md)). The remaining risk is a teacher typing or accepting a wrong value (R39) |
 | R05 | Does not apply as written, because there is one reader and it never unlocks numbers. The effect the risk described is now certain by design: numbers are spoken only when a teacher is present |
-| R06, R07, R08 | Do not apply to version 0.1.0. It has no vision-language model, uses no NPU or GPU path, and loads no large model. They return if such a model is added |
+| R06, R07, R08 | Changed. There is no vision-language model for axis numbers. The language model is Gemini Nano through ML Kit GenAI where the phone has it (not on the test phone), otherwise a cloud model; the app never waits on a model to trace. R41 and R42 below cover the cloud side |
 | R09 | A low-latency audio stream on its own thread is built. The delay has not been measured or felt on a phone |
 | R10 | The capability check and the pulse-rate fallback are built. A strength setting is not. Not felt on a phone |
 | R11 | Four vibration bands, pitch, pan and a spoken rescue word are built. There are no guide pulses. Nobody has tried to follow a line with eyes closed yet |
 | R13 | The custom trace view is built and takes TalkBack's hover events as tracing. Not checked on a phone |
-| R14 | Does not apply. There is no speech recognition. Questions are buttons ([ADR 0011](adr/0011-buttons-instead-of-voice-input.md)). Its place is taken by R36 |
+| R14 | Applies again in a new form: speech recognition is the phone's own recogniser ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)). Hindi needs the language pack; without it the app opens the Google voice window or asks to download the pack. The buttons remain for every question |
 | R15 | Answers and landmark cues come from the same list of landmarks, and unit tests cover the answers. There is no phrasing model, so the numeral check is not needed |
-| R16 | No session has been held with the app, because the app has not run on a phone. Whether outreach has started cannot be told from the repository |
-| R21 | There is no spoken framing guidance, because the phone's own camera app takes the photo ([ADR 0010](adr/0010-system-camera-app-for-capture.md)). A poor photo is caught only afterwards |
-| R24 | The "fixed question menu as a fallback for voice" is now the only way to ask |
-| R27 | The shared format is agreed in code (`Scene`). The early warning sign has occurred: there was no end-to-end run on a phone by the end of day 2, and there is still none |
+| R16 | No session with blind users has been held. Outreach emails to six organisations are drafted and logged as "to send" in [the enquiry log](business/outreach/enquiry-log.csv) |
+| R21 | Mitigated: Sparsh's camera speaks aiming words and takes the photo itself ([ADR 0015](adr/0015-sparsh-camera-with-spoken-aiming.md)). How well the rules suit real paper and light is untested |
+| R24 | The question buttons stay as the fallback for voice |
+| R27 | Closed: the app runs end to end on a phone |
 | R30 | Not done, as far as the repository shows. No list of component licences exists, and the repository itself has no licence yet |
 | R31 | Reworded. See the row in section 2 |
 
@@ -57,7 +57,9 @@ When the register in section 2 was written, nothing had been built. Its likeliho
 | R37 | A photo taken at an angle gives a stretched or squeezed curve, and the app presents it without a warning, because only rotation is corrected | Technical | Medium | High | Ask for a square-on photo (the home screen says so). Try angled photos on a phone and record the result. Perspective correction stays planned | An angled photo of a known curve is read, and the peak is in the wrong place | Vision lead |
 | R38 | Removing the INTERNET permission makes ML Kit text recognition fail or crash on a phone ([ADR 0009](adr/0009-no-internet-permission-in-the-apk.md)) | Technical | Low | Medium | Checked in the library's code that the failed upload is caught. Check it on the first phone. The teacher can always type the values by hand | The app closes, or nothing is proposed, when "Teacher: numbers" is opened | Vision lead |
 | R39 | A teacher confirms a wrong axis value, and the app then speaks wrong numbers as confirmed | User | Medium | High | The numbers screen shows the plot box and the ticks that were read, over the photo. The fields say which edge each value belongs to | A teacher in a trial confirms values without looking at the photo | App lead |
-| R40 | The phone has no offline Hindi voice, so the app speaks English, or the Hindi sentences are wrong or unnatural | User | Medium | Medium | Diagnostics shows whether a Hindi voice was found. Install one in the phone's text to speech settings. A native Hindi speaker reads every sentence before any session | Diagnostics shows "No offline Hindi voice: speaking English" | App lead |
+| R40 | The phone has no offline Hindi voice, so the app speaks English, or the Hindi sentences are wrong or unnatural | User | Medium | Medium | Diagnostics shows whether a Hindi voice was found. Install one in the phone's text to speech settings. With the online AI on, the natural voice can speak Hindi. A native Hindi speaker reads every sentence before any session | Diagnostics shows "No offline Hindi voice: speaking English" | App lead |
+| R41 | The online AI says something wrong or harmful: a number not in the graph, advice to take a medicine, a dangerous press in another app, or the natural voice answering a sentence instead of reading it | Technical | Medium | High | Answers are checked before use: allowed actions only, numbers only from the app's facts ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)); the assistant refuses pay, send money, PIN and delete; the expiry rule overrules the AI; medicine answers say a doctor or pharmacist should confirm; the natural voice is stopped if it drifts from its script ([ADR 0014](adr/0014-natural-voice-checked-against-its-script.md)) | "How the AI decided" in Settings shows refusals | App lead |
+| R42 | The cloud AI is unavailable or unsafe to rely on: no network in class, a leaked or exhausted API key, photos of minors sent to a service | Technical | Medium | Medium | The core works offline and every AI feature says why when it cannot run; the key lives only in the git-ignored `local.properties` and should have a spending limit; graph photos never leave the phone; the assistant's use of the online AI is off until a user or parent agrees; the online AI can be switched off in Settings | AI requests failing in "How the AI decided" | App lead |
 
 ## 2. Register
 

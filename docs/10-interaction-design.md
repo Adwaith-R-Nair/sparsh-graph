@@ -1,6 +1,6 @@
 # Interaction design: the non-visual language
 
-*Status: draft v0.2. Sections 1 to 9 are the design as planned before the build. Section 1a, added on 19 December 2026, says which parts the 0.1.0 prototype has. Nothing has been tried on a phone or with a blind tester.*
+*Status: draft v0.3. Sections 1 to 9 are the design as planned before the build. Section 1a, first written for 0.1.0, was amended on 20 December 2026 for the round two app. The cues have been tried by the team on a phone, not with a blind tester.*
 
 This document describes how a student is meant to use Sparsh Graph without sight: what each vibration and sound means, which gestures do what, which modes exist, and what the app says. Nothing here is tested, and only part of it is built (section 1a). Every duration, frequency and threshold is a starting value to be tuned with blind testers. Items marked "LLD" come from the [low-level design](04-low-level-design.md). Items marked "proposed" are new in this document and are open to change.
 
@@ -14,7 +14,7 @@ This document describes how a student is meant to use Sparsh Graph without sight
 
 ## 1a. In the prototype
 
-The 0.1.0 prototype has a smaller language than the one planned below. This section was written from the code. The files are `app/src/main/java/app/sparsh/graph/ui/TraceScreen.kt`, `trace/TraceView.kt`, `trace/TraceEngine.kt`, `core/trace/TraceMapper.kt`, `core/guide/GuideEngine.kt` and `core/qa/Phrases.kt`. The numbers are starting values. None has been tuned on a phone.
+The 0.1.0 prototype had a smaller language than the one planned below, and the paragraphs after this one describe it as written then. Round two added, from the code: two pulses and a spoken point where two lines meet ("The lines meet here: 3, 2") and "Line 1" / "Line 2" when the finger moves to another line; the camera's aiming words ("Left", "Right", "Up", "Down", "Closer", "Back a little", "Hold still", "Too dark") with a pulse that quickens as the aim improves, spoken only when the advice changes and holds for 0.7 s; the finder's words ("Found the charger, on your left", "Left", "Right", "Straight ahead", "It's right in front of you. Reach out.", "Lost it. Turn back slowly.") with quickening pulses; the voice guide (first tap names a button, second uses it, each screen announces itself); volume-up twice to repeat and hold volume-down to stop; and short earcons while the AI is thinking. The files are `app/src/main/java/app/sparsh/graph/ui/TraceScreen.kt`, `trace/TraceView.kt`, `trace/TraceEngine.kt`, `core/trace/TraceMapper.kt`, `core/guide/GuideEngine.kt`, `core/qa/Phrases.kt`, `core/aim/` and `ui/VoiceGuide.kt`. The numbers are starting values, not tuned with blind users.
 
 ### The rules of section 1
 

@@ -78,7 +78,7 @@ Exploring graphs by touch and sound is established. Research groups have rendere
 
 ## Comparison matrix
 
-Values are our reading of the sources above, not test results. "unknown" means we did not find a statement either way. The Sparsh Graph row describes design targets. A first prototype exists (version 0.1.0), but it has not run on a phone or been tried by a user, so no cell in that row is a measurement.
+Values are our reading of the sources above, not test results. "unknown" means we did not find a statement either way. The Sparsh row describes the round two app where it is built and measured, and design targets otherwise.
 
 | Approach | Works on a live hand-drawn graph | Time to ready | Needs special hardware | Works offline | Conveys shape by touch | Student explores independently |
 |---|---|---|---|---|---|---|
@@ -93,7 +93,7 @@ Values are our reading of the sources above, not test results. "unknown" means w
 | Vital Quick Sketch | yes (teacher photographs the board, then traces it by hand) | unknown | no | unknown | partly | partly (needs teacher authoring first) |
 | Equation-entry touch apps (AudioFunctions, GraficiAccessibili, EquiLearn) | no | seconds, once the equation is typed | no | unknown | partly for apps with haptics; no for audio-only | yes |
 | Chart image to data or tactile file (ChartOCR, WebPlotDigitizer, Chart4Blind, ChartFormer) | unknown (sources show printed or rendered charts) | about 4 minutes with a sighted operator for Chart4Blind; unknown for others | no for the software; yes for tactile output | unknown | no on its own | no (sighted operator or developer needed) |
-| Sparsh Graph (design target. A prototype is built, not yet run on a phone or tested with users) | yes (target) | about 20 seconds (target, not measured) | no | yes (target) | partly (vibration, not raised lines) | yes (target, after someone takes the photo) |
+| Sparsh (round two app; built and run on a phone, not yet tested with users) | yes | 493 ms for a bundled test drawing on the test phone; real photos not timed | no | core yes; AI features need a network or Gemini Nano | partly (vibration, not raised lines) | yes (the camera speaks aiming words; first launch and voice guide built for use without sight) |
 
 ## What is not new
 
@@ -119,13 +119,8 @@ Worded as what we did not find, after the searches listed below. These are not p
 
 The honest one-line version: the interaction is borrowed; the contribution is the automatic, offline, classroom-speed capture step and the local-language question layer.
 
-**In the prototype.** The five points above describe the full design. The 0.1.0 prototype supports only part of them, and a pitch that shows the prototype must say so:
+**In the app today (20 December 2026).** Photo of a hand-drawn curve to a touch and sound trace with no sighted authoring: built, scored on computer-made drawings only; Sparsh's camera speaks aiming words, so a blind user can take the photo. The whole path on the device with no network: holds for the core; spoken-question understanding, live description and finding use an online AI (or Gemini Nano). Spoken questions in Hindi: built. The 20 second target: 493 ms measured for a bundled test drawing. A cross-checked axis reading: not built as two readers; the check is a teacher's confirmation.
 
-- Photo of a hand-drawn curve to a touch and sound trace on the same phone, with no sighted tracing: built, and tested on computer-made drawings only. A sighted person still takes the photo.
-- The whole path on the device with no network: holds for what is built, and the APK has no INTERNET permission. But "speech in" is not built, and axis reading is by a small text recogniser, not a vision-language model.
-- Spoken questions in Hindi: not built. Questions are buttons with Hindi labels, and answers are spoken in Hindi when the phone has an offline Hindi voice.
-- The 20 second target: not measured.
-- A cross-checked axis reading: not built as a cross-check between two readers. The check is a teacher's confirmation.
 
 ## Claims to avoid
 
@@ -138,7 +133,7 @@ The honest one-line version: the interaction is borrowed; the contribution is th
 - "20 seconds" as a result. It is a design target until measured.
 - "Tested with blind students" or any efficacy claim, until testing has happened.
 - "Works on any graph." Scope is single-curve graphs.
-- With the 0.1.0 prototype: "uses a vision-language model", "understands spoken questions", "two readers verify the numbers" or "runs on the NPU". None of these is in the build.
+- With the round two app: "a vision-language model reads the axis numbers", "two readers verify the numbers", "fully offline" or "runs on the NPU" (only where the phone has Gemini Nano). None of these is true of the app today.
 - Any accuracy figure for the prototype that does not say it was measured on computer-made drawings on a laptop.
 - "AI description tools cannot handle graphs." We did not test them. Say that they give a description, not touch access, and that they generally need a network.
 - "No competitors in India." We did not find any, from a single search. That is not the same thing.

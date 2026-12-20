@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. The decision is in the 0.1.0 prototype build. It has not been checked on a phone.
+Superseded by [ADR 0015](0015-sparsh-camera-with-spoken-aiming.md) on 19 December 2026. Was accepted for the 0.1.0 build. The phone's camera app is still used on a phone with no camera.
 
 ## Context
 

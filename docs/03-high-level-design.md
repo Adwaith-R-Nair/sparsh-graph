@@ -1,6 +1,6 @@
 # High-level design (HLD)
 
-*Status: draft v0.2. Sections 1 to 10 are the design plan from Round 1. The section "In the prototype", added on 19 December 2026, says which parts exist as code in version 0.1.0. Nothing has been run on a phone yet.*
+*Status: draft v0.3. Sections 1 to 10 are the design plan from round one. The section "In the prototype", updated on 20 December 2026 and checked against the code, says what exists in the round two app.*
 
 ## In the prototype
 
@@ -12,16 +12,16 @@ A first prototype exists. The code map, with real file paths, is the [prototype 
 |---|---|
 | 1. The shape is never generated | Holds. OpenCV and plain Kotlin extract the curve. No model is involved |
 | 2. Numbers are verified or not spoken | Holds, in a stricter form. There is one reader, not two, so the only route is a teacher's confirmation of both axes. See [ADR 0008](adr/0008-numbers-only-after-teacher-confirmation.md) |
-| 3. Offline by construction | Holds, and is enforced: the APK has no INTERNET permission. See [ADR 0009](adr/0009-no-internet-permission-in-the-apk.md) |
-| 4. Heavy work is brief | Holds trivially. Extraction runs once per photo, and the app loads no large model |
-| 5. Sight is optional at every step | Not yet. A sighted person takes the photo, and the teacher screens are for a sighted person. Use with TalkBack has not been checked on a phone |
+| 3. Offline by construction | Relaxed: the core runs offline; an online AI (or Gemini Nano on the phone) adds spoken-question understanding, photo reading, live description, finding and a natural voice, each checked by the app. See [ADR 0005](adr/0005-offline-only-no-cloud.md), [ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md), [ADR 0014](adr/0014-natural-voice-checked-against-its-script.md) |
+| 4. Heavy work is brief | Holds. Extraction runs once per photo; the camera screens analyse a few small frames a second |
+| 5. Sight is optional at every step | Mostly: the camera speaks aiming words, the voice guide works on every screen, first launch asks who uses the phone. The teacher screens for confirming numbers are for a sighted person. TalkBack not yet checked on a phone |
 
 **Components (sections 3 and 4).**
 
 | Component | Planned technology | In the prototype |
 |---|---|---|
-| Camera capture | CameraX with framing guidance | Not built. The phone's own camera app takes the photo. See [ADR 0010](adr/0010-system-camera-app-for-capture.md) |
-| Gallery import | | Built, with the system photo picker. Four computer-made test drawings are bundled as well |
+| Camera capture | CameraX with framing guidance | Built with CameraX 1.7: spoken aiming, automatic capture ([ADR 0015](adr/0015-sparsh-camera-with-spoken-aiming.md)) |
+| Gallery import | | Built: the system photo picker, "Share to Sparsh", four bundled test drawings |
 | Preprocess | OpenCV: perspective, lighting, binarise | Built, without perspective correction. Lighting is flattened, chalk on a dark board is inverted, and a page turned by 0.5 to 15 degrees is rotated upright |
 | Axis and plot-area detection | OpenCV | Built. A teacher can also mark the axes with three taps |
 | Curve extraction | OpenCV and Kotlin | Built. Lines are removed with a row and column eraser. See [ADR 0012](adr/0012-row-and-column-line-eraser.md) |
@@ -32,18 +32,18 @@ A first prototype exists. The code map, with real file paths, is the [prototype 
 | Haptic renderer | Vibrator, VibrationEffect | Built: four strength bands, or four pulse rates on a motor without amplitude control |
 | Audio renderer | AudioTrack or Oboe | Built with AudioTrack in low-latency mode on its own thread |
 | Guide mode | Pulses | Built as spoken one-word directions, with no pulses |
-| Speech recognition | sherpa-onnx with IndicConformer | Not built. Questions are asked with buttons. See [ADR 0011](adr/0011-buttons-instead-of-voice-input.md) |
-| Question answering | Resolvers, plus a language model for phrasing | Built with resolvers and fixed sentences. No language model |
-| Text to speech | Android TextToSpeech | Built. Hindi when an offline Hindi voice is installed on the phone, English otherwise |
+| Speech recognition | sherpa-onnx with IndicConformer | The phone's own speech recogniser, Hindi or English (offline only where the phone has the language pack) |
+| Question answering | Resolvers, plus a language model for phrasing | Resolvers compute every answer. A language model (Gemini Nano on the phone, else a cloud model) picks among them or explains from the app's facts, and the app checks the result ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)) |
+| Text to speech | Android TextToSpeech | Android TextToSpeech with Google's Indian voices; whole sentences in a natural AI voice when online, checked against its script ([ADR 0014](adr/0014-natural-voice-checked-against-its-script.md)) |
 | Local library | App-private storage | Not built |
 
-**Data flow (section 5).** Steps 1 to 4, 6 and 7 are as planned. Step 5 is different: tick reading does not run in parallel with extraction. It runs when a teacher opens the numbers screen, and the states are `VERIFIED` (a teacher confirmed both axes), `SHAPE_ONLY` and `RETAKE`. Step 8 uses buttons, not voice.
+**Data flow (section 5).** Steps 1 to 4, 6 and 7 are as planned. Step 5 is different: tick reading does not run in parallel with extraction. It runs when a teacher opens the numbers screen, and the states are `VERIFIED` (a teacher confirmed both axes, or the graph was drawn from an equation), `SHAPE_ONLY` and `RETAKE`. Step 8 is by buttons or by voice.
 
-**Performance budget (section 7).** No target in section 7 has been measured on a phone. The one measurement that exists is from a laptop: 66 to 221 ms per photo for the whole extraction, on computer-made drawings. The 12 second budget for tick reading by two readers no longer applies as written, because there is one reader and it runs only on request.
+**Performance budget (section 7).** Measured on a OnePlus CPH2447: photo to touchable graph 493 ms for the first bundled test drawing; image labelling 235 ms; text reading 165 ms; audio burst 4 ms. The 12 second budget for tick reading by two readers no longer applies, because there is one reader and it runs only on request.
 
-**Device mapping (section 9).** Unchanged and unchecked. The prototype has not run on any phone.
+**Device mapping (section 9).** Camera, touchscreen, vibration motor, stereo audio and microphone are all used. The NPU is used only where the phone runs Gemini Nano; the test phone does not.
 
-**Not in this plan but built:** a draw-back step with a similarity score, a diagnostics screen, and an on-screen line that shows a sighted helper what the app just said.
+**Not in this plan but built:** equations and two-line solutions, diagrams, quizzes and a progress report, draw it back, Read a page, Describe around me, Find something (with ML Kit object tracking), the phone assistant and Shield, the voice guide on every screen, a diagnostics screen, a phone check screen and a log of how the AI decided.
 
 ## 1. Design principles
 

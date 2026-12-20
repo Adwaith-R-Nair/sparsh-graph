@@ -6,6 +6,7 @@ object Flags {
     const val GUIDED_TRACE = true
     /** The on-screen line that shows what was spoken and why a number was refused. */
     const val SAY_AND_SHOW = true
-    /** Small text overlay with band, pitch and mode, for demo recordings. */
-    const val PRESENTER_CHIPS = true
+    /** Small text overlay with band, pitch and mode, for demo recordings. Off: to a first-time user it looks like a
+     *  debug readout. */
+    const val PRESENTER_CHIPS = false
 }

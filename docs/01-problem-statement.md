@@ -1,6 +1,6 @@
 # Problem statement
 
-*Status: written for Round 1 and still the statement of the problem. Figures marked "to be collected" are open questions, not findings. A first prototype of the app now exists (version 0.1.0, not yet run on a phone). What it does is in the [prototype architecture](15-prototype-architecture.md). Nothing in this document has been measured with it.*
+*Status: written for round one and still the statement of the problem. Figures marked "to be collected" are open questions, not findings. The app now exists as the round two app (20 December 2026, checked against the code). It runs on a OnePlus CPH2447 and passes 321 unit tests and 42 instrumented tests; what it does is in the [README](../README.md) and the [prototype architecture](15-prototype-architecture.md).*
 
 ## The situation
 

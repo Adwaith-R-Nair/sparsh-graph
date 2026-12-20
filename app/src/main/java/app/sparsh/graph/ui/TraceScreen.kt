@@ -760,8 +760,7 @@ fun TraceScreen(vm: SessionViewModel) {
                         v.showCurve = !drawMode
                         v.setStroke(stroke)
                     })
-                // The band and pitch readout is for development only: to a juror it looks like a debug build.
-                if (Flags.PRESENTER_CHIPS && app.sparsh.graph.BuildConfig.DEBUG && false) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { PresenterChip() }
+                if (Flags.PRESENTER_CHIPS) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { PresenterChip() }
             }
 
             // The caption: what was asked and what the app said, for a sighted helper. Fixed height so the graph never resizes.

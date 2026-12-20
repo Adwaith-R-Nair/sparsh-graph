@@ -1,8 +1,8 @@
 # Testing on a phone
 
-*Status: written on 19 December 2026 for version 0.1.0. Nothing in the app has run on a phone yet. This guide was written from the code, and nobody has followed it on a phone yet either. If a step is wrong for your phone, correct this file.*
+*Status: first written on 19 December 2026 for version 0.1.0, updated on 20 December 2026 for the round two app and checked against its code. Checks 1 to 22 are the original first-run checks, with the screens renamed to match the app. Checks 23 to 34 cover what was added in round two. Results seen on a OnePlus CPH2447 (Android 16) are noted where they exist; everything else is still to be tried. If a step is wrong for your phone, correct this file.*
 
-This is the guide for the first tests of Sparsh Graph on a real phone. It assumes you have never installed an app from a laptop before. The checks are in the same order as the list "Not yet checked on a phone" at the end of [`BUILD_LOG.md`](../BUILD_LOG.md). Every item there is an assumption until someone has tried it.
+This is the guide for the tests of Sparsh on a real phone. It assumes you have never installed an app from a laptop before. The checks are in the same order as the list "Not yet checked on a phone" at the end of [`BUILD_LOG.md`](../BUILD_LOG.md). Every item there is an assumption until someone has tried it.
 
 A check that fails is a useful result. Write down what happened and move on.
 
@@ -44,7 +44,7 @@ From the repository root on the laptop:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The answer should be `Success`. The app is named **Sparsh Graph** on the phone.
+The answer should be `Success`. The app is named **Sparsh** on the phone.
 
 If the install fails, the message says why:
 
@@ -97,26 +97,23 @@ Then, for every check below: the check number, **pass**, **fail** or **not sure*
 
 Read this once before you start. It saves confusion.
 
-- The app is always in landscape. Hold the phone sideways.
-- **Home screen.** On the left: "Take a photo", "Choose from gallery", a switch for the student buttons, and "Diagnostics". On the right: four test drawings and four practice shapes.
-- **Trace screen.** The graph fills the left. A panel of buttons is on the right. "Stop" is always top left in the panel, and "Teacher" top right.
-- **Buttons speak first.** A tap on a student button only speaks its name. Tap the same button again within 4 seconds to use it. "Stop" acts on the first tap. This is for a student who cannot see the buttons. For faster testing you can switch it off on the home screen: tap "Student buttons: tap once to hear, again to use" so that it reads "Student buttons: one tap (for a sighted presenter)". Do check 19 with it on.
-- **Two pages of questions.** "More questions" shows the second page. "First questions" goes back.
-- **Teacher menu.** A tap on "Teacher" only speaks. Press and hold it, then press the number the screen asks for, two times, to open the menu: "Check the numbers", "Fix axes", "Close this graph", "Cancel". The first two appear only for a photo, not for a practice shape.
-- **Leaving the trace screen.** Use the phone's back gesture or back button twice within 4 seconds, or the teacher menu and "Close this graph". "Back to the last graph" on the home screen opens it again.
-
-Two names in the build log are older than the buttons in the app. "Teacher: numbers" is now the teacher menu and "Check the numbers". "Value here" is now "Value at finger", on the second page.
+- Screens turn with the phone. A graph keeps the way it was opened. The teacher's photo screens are landscape.
+- **First launch.** Choose the language, then who will use the phone. "I can see the screen" makes every button act on one tap; "I am blind or have low vision" turns on the voice guide (first tap says the name, second tap within 5 seconds uses it). For most checks, choose "I can see the screen". The **Voice guide** switch at the top of the home screen changes this at any time.
+- **Home screen.** "Photograph a graph or diagram" (Sparsh's own camera), "Open a picture", "Read a page", "Practice" (equations, practice graphs, built-in diagrams, test drawings), "Learn to trace", "Describe around me", "Find something", "How Sparsh works". Settings is the gear, top right. Diagnostics, Phone check and How the AI decided are in Settings.
+- **Trace screen.** Back top left, Teacher top right, the graph, a bar with the last sentence spoken, and the buttons below (or beside, in landscape): "Stop", "Ask a question", "Guide me", "Describe graph", "More questions". The other questions and "Quiz me" are in "More questions".
+- **Teacher menu.** With the voice guide on, a tap on "Teacher" only speaks; with it off, one tap opens the check. A press and hold always opens it. Press the number the screen asks for, two times, to open the menu: "Check the numbers", "Fix axes", "Close this graph", "Cancel". The first two appear only for a photo.
+- **Leaving the trace screen.** With the voice guide off, one Back. With it on, Back twice within 5 seconds. The graph goes back to the screen it was opened from. "Back to the last graph" on the home screen opens it again.
 
 ## 6. First run: checks 1 to 9
 
 Turn the media volume up to about half. Turn off any mode that silences vibration or sound.
 
 **Check 1. The app opens.**
-Open Sparsh Graph. The home screen appears, in landscape. Tap "Diagnostics". The line `OpenCV loaded: true` is there.
+Open Sparsh. The first launch asks the language, then who will use the phone; choose "I can see the screen", then "Go to the home screen". Open Settings, then "Diagnostics". The line `OpenCV loaded: true` is there.
 Write down: the `Phone:` line. Save the whole Diagnostics text with "Copy".
 
 **Check 2. A practice shape can be traced.**
-Tap "Back", then tap the practice shape "Two bumps". The app speaks "The graph is ready. Slide one finger slowly." Put one finger on the graph and move it slowly. You should hear a tone. The tone should get louder and the vibration stronger as the finger nears the line. The pitch should rise where the line is higher.
+Go to the home screen, tap "Practice", then the practice graph "Two bumps". The app speaks "The graph is ready. Slide one finger slowly." Put one finger on the graph and move it slowly. You should hear a tone. The tone should get louder and the vibration stronger as the finger nears the line. The pitch should rise where the line is higher.
 Write down: is there a tone, is there vibration, do both change near the line.
 
 **Check 3. The tone has no delay.**
@@ -128,13 +125,13 @@ Open "Two bumps" again. Close your eyes. Move the finger slowly from far below t
 Write down: how many steps you can tell apart (0 to 4), and the `Vibrator:` line from Diagnostics, which says whether the phone has amplitude control.
 
 **Check 5. A test drawing opens.**
-Go to the home screen and tap the test drawing "Wave on plain paper". After a moment the trace screen opens and speaks. Trace the curve. Then try the other three test drawings.
+In "Practice", scroll to the test photos and tap "Wave on plain paper". After a moment the trace screen opens and speaks. Trace the curve. Then try the other three test drawings.
 Write down: for each of the four, opened or not. If the "Please take the photo again" screen appears, write down the reason it gives.
 
 **Check 6. A real photo.**
-Draw two axes and one curve on plain white paper with a dark marker. On the home screen tap "Take a photo". The phone's own camera app opens. The first time, the phone may ask which camera app to use. Take the photo from straight above, with the whole graph in the frame, and accept it. The app shows "Reading the photo..." and then the trace screen.
-Write down: did the camera open, did the photo come back, was a curve found, does the traced shape match what you drew. Then open Diagnostics and copy the `Last extraction (ms):` line.
-If the app says "No camera app was found", write that down and use "Choose from gallery" with a photo taken beforehand. On some Android versions the picker needs a press on "Done" after the photo is chosen.
+Draw two axes and one curve on plain white paper with a dark marker. On the home screen tap "Photograph a graph or diagram". Allow the camera the first time. Point the phone at the paper and follow the voice ("Left", "Closer", "Hold still"); the photo is taken by itself after about a second of good framing, or tap "Take it now". The app then opens the trace screen, or a diagram if no single curve was found.
+Write down: did the aiming words make sense, was the photo taken, was a curve found, does the traced shape match what you drew. Then open Diagnostics and copy the `Last extraction (ms):` line.
+Also try "Open a picture" with a photo taken beforehand. On some Android versions the picker needs a press on "Done" after the photo is chosen.
 
 **Check 7. The teacher's numbers screen opens without a crash.**
 This is the check for the removed INTERNET permission. Write a few numbers along both axes of your drawing, take the photo again, and wait for the trace screen. Press and hold "Teacher", then tap "Check the numbers". The screen shows the photo with a yellow box around the plot. The screen first says "Reading the numbers on the paper...", then "Type the number written on the paper at each yellow mark". Blue rings show the numbers the app found. The four fields may all be filled in, or only those of one axis, or none. All three count as a pass. A crash, or a screen that stays on "Reading the numbers on the paper..." for more than a minute, is a fail.
@@ -182,7 +179,7 @@ Write down: did the words lead you there, how many words it took, roughly, and w
 **Check 14. TalkBack.**
 TalkBack changes how the whole phone is used. Read this first: with TalkBack on, one tap selects a thing and speaks it, and a double tap anywhere uses the selected thing. To scroll, use two fingers.
 Turn it on in **Settings**, **Accessibility**, **TalkBack**. To turn it off later, go to the same place: tap the switch once to select it, then double tap.
-Open Sparsh Graph and a practice shape. Put one finger on the graph and move it slowly.
+Open Sparsh and a practice graph. Put one finger on the graph and move it slowly.
 Write down:
 - Does the tone and vibration follow the finger, as in check 2?
 - Is the description "Graph surface. Slide one finger slowly to feel the line." spoken once, and not again each time the finger lands?
@@ -230,13 +227,39 @@ These three are expected to give trouble. Try each one and write down what the a
 
 These cover things that were built after the list in the build log was written.
 
-**Check 19. Buttons speak first.** On the home screen, make sure the switch reads "Student buttons: tap once to hear, again to use". Open a practice shape. Tap "Highest point" once: the app should speak only the button's name. Tap it again within 4 seconds: the app should answer. Tap a button once and wait 5 seconds, then tap again: it should speak the name again, not answer. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
+**Check 19. Buttons speak first.** On the home screen, turn the "Voice guide" switch on. Tap "Practice" once: the app should speak its name and ring it in yellow. Tap it again within 5 seconds: Practice opens and says what is on it. Open a practice graph. Tap "Describe graph" once: only the name. Again within 5 seconds: the answer. Tap a button once and wait 6 seconds, then tap again: it should speak the name again, not act. "Stop" should silence speech on the first tap. Try it with eyes closed: can you find "Stop" and "Guide me" by position alone?
 
-**Check 20. The teacher menu.** Tap "Teacher" once: the app says "This button is for the teacher." and nothing opens. Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Tap "Cancel". Now press and hold "Teacher" again and press a wrong number both times: the app says "Teacher menu closed." Do the whole check wrong once more, then press and hold again straight away: the app asks you to wait. After about 15 seconds the check opens again.
+**Check 20. The teacher menu.** With the voice guide on, tap "Teacher" once: the app says "This button is for the teacher." and nothing opens. (With it off, one tap opens the check.) Press and hold: a check asks you to press a number, two times. Press the right ones: the app says the teacher menu is open. Tap "Cancel". Now press and hold "Teacher" again and press a wrong number both times: the app says "Teacher menu closed." Do the whole check wrong once more, then press and hold again straight away: the app asks you to wait. After about 15 seconds the check opens again.
 
 **Check 21. Unsafe teacher input is refused.** On the numbers screen, type `1,000` in one field: the field turns red and "Confirm these numbers" is switched off. Type the same value in both x fields: the screen says the two x values must be different. On the fix axes screen, tap the same spot three times: the screen says what is wrong and "Use these points" is switched off.
 
 **Check 22. A photo that cannot be read does not leave the old graph behind.** Open a test drawing and trace it. Go home, then choose a photo with no graph in it from the gallery. The "Please take the photo again" screen appears and speaks a reason. Tap "Fix axes by tapping", then "Cancel". The app should go back to the "Please take the photo again" screen. It should not show the earlier graph.
+
+## 10b. Round two checks: 23 to 34
+
+**Check 23. First launch, both ways.** Tap "How Sparsh works" on home (it opens the explanation for the current mode), or clear the app's data to see the whole first launch. Sighted: one page about the app, "Try it now: feel a graph" opens a graph. Blind: the four vibrations with their meanings, the two rules, then "Do you use TalkBack?" ("Yes" opens the accessibility settings). *20 December: both paths seen on the OnePlus.*
+
+**Check 24. Voice questions.** With internet and the online AI on, open a graph, tap "Ask a question" and ask "where is the highest point?", then "and the lowest?", then something off-topic. Then turn on airplane mode and ask again: the phrase rules should answer the common questions, and the app should never wait silently. *Seen with internet in round two; Hindi too.*
+
+**Check 25. Equations and two lines.** In "Practice", type `y = x^2 - 4`: the graph shows the dip and both crossings clearly, and "Value at finger" speaks real numbers. Tap the "Two lines" example: the second line is dashed, sliding along a line says "Line 1" or "Line 2", the meeting point buzzes and says "The lines meet here: 3, 2", and "Describe graph" says "They meet at one point: 3, 2." Try `y = 2x + 1; y = 2x - 3` (parallel). *20 December: seen on the OnePlus.*
+
+**Check 26. Diagrams.** Open each of the six built-in diagrams. Slide: lines vibrate and each part is spoken. Double-tap a part: what it does. Back returns to Practice. *Animal cell, flower and eye seen.*
+
+**Check 27. Quiz without speaking.** On "Two bumps", "More questions", "Quiz me": tap the number of peaks (2). Then find the highest and the lowest point and press "This is it". The result appears in Settings, "Progress report".
+
+**Check 28. Read a page.** Photograph a medicine strip with a printed expiry date: name, strength and an "expired" warning if the date has passed. Ask "Can I take this?" by voice. Turn on airplane mode and read it again: the phone reads it alone. *Seen on a computer-made strip.*
+
+**Check 29. Describe around me.** Point the phone at a desk and hold still: one short sentence. Turn to something else while it speaks: it should stop at once and describe the new view. Hold still on the same view: it should not repeat itself. *20 December: first words 0.8 to 1.2 s after the frame was taken.*
+
+**Check 30. Find something.** Tap "Find something" on home, then "Charger" (or say "where's my charger"). Sweep the phone slowly. It should say "Found the charger, on your left" (or right, or ahead), then guide with single words as you turn, with a pulse that quickens. "Stop finding" ends it. Without internet it should say why at once. *Not yet tried with a real object.*
+
+**Check 31. The natural voice.** With internet, sentences should sound like a person; the first time a sentence is heard there is a pause of about 1.5 s, then the same sentence plays at once. Turn the "Natural AI voice" switch off in Settings: the phone's voice speaks everything at once. Choose Voice 1 to 4 and listen. *20 December: first sound 1.3 to 1.7 s.*
+
+**Check 32. Volume keys.** Press volume-up twice quickly: the last sentence is spoken again. Hold volume-down: speech stops and "Stopped" is said. *Seen in round two.*
+
+**Check 33. TalkBack.** Turn TalkBack on. Sparsh's own voice guide should step aside, every button should be read and activated by TalkBack, nothing should be spoken twice, and the home screen should say how to turn TalkBack off. *Not yet tried.*
+
+**Check 34. The assistant and Shield.** Switch on "Sparsh Assistant" in the phone's accessibility settings. Use the accessibility button in another app: "what's on my screen?". Send yourself a message that looks like a fraud: Shield should warn aloud. Check that the assistant uses the online AI only after "Let the assistant use the online AI" is on in Settings. *Not yet tried.*
 
 ## 11. If the app crashes: capturing a log
 

@@ -1,8 +1,8 @@
 # Glossary
 
-*Status: draft v0.2, updated on 19 December 2026 for the 0.1.0 prototype.*
+*Status: draft v0.3, updated on 20 December 2026 for the round two app and checked against its code.*
 
-Plain explanations of the technical and accessibility terms used across the Sparsh Graph documents. Most entries describe the planned design. A first prototype (version 0.1.0) now exists, and where it differs from the plan the entry says so. Terms that came in with the prototype are in the last section. Terms are in alphabetical order within each section.
+Plain explanations of the technical and accessibility terms used across the Sparsh documents. Most entries describe the planned design; where the app differs, the entry says so. Terms from the round two code are at the end.
 
 ## A to D
 
@@ -21,7 +21,7 @@ Plain explanations of the technical and accessibility terms used across the Spar
 | Axis crossing | A point where the curve meets an axis. An x crossing is where the curve's value is zero. |
 | Binarisation | Converting an image to two values only, ink and background, so shapes can be found. |
 | Bone conduction | Headphones that send sound through the cheekbones and leave the ears open, so the wearer can still hear the room. |
-| CameraX | An Android library that simplifies taking photos inside an app. Planned, not used in the prototype: the phone's own camera app takes the photo. |
+| CameraX | An Android library for taking photos and analysing camera frames inside an app. Used for Sparsh's camera with spoken aiming and for Describe around me and Find something ([ADR 0015](adr/0015-sparsh-camera-with-spoken-aiming.md)). |
 | Capture radius | The distance from the line within which the phone starts to vibrate. The starting value is about 0.06 of the plot size. In the prototype the distance is measured in millimetres: vibration starts within 12 mm of the line. See vibration band. |
 | Chirp | A very short tone that slides up or down in pitch. Guide me plans to use rising and falling chirps for "move up" and "move down". |
 | Classical computer vision | Image processing built from fixed, explainable steps such as thresholds and line detection, with no trained generative model. |
@@ -153,3 +153,19 @@ These terms come from the code of version 0.1.0. See the [prototype architecture
 | Test drawing | A computer-made picture of a hand-drawn graph, bundled with the app or drawn by the test code. Not a real photo. |
 | Vibration band | One of five steps of closeness to the line, from 0 (far) to 4 (on the line). The prototype uses bands in place of a smoothly changing strength. |
 | Working image | The shrunken copy of the photo, with a long side of 1200 pixels, that the extraction runs on. |
+
+## Terms from the round two code
+
+| Term | Meaning |
+|---|---|
+| Voice guide | Sparsh's own tap to hear: the first tap on a button says its name, a second tap within 5 seconds uses it, and each screen says where you are. On for a blind user, off while TalkBack runs ([ADR 0016](adr/0016-voice-guide-on-every-screen.md)). |
+| Natural voice | Whole sentences read aloud by an AI voice model (`openai/gpt-audio-mini`) when online, instead of the phone's text to speech ([ADR 0014](adr/0014-natural-voice-checked-against-its-script.md)). |
+| Script check | `ScriptGuard`: the natural voice's own transcript must match the sentence before any sound plays, and while it plays. |
+| Aiming words | The camera's one-word advice ("Left", "Closer", "Hold still"), from the box around the ink in a small grey copy of each frame (`AimRules`), spoken only when it changes and holds (`CueSpeaker`). |
+| Live narrator | `LiveNarrator`: decides when Describe around me speaks again: the view has changed and the phone has been steady for 0.45 s, at most every 2.5 s. |
+| Track lock | `TrackLock`: when finding a thing, the AI says where it is once; the phone's object tracker box at that spot is locked and followed frame by frame. |
+| Fast model | The quicker, cheaper cloud model (`ai.fastModel`) used for live description, finding and understanding spoken requests. |
+| Gemini Nano | Google's on-device language model, used through ML Kit GenAI and Android AICore on phones that have it. The test phone does not. |
+| Meeting point | Where two typed equations cross; an `INTERSECTION` landmark with its value spoken. |
+| Brains | `ai/Brains.kt`: the one place that asks an AI, in the order Gemini Nano, cloud model, then nothing (the caller uses the app's own rules). |
+

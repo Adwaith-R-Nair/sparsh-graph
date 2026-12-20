@@ -2,7 +2,7 @@
 
 *Status: draft v0.2. A plan, with a record of what has been run so far.*
 
-When this plan was written there was no code. Sections 1 to 13 are still the plan, and every threshold in them is a target. A first prototype (version 0.1.0) now exists, and some of the plan has been carried out on a laptop. The section "In the prototype" below says exactly which part. Nothing has been run on a phone. This plan expands section 9 of the low-level design and uses its planned module names. Testing with blind users is covered separately in the user research and validation plan.
+When this plan was written there was no code. Sections 1 to 13 are still the plan, and every threshold in them is a target. The app now exists (the round two app (20 December 2026, checked against the code). It runs on a OnePlus CPH2447 and passes 321 unit tests and 42 instrumented tests; what it does is in the [README](../README.md) and the [prototype architecture](15-prototype-architecture.md)), and the record of what has been run is below and in the [build log](../BUILD_LOG.md).
 
 ## In the prototype
 
@@ -14,7 +14,7 @@ When this plan was written there was no code. Sections 1 to 13 are still the pla
 |---|---|---|
 | 1 Unit | JUnit tests of pure Kotlin logic | Exists, under `app/src/test/java/`. The current count and result are in the [build log](../BUILD_LOG.md). Run with `./gradlew :app:testDebugUnitTest` |
 | 2 Golden image | 30 or more labelled real photos | Does not exist. There are no real photos yet. In its place, a set of fast tests runs the real extraction pipeline on photos that the test code draws itself (`./gradlew -p tools/vision-check test`), and a benchmark scores it on about 600 harder drawn photos with shadows, tilt, blur, glare and clutter (`./gradlew -p tools/vision-check bench`). Results are in the [build log](../BUILD_LOG.md) |
-| 3 Instrumented | Tests that run on a phone or emulator | Exist since the changes after 0.1.0, in `app/src/androidTest/`. They have run on an Android emulator only, never on a phone. Counts are in the [build log](../BUILD_LOG.md) |
+| 3 Instrumented | Tests that run on a phone or emulator | 42 tests in `app/src/androidTest/`, all passing on a OnePlus CPH2447 (Android 16) on 20 December 2026 |
 | 4 Manual on-device | Checklists | Not started. The first checklist is [testing on a phone](16-testing-on-a-phone.md) |
 | 5 User sessions | With blind testers | Not started. No participant has been recruited |
 
@@ -72,17 +72,17 @@ What this does and does not show: these are drawings, not photographs. Passing m
 | Planned item | In the prototype |
 |---|---|
 | G4 check: failures return `NoSingleCurve` or `RELATIVE_ONLY` | The names are different. A refused photo gives a retake reason (`NO_CURVE_WIDE_ENOUGH`, `TWO_SIMILAR_CURVES`, `TOO_DARK`). A graph without confirmed numbers has the state `SHAPE_ONLY` |
-| TC-001 spoken framing guidance | Does not apply. The phone's own camera app takes the photo |
+| TC-001 spoken framing guidance | Built in Sparsh's camera. The rules are unit tested (`AimRulesTest`, `CueSpeakerTest`); on a phone, check 6 in [testing on a phone](16-testing-on-a-phone.md) |
 | TC-003 perspective correction | Not built. Test rotation only: a page turned by up to 15 degrees |
 | TC-008, TC-009 two readers agree or disagree | Do not apply. There is one reader, and it never unlocks numbers. Replaced by the unit test `ResolversTest.ocrProposalAloneDoesNotUnlockNumbers` |
-| TC-010 teacher confirmation | Applies, and is now the only route to spoken numbers. The state is `VERIFIED`. Not yet run on a phone |
+| TC-010 teacher confirmation | Applies, and is the only route to spoken numbers from a photo (equations are exact). The state is `VERIFIED`. Covered by the instrumented tests `QuestionsAndNumberGateTest` and `TeacherFlowTest`, passing on the phone on 20 December 2026 |
 | TC-014 axis crossing cue | Not built. There is one short vibration click when the finger leaves the plot |
 | TC-019, TC-020 guide pulses | Changed. Guidance is one spoken word at a time. Test that "Guide me" leads to the left end of the line |
 | TC-021, TC-022, TC-024 voice questions | Do not apply. Questions are buttons. Test each button instead, with tap-to-hear on (first tap speaks the name, second tap uses it) and with TalkBack on |
 | TC-023 relative-only answer | Covered by the unit test `ResolversTest.shapeOnlyNeverSpeaksADigit` |
 | TC-025 numeral check on rephrasing | Does not apply. No language model rephrases anything |
 | TC-026 library | Not built |
-| TC-028 no network use | Stronger than planned. The APK has no INTERNET permission in any build. Check it on a phone with the command in [testing on a phone](16-testing-on-a-phone.md) |
+| TC-028 no network use | Changed: the core needs no network, but the app holds the INTERNET permission for the optional online AI ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)). Test the core in airplane mode, and check that every AI feature says why when offline |
 | TC-031 trace unlocks before ticks | Holds by construction. Tick reading runs only when a teacher asks for it |
 | TC-036 left-handed layout | Not built |
 

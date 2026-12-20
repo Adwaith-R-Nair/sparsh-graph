@@ -1,8 +1,11 @@
 # Low-level design (LLD)
 
-*Status: draft v0.2. Sections 1 to 10 are the planned design from Round 1 and are kept as the wider design. The section "In the prototype", added on 19 December 2026, lists where version 0.1.0 of the code differs. Names, thresholds and formulas are still starting values. None has been tuned on a phone, because nothing has run on a phone yet.*
+*Status: draft v0.3. Sections 1 to 10 are the planned design from round one and are kept as the wider design. The section "In the prototype" lists where the code differs; it was written for version 0.1.0 and amended on 20 December 2026 for the round two app (20 December 2026, checked against the code). It runs on a OnePlus CPH2447 and passes 321 unit tests and 42 instrumented tests; what it does is in the [README](../README.md) and the [prototype architecture](15-prototype-architecture.md). Names, thresholds and formulas are starting values.*
 
 ## In the prototype
+
+**Round two additions (20 December 2026).** Beyond the 0.1.0 differences listed below, the code now has: Sparsh's own CameraX camera with spoken aiming (`ui/CameraScreen.kt`, `core/aim/AimRules.kt`, `CueSpeaker.kt`); graphs from equations (`core/scene/Equation.kt`: a recursive-descent parser over x and y, any equation straight in y solved for y, up to three curves, meeting points found by sign changes and bisection, the view fitted around crossings, turning points and meeting points); per-line landmarks and `INTERSECTION` points (`core/scene/FakeScenes.kt`); voice questions through `ai/Brains.kt` with the checks in `core/ai/Agent.kt`; diagrams (`diagram/`); live description and finding (`core/aim/LiveNarrator.kt`, `Finder.kt`, `TrackLock.kt`); the voice guide (`ui/VoiceGuide.kt`); and a natural voice (`speech/CloudVoice.kt`, `core/speech/ScriptGuard.kt`). The [prototype architecture](15-prototype-architecture.md) maps every file.
+
 
 The code map with real file paths is the [prototype architecture](15-prototype-architecture.md). Read that first if you are about to change code. This section follows the section numbers below and says, for each, what the code does today.
 
@@ -24,7 +27,7 @@ core/             Pure Kotlin, no android.* imports
   log/            StepLog
 vision/           HandCurveReader, TickReader, Contracts
   pipeline/       CurvePipeline (OpenCV only, also runs on a laptop)
-capture/          PhotoLoader (camera app result, gallery, bundled drawings)
+capture/          PhotoLoader (Sparsh camera photo, gallery, shared photo, bundled drawings)
 trace/            TraceView, TraceEngine, ToneEngine, HapticRenderer, SweepPlayer
 speech/           TtsSpeechOut
 ui/               Home, trace, teacher, retake and diagnostics screens

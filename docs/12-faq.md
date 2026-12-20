@@ -1,14 +1,12 @@
 # Frequently asked questions
 
-*Status: draft v0.2, updated on 19 December 2026 for the 0.1.0 prototype.*
-
-Sparsh Graph has a first prototype, version 0.1.0. It builds and passes its tests on a laptop. It has not run on a phone, and no blind user has tried it. Most answers below describe the plan. Where the prototype does something different, or does not do it yet, the answer has a sentence that starts with "In the prototype". Where something has not been tested or measured, the answer says so. For the code, see the [prototype architecture](15-prototype-architecture.md). For detail, see the [problem statement](01-problem-statement.md), the [PRD](02-prd.md), the [high-level design](03-high-level-design.md), the [low-level design](04-low-level-design.md), the [interaction design](10-interaction-design.md), the [demo and pitch script](11-demo-and-pitch-script.md) and the [glossary](13-glossary.md).
+*Status: v0.3, updated on 20 December 2026 for the round two app and checked against its code. Where something has not been tested or measured, the answer says so. For the code, see the [prototype architecture](15-prototype-architecture.md); for what has been tried on a phone, [testing on a phone](16-testing-on-a-phone.md) and the [build log](../BUILD_LOG.md).*
 
 ## For evaluators and judges
 
-### 1. What is Sparsh Graph, in one sentence?
+### 1. What is Sparsh, in one sentence?
 
-An Android app, at prototype stage, that turns a photo of a hand-drawn, single-curve graph into something a blind student can trace on the phone screen by vibration, pitch and stereo sound, fully offline.
+An Android app, at prototype stage, that lets blind and low-vision students feel graphs and diagrams through vibration and sound (from a photo, an equation or a built-in set), and that also reads pages, describes surroundings and finds objects, usable without sight from the first launch.
 
 ### 2. What problem does it address?
 
@@ -16,110 +14,118 @@ Graphs are drawn live on the board in maths and science lessons. A blind student
 
 ### 3. Why not have an AI describe the graph aloud?
 
-A description hands over the answer. Finding the peak, the crossing or the steepest part is the skill the lesson teaches and the exam tests. Tracing lets the student find those things with their own finger. The app also keeps spoken questions, so it offers both. Whether tracing does better than description for real users is planned to be measured; it has not been shown yet.
+A description hands over the answer. Finding the peak, the crossing or where two lines meet is the skill the lesson teaches and the exam tests. Tracing lets the student find those things with their own finger. The app also answers spoken questions, so it offers both. Whether tracing does better than description for real users is planned to be measured; it has not been shown yet.
 
 ### 4. Is this a new idea?
 
-Not entirely. Exploring graphs by touch and sound is an existing area of accessibility research, and the project builds on it. The intended contribution is the capture step: a live classroom drawing becomes explorable on an ordinary phone within seconds, offline, with spoken questions in an Indian language.
+Not entirely. Exploring graphs by touch and sound is an existing area of accessibility research, and the project builds on it. The intended contribution is the combination: a photo or an equation becomes a touchable graph on an ordinary phone within seconds, with no sighted authoring step, questions in an Indian language whose AI answers are checked by the app, and everyday reading and finding in the same app.
 
 ### 5. What exists today?
 
-Design documents, an idea deck and a first prototype of the app (version 0.1.0). The prototype takes a photo from the phone's camera app or gallery, extracts one curve, lets a finger trace it with tone, stereo and vibration, gives one-word spoken guidance, answers a fixed set of questions in Hindi or English from buttons, speaks axis numbers only after a teacher confirms them, and scores a curve drawn back from memory. It has been tested on a laptop and an Android emulator only: unit tests, extraction tests on computer-made drawings, and screen tests. It has not been installed on a phone, no real photo has been read, nothing has been measured on a device and no blind user has tried it. The record is in [`BUILD_LOG.md`](../BUILD_LOG.md).
+A working Android app. It has 321 unit tests that pass on a laptop and 42 instrumented tests that pass on a OnePlus CPH2447 (Android 16). On that phone, a photo of the first test drawing became a touchable graph in 493 ms, and Describe around me spoke its first words 0.8 to 1.2 s after taking a frame. Voice questions, equations and two lines, diagrams, Read a page, live description, the first launch and the voice guide have been tried by hand on that phone. Not yet tried: the phone assistant, the finger guide and Shield on a phone; TalkBack across the app; Gemini Nano (that phone has no AICore); a real photo of a hand-drawn graph scored for accuracy; any blind user.
 
-### 6. What is the 20 second figure?
+### 6. What is the 20 second figure from round one?
 
-A design target for the time from taking the photo to being able to trace. It is not a measurement. Tracing is planned to unlock as soon as the curve is ready, while the reading of axis numbers continues in the background. In the prototype: the time has not been measured on a phone. Extraction took 66 to 221 ms per test drawing on a laptop, which does not tell us the time on a phone. Axis numbers are not read in the background. They are read only when a teacher opens the numbers screen.
+A design target for the time from taking the photo to being able to trace. On the test phone the app's own Phone check measured 493 ms for the first bundled test drawing. Real photos have not been timed.
 
 ### 7. How will you know whether it works?
 
-By measuring five things: photo-to-touch time, curve extraction success on at least 30 messy hand-drawn graphs, how often the two number readers agree and how often they are wrong when they agree, how blind testers do on find-the-peak and find-the-crossing tasks with tracing compared with a spoken description, and energy and temperature on the device. In the prototype: none of the five has been measured. There is one number reader, not two, so the third measure changes to how often its proposal is right before a teacher corrects it.
+By measuring: photo-to-touch time on real photos, curve extraction success on at least 30 messy hand-drawn graphs, how often the axis-number proposal is right before a teacher corrects it, and how blind testers do on find-the-peak and find-the-crossing tasks with tracing compared with a spoken description. Only the first has a number so far, and only for a computer-made drawing.
 
 ### 8. Who would pay for it?
 
-Not the student. The plan is that the app stays free for students. The team's current hypothesis is a yearly fee per school, paid by CSR programmes and foundations. The price we would test first is Rs 15,000 per school per year. All of this is a hypothesis. No customer, funder, NGO or school has been approached, and the price has not been tested with anyone. An earlier version of this answer named textbook publishers as the paying customer. That was also an untested hypothesis, and it is no longer the team's line.
+Not the student. The app stays free for students. The hypothesis is a yearly fee per school (Rs 15,000 per school per year to test first), paid by state inclusive-education cells, CSR programmes and NGOs. This is a hypothesis: outreach emails to six organisations are drafted and logged in [the enquiry log](business/outreach/enquiry-log.csv) as "to send", and no customer, funder, NGO or school has agreed to anything. Details are in [docs/business](business/README.md).
+
+### 9. Does it need the internet?
+
+The core does not. Tracing photographed graphs, equations, the six built-in diagrams, button questions, quizzes, the aiming camera, offline reading of pages (text, expiry check, scam signs) and the phone's own voice all work with no network. Spoken questions answered by the AI, placing the parts of a photographed diagram, Describe around me in full sentences, Find something and the natural voice use an online AI, or Gemini Nano on phones that have it. Without either, the app says plainly why ("Your phone is not connected to the internet…") and falls back where it can.
+
+### 10. What goes to the AI service?
+
+Only while the online AI is switched on in Settings and the phone is online: Lens and diagram photos, camera frames for Describe around me and Find something, the app's own facts and the question for a spoken graph question, and sentences for the natural voice. For the phone assistant, the text on screen goes only after a separate consent switch is turned on; it is off by default. A photo that is read as a graph never leaves the phone, and the app does not save photos.
 
 ## For teachers
 
-### 9. What do I have to do in class?
+### 11. What do I have to do in class?
 
-Draw the graph as usual, photograph it with the phone, and hand the phone to the student or share the graph to the student's phone. The app speaks framing guidance while you aim the camera. How the hand-off between two phones will work without a network is still an open design item. In the prototype: the app opens the phone's own camera app, so there is no spoken framing guidance, and there is no sharing between phones. You take the photo on the phone the student will use. If you want the student to hear axis numbers, you also open the teacher's numbers screen and confirm the values.
+Photograph the graph with the phone the student will use: tap "Photograph a graph or diagram" and the camera tells you how to aim ("Left", "Closer", "Hold still") and takes the photo itself. You can also share a photo to Sparsh from WhatsApp or the gallery, or type the equation in Practice. If you want the student to hear axis numbers from a photo, tap "Teacher", pass the short sight check and confirm the values. There is no sharing between two phones yet.
 
-### 10. Do I need internet, an account or any extra equipment?
+### 12. Do I need an account or any extra equipment?
 
-No. The plan needs only the phone. Nothing is uploaded, there is no sign-in, and no embosser or special paper is involved. Earbuds for the student are helpful, because the left to right sound cue is clearer in them. In the prototype: the app has no internet permission at all, so it cannot go online even by mistake. The phone needs Android 12 or later. For Hindi speech the phone needs an offline Hindi voice installed in its text to speech settings. Without one the app speaks English.
+No account and no sign-in. No embosser or special paper. Earbuds help, because the left to right sound cue is clearer in them. The phone needs Android 12 or later. For Hindi speech without internet, the phone needs a Hindi voice in its text to speech settings; for Hindi speech recognition, the Hindi language pack.
 
-### 11. What kinds of graph will it handle?
+### 13. What kinds of graph will it handle?
 
-Single-curve line graphs on two axes: marker on a whiteboard, chalk on a blackboard, pen on paper, or print. The curve must be a function of x, so one height for each horizontal position.
+From a photo: one curve on two axes, drawn with a marker or pen, or printed; one height for each horizontal position. Typed or spoken equations: up to three at once, any equation that is straight in y (`y = x^2 - 4`, `x + y = 5`, `2y - x = 4`, `x = 3`), including sin, cos, tan, sqrt, log and powers.
 
-### 12. What will it not handle?
+### 14. What will it not handle?
 
-Graphs with two or more curves, bar charts, pie charts, scatter plots, geometry diagrams, maps, closed shapes and vertical line segments. If the app cannot find one clear curve it says so and asks for another photo. It does not guess. In the prototype: one more limit applies. A photo taken at an angle is not straightened, only a turned page is. Take the photo square-on. Also, if a second curve is clearly shorter than the main one, the app reads the main one and says nothing about the other.
+From a photo: two or more curves (the photo opens as a diagram instead, where lines vibrate and labels are read), bar and pie charts, scatter plots and closed shapes. A photo taken at an angle is not straightened, only a turned page is. If the app cannot read the photo it says why and asks for another; it does not guess.
 
-### 13. Will it read out the numbers on my axes?
+### 15. Will it read out the numbers on my axes?
 
-Only when you have confirmed them. In the prototype, the phone reads the numbers near the axes and shows you its proposal on the photo. You check four values, each at a yellow mark that sits on a number on the paper (two along x, two along y), correct them or move the marks if needed, and confirm. From then on the student hears numbers. Without your confirmation the student hears relative positions, such as "about a third of the way across", and can still trace the full shape. The wider plan is a second automatic reader, so that numbers could be spoken when two readers agree. That is not built.
+From a photo, only when you have confirmed them. The phone reads the numbers near the axes and shows its proposal on the photo; you check four values (two along x, two along y), correct them if needed, and confirm. Until then the student hears relative positions and can still trace the full shape. From an equation, numbers are exact and spoken at once.
 
-### 14. How can I help it get a good result?
+### 16. How can I help it get a good result?
 
-Draw both axes as long straight lines, use a thick marker with good contrast, draw one continuous curve, write a few tick numbers clearly, and avoid glare on the board when photographing. These are sensible guesses from the design. Real guidance will come from testing on messy drawings. In the prototype: the advice the app itself gives is a dark marker on plain paper, photographed square-on. This too is untested on real photos.
+A dark marker on plain white paper, both axes drawn as long straight lines, one continuous curve, a few clear tick numbers, the whole graph in the frame and photographed square-on. Glossy whiteboards are often refused. This advice comes from computer-made test photos; real photos have not been scored yet.
 
-### 15. Can it be used in exams?
+### 17. Can it be used in exams?
 
-The project makes no claim about exam accommodation or curriculum compliance. It is meant for learning during lessons and self-study, and it does not replace tactile graphics for formal assessment.
+The project makes no claim about exam accommodation or curriculum compliance. It is meant for learning during lessons and self-study.
 
 ## For students
 
-### 16. How do I feel the graph?
+### 18. How do I feel the graph?
 
-Put one finger on the screen and move it slowly. When your finger is near the line the phone vibrates, and the vibration is strongest when you are right on the line. Follow the strong vibration to follow the line.
+Put one finger on the screen and move it slowly. When your finger is near the line the phone vibrates, strongest when you are right on it.
 
-### 17. What do the sounds mean?
+### 19. What do the sounds mean?
 
-A tone plays while your finger is down. Higher pitch means the line is higher at that spot. The tone moves from your left ear to your right ear as your finger moves from left to right across the graph. A short separate pattern means you reached a peak or a lowest point. In the prototype: the vibration has four steps of strength, a peak gives a high blip and a lowest point gives a low blip, and one short vibration click means your finger left the graph area. The planned click for crossing an axis is not built.
+A tone plays while your finger is down. Higher pitch means the line is higher at that spot. The tone moves from your left ear to your right ear as your finger moves left to right. A peak gives two pulses and a high blip, a dip three pulses and a low blip, an x axis crossing one long buzz, and leaving the graph one short vibration. Where two lines meet you feel two pulses and hear the point, for example "The lines meet here: 3, 2".
 
-### 18. Do I need to see the screen at all?
+### 20. Do I need to see the screen at all?
 
-No. The goal is that everything from opening the app to tracing works with TalkBack on and the screen hidden. This has not been tested yet. In the prototype: a sighted person takes the photo, and the screens for confirming numbers and marking axes are for a sighted teacher. The trace surface is built to work with TalkBack on, but that has not been tried on a phone.
+No. At first launch choose "I am blind or have low vision": every button then says its name on the first tap and works on the second, each screen says where you are, and you are asked whether you use TalkBack. If you do, Sparsh steps aside and TalkBack reads everything. Press volume-up twice to hear the last sentence again; hold volume-down to stop speaking. TalkBack across the whole app has not been tried on a phone yet.
 
-### 19. What if I cannot find the line or the peak?
+### 21. What if I cannot find the line or the peak?
 
-Use Guide me. You can also play the whole graph as a three second sweep to hear its shape before you touch it. In the prototype: Guide me speaks one word at a time (up, down, left or right) until your finger is at the left end of the line, then tells you to go right. If you lose the line for about a second while tracing, you hear one word that tells you which way to move. Another button tells you which way the highest point is from your finger. The planned pulses that get faster as you get closer are not built.
+Press "Guide me": one word at a time (up, down, left, right) leads your finger to the start of the line. If you lose the line while tracing, you hear which way to move. "Way to the peak" says which way the highest point is from your finger. "Play sound" plays the whole graph as a three second sweep.
 
-### 20. Can I ask questions, and in which language?
+### 22. Can I ask questions, and in which language?
 
-Yes. The plan is to ask by holding the Talk control and speaking, in Hindi or English. In the prototype: you ask by pressing a button, not by speaking. There is no voice input. The questions are: describe the graph, where the highest point is, where the lowest point is, where the line crosses the x axis, how many peaks there are, whether the line goes up or down at your finger, the value at your finger, and where your finger is. Answers are spoken in Hindi if the phone has an offline Hindi voice, and in English if it does not. The Hindi sentences have not yet been checked by a native speaker.
+Yes, by voice ("Ask a question") or with buttons, in Hindi or English. Buttons: describe the graph, highest point, lowest point, crosses the x axis, how many peaks, where am I, up or down here, value at your finger, way to the peak. By voice, an online AI understands the question and answers only from facts the app worked out; without it, phrase rules answer the common questions. The Hindi sentences have not been checked by a native speaker yet.
 
-### 21. Do I need my own phone?
+### 23. Can I practise?
 
-That is not decided. One open question is whether students may use a phone in lessons, or whether the teacher's phone is passed to the student.
+Yes. "Quiz me" (in "More questions") asks how many peaks there are (tap the number or say it), then asks you to find the highest and the lowest point. "My turn to draw" lets you draw the curve from memory and hear a score. Results go to the progress report in Settings.
 
 ## For developers
 
-### 22. What is the planned stack?
+### 24. What is the stack?
 
-Android in Kotlin, OpenCV for the vision pipeline, a Gemma vision-language model on LiteRT and ML Kit text recognition for axis numbers, sherpa-onnx with AI4Bharat IndicConformer models for offline speech recognition, Android text to speech, and the Android haptics and low-latency audio APIs. In the prototype: Kotlin with Jetpack Compose, OpenCV 4.14.0, ML Kit text recognition 16.0.1 with bundled Latin and Devanagari models, Android text to speech, `AudioTrack` in low-latency mode and `VibrationEffect`. There is no Gemma model, no LiteRT and no sherpa-onnx in the app. The code map is the [prototype architecture](15-prototype-architecture.md).
+Kotlin 2.2 with Jetpack Compose, `minSdk` 31, `targetSdk` 37. CameraX 1.7, OpenCV 4.14.0, ML Kit text recognition 16.0.1 (Latin and Devanagari), image labelling 17.0.9, object detection 17.0.2 and GenAI Prompt 1.0.0 (Gemini Nano), Android speech recognition and text to speech, `AudioTrack` in low-latency mode and `VibrationEffect`. Online: any OpenAI-compatible service set in `local.properties`. The code map is the [prototype architecture](15-prototype-architecture.md).
 
-### 23. Why classical computer vision for the curve, and not a model?
+### 25. Why classical computer vision for the curve, and not a model?
 
-Trust and speed. The curve path is deterministic: threshold, find the axes, keep the widest connected component, thin it to one pixel, take one height per column, smooth and resample. No generative model touches the shape, so it cannot be invented, and the step is cheap enough to target under 2 seconds. In the prototype: this is built, with two changes. Ink pieces are joined into chains before the widest is chosen, because a curve drawn in several strokes is several pieces. And axes and ruled lines are removed with a row and column eraser, so the curve is not cut where it crosses them ([ADR 0012](adr/0012-row-and-column-line-eraser.md)).
+Trust and speed. The curve path is deterministic: threshold, find the axes, erase axis and ruled lines, chain ink pieces, take one height per column, smooth and resample. No generative model touches the shape, so it cannot be invented ([ADR 0001](adr/0001-deterministic-curve-extraction.md), [ADR 0012](adr/0012-row-and-column-line-eraser.md)).
 
-### 24. What does the language model do, and what is it kept away from?
+### 26. What does the AI do, and what is it kept away from?
 
-It reads tick labels and axis titles, and it may rephrase a templated answer. It does not extract the curve and it does not do arithmetic. Answers are computed by deterministic resolvers over the graph model, and a rephrased answer is checked to contain the same numerals as the template. In the prototype: there is no language model of any kind. Fixed rules compute each answer and fixed sentences phrase it.
+It understands spoken questions and picks one of the app's own answers or explains in simple words from the app's facts; it reads Lens and diagram photos; it describes the camera view and finds objects; it speaks sentences in the natural voice. It never draws or changes a curve and never reads axis numbers. Before anything it says is used: graph answers may use only allowed actions and numbers that are in the app's facts ([ADR 0013](adr/0013-voice-questions-with-a-checked-cloud-ai.md)); the phone assistant may not press pay, send money, PIN or delete; the expiry rule on the phone overrules any AI reading of a date; and the natural voice is played only while its transcript matches the sentence ([ADR 0014](adr/0014-natural-voice-checked-against-its-script.md)).
 
-### 25. How does a touch become vibration and sound?
+### 27. How does a touch become vibration and sound?
 
-On each touch event the trace engine converts the finger position to normalised plot coordinates, finds the distance to the nearest point on the curve, and looks up the curve height at the finger's horizontal position. Distance sets the vibration amplitude, curve height sets the tone frequency on a logarithmic map of about 220 to 880 Hz, and horizontal position sets an equal-power stereo pan. The target for touch to output is under 50 ms. In the prototype: distance is measured in millimetres on the glass and sets one of four vibration bands (within 2.5, 5, 8 and 12 mm), not a smooth amplitude. The delay has not been measured.
+On each touch event the trace engine converts the finger position to plot coordinates, finds the distance to the nearest point on the curve in millimetres on the glass, and looks up the curve height at the finger's horizontal position. Distance sets one of four vibration bands (within 2.5, 5, 8 and 12 mm), curve height sets the tone frequency over two octaves from 220 Hz, and horizontal position sets the stereo pan. Touch-to-sound delay has not been measured; the audio burst is 4 ms on the test phone.
 
-### 26. How does tracing work when TalkBack is on?
+### 28. How does tracing work when TalkBack is on?
 
-TalkBack's touch exploration would normally intercept finger movement. The plan is a custom tracing view that handles finger input directly, with all buttons outside it and fully labelled. The exact mechanism, and which multi-finger gestures remain available, must be verified on real devices. It is listed as an open question in the interaction design. In the prototype: the custom view is built. With TalkBack's touch exploration on, a finger arrives as hover events, and the view treats them as tracing. This has not been tried on a phone.
+With TalkBack's touch exploration on, a finger on the trace surface arrives as hover events, and the view treats them as tracing. Sparsh's own voice guide turns itself off while TalkBack runs. This has not been tried on a phone yet.
 
-### 27. What happens on phones with weaker hardware?
+### 29. What happens on phones with weaker hardware?
 
-If the vibration motor has no amplitude control, the app falls back to pulse-rate coding: faster pulses nearer the line. If the NPU path is unavailable, inference falls back to GPU or CPU. If a model fails to load or memory runs out, tick reading is skipped and tracing still works on a relative scale. None of these paths has been measured. In the prototype: the pulse-rate fallback is built, and a phone with no vibration motor gets a short blip when the finger reaches the line. The NPU, GPU and model fallbacks do not apply, because the app loads no such model.
+If the vibration motor has no amplitude control, the app falls back to pulse-rate coding. A phone without Gemini Nano uses the cloud model or the app's rules. A phone without a camera uses the phone's camera app. Without internet, every feature either works offline or says why it cannot. None of these paths has been measured on a weak phone.
 
-### 28. What is still undecided?
+### 30. What is still undecided?
 
-Among other things: the best continuous-haptic technique per device, linear or logarithmic pitch mapping and the comfortable range, whether a small text model is enough for phrasing answers, how a graph moves between two phones without a network, and the final gesture map under TalkBack. After the prototype build, also: whether buttons are usable for asking without sight, whether the starting values for extraction suit real photos, and when voice input and a second number reader are worth adding.
+How a graph moves between two phones without a network, the final gesture map under TalkBack, whether the extraction starting values suit real photos, and whether a second automatic axis reader is worth adding.

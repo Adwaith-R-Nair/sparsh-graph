@@ -1,14 +1,32 @@
 # Changelog
 
-All notable changes to the Sparsh Graph app are listed in this file.
+All notable changes to the Sparsh app (Sparsh Graph in round one) are listed in this file.
 
 The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers are the `versionName` in `app/build.gradle.kts`. The dated diary of what was built and measured is [`BUILD_LOG.md`](BUILD_LOG.md). The code map is the [prototype architecture](docs/15-prototype-architecture.md).
 
-No version has run on a phone yet. Every entry below describes what the code does and what its tests show on a laptop.
+Since 19 December 2026 the app runs on a phone (OnePlus CPH2447, Android 16); what was measured there is in the build log.
 
 ## [Unreleased]
 
 Changes made after the 0.1.0 entry in the build log that are not part of a version yet.
+
+### Added in round two (19 and 20 December 2026)
+
+- Screens: a first launch that asks the language and who will use the phone; Practice; Settings; a progress report; How the AI decided; Phone check.
+- Camera: Sparsh's own camera with spoken aiming and automatic capture ([ADR 0015](docs/adr/0015-sparsh-camera-with-spoken-aiming.md)); Share to Sparsh from other apps.
+- Graphs: typed or spoken equations, up to three at once, with meeting points, parallel and same-line cases, exact numbers and a view fitted around what matters; the second line dashed.
+- Questions: "Ask a question" by voice, answered by an AI that the app checks, with offline phrase rules ([ADR 0013](docs/adr/0013-voice-questions-with-a-checked-cloud-ai.md)); quizzes (count the peaks by tapping or speaking, find the highest and lowest point).
+- Diagrams: six built-in biology diagrams and photographed diagrams.
+- Everyday: Read a page (with the expiry rule and scam warnings), Describe around me, Find something (AI plus on-device object tracking), the phone assistant and Shield (off until the user switches them on; the assistant's online AI needs separate consent).
+- Use without sight: the voice guide on every screen with a one-tap switch on home ([ADR 0016](docs/adr/0016-voice-guide-on-every-screen.md)); a natural AI voice checked against its script ([ADR 0014](docs/adr/0014-natural-voice-checked-against-its-script.md)); volume-key shortcuts; one language at a time.
+- AI routing: Gemini Nano on the phone where available, then the cloud model, then the app's rules; a spoken reason when no AI can answer.
+- Docs: decision records 0013 to 0016; README, FAQ and demo script rewritten; every design document's status updated against the code.
+
+### Changed in round two
+
+- Design: a calm black and white high-contrast theme with the Atkinson Hyperlegible font, portrait and landscape.
+- Permissions: CAMERA, RECORD_AUDIO, INTERNET and ACCESS_NETWORK_STATE are declared again, each used only as the manifest comments say.
+- Trace: one-tap Back for a sighted user, returning to the screen the graph was opened from; the band and pitch readout is off by default.
 
 ### Added
 
